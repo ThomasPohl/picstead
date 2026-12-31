@@ -18,7 +18,16 @@ from picstead.service.changes import DATABASE, open_changes
 
 _DRAFT = "restore"
 # In these tables, the column "photo" holds the number of a photo.
-_TABLES = ("change", "edit", "album_change", "own_album_photo", "taken_change", "taken")
+_TABLES = (
+    "change",
+    "edit",
+    "album_change",
+    "own_album_photo",
+    "taken_change",
+    "taken",
+    "tag_change",
+    "photo_tag",
+)
 
 
 class RestoreError(Exception):
@@ -76,6 +85,8 @@ def _renumber(log: sqlite3.Connection, snapshot: sqlite3.Connection) -> tuple[in
             SELECT photo, area, path, sha256, made_at FROM album_change WHERE photo IS NOT NULL
             UNION ALL
             SELECT photo, area, path, sha256, made_at FROM taken_change
+            UNION ALL
+            SELECT photo, area, path, sha256, made_at FROM tag_change
             ORDER BY made_at"""
         )
     }

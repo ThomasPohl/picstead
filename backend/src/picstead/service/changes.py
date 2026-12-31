@@ -110,6 +110,34 @@ MIGRATIONS = (
         value TEXT NOT NULL
     ) WITHOUT ROWID
     """,
+    """
+    -- Tags, see tags.py. This is the log, the other table follows from it.
+    CREATE TABLE tag_change (
+        number INTEGER PRIMARY KEY AUTOINCREMENT,
+        -- One request may change many photos.
+        id TEXT NOT NULL,
+        made_at TEXT NOT NULL,
+        user TEXT NOT NULL,
+        photo TEXT NOT NULL,
+        area TEXT NOT NULL,
+        path TEXT NOT NULL,
+        sha256 TEXT NOT NULL,
+        tag TEXT NOT NULL,
+        present INTEGER NOT NULL,
+        UNIQUE (id, photo)
+    );
+
+    CREATE TABLE photo_tag (
+        photo TEXT NOT NULL,
+        -- The tag without upper case, to compare
+        key TEXT NOT NULL,
+        tag TEXT NOT NULL,
+        -- Like place.search in the library
+        search TEXT NOT NULL,
+        PRIMARY KEY (photo, key)
+    ) WITHOUT ROWID;
+    CREATE INDEX photo_tag_key ON photo_tag (key)
+    """,
 )
 
 

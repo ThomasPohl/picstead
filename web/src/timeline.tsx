@@ -49,9 +49,11 @@ interface Props {
   stack?: StackTools | undefined;
   /** Only on the page of an album */
   album?: Album | null | undefined;
+  /** Only where all photos have this tag */
+  tag?: string | undefined;
 }
 
-export function Timeline({ months, library, position, onProblem, stack, album }: Props) {
+export function Timeline({ months, library, position, onProblem, stack, album, tag }: Props) {
   const list = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [zoom, setZoom] = useState(storedZoom);
@@ -217,6 +219,7 @@ export function Timeline({ months, library, position, onProblem, stack, album }:
           <SelectionBar
             photos={[...selected.values()]}
             album={album}
+            tag={tag}
             onDone={() => setSelected(null)}
             onChanged={onProblem}
           />,

@@ -93,5 +93,5 @@ test("a large album is created with the first photos and filled with the others"
     ["create", "Zoo"],
     ["add", undefined],
   ]);
-  expect(edits.albumVersion).toBe(1);
+  expect(edits.collectionVersion).toBe(1);
 });

@@ -54,6 +54,8 @@ export interface Criteria {
   unknown: "" | "place" | "date" | "conflict";
   /** Number of an album */
   album: string;
+  /** Exactly this tag, in any case */
+  tag: string;
   /** Part of the map: west, south, east and north in degrees */
   box: string;
 }
@@ -155,6 +157,7 @@ export interface Info {
   /** Which of the claims about the time counts */
   takenSource: string | null;
   albums: { id: string; name: string }[];
+  tags: string[];
   claims: Claim[];
 }
 
@@ -278,8 +281,8 @@ export const api = {
   /** The latest first */
   albums: async (): Promise<{ run: string; albums: Album[] }> =>
     (await request("GET", "albums")).json(),
-  /** Towns and cameras with photos, the most frequent ones first */
-  suggestions: async (): Promise<{ places: string[]; cameras: string[] }> =>
+  /** Towns and cameras with photos, the most frequent ones first, and all tags by name */
+  suggestions: async (): Promise<{ places: string[]; cameras: string[]; tags: string[] }> =>
     (await request("GET", "suggestions")).json(),
   /** Only photos with changes and only values other than 0 */
   edits: async (): Promise<Record<string, Partial<Edit>>> =>
@@ -291,6 +294,14 @@ export const api = {
   changeMany: async (change: Omit<Change, "photo"> & { photos: string[] }): Promise<void> => {
     await request("POST", "changes/many", { body: change });
   },
+  /** Returns the photos that did not have the tag before, or did have it. */
+  changeTag: async (change: {
+    id: string;
+    photos: string[];
+    tag: string;
+    present: boolean;
+  }): Promise<string[]> =>
+    (await (await request("POST", "tags", { body: change })).json()).changed,
   /** Returns the number of changed photos. */
   changeDates: async (change: { id: string } & DateRequest): Promise<number> =>
     (await (await request("POST", "dates", { body: change })).json()).changed,

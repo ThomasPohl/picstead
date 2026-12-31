@@ -38,9 +38,9 @@ export function Search({ overview, onOutdated, onError }: Props) {
   const [problem, setProblem] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const wanted = parameters(criteria);
-  const suggestions = useSuggestions(overview.run?.id, onError);
+  const { collectionVersion } = useEdits();
+  const suggestions = useSuggestions(`${overview.run?.id}/${collectionVersion}`, onError);
   const run = overview.run?.id;
-  const { albumVersion } = useEdits();
   const album = found?.result.album;
   const hint = criteria.album ? "In diesem Album suchen" : "Ort, Datum oder Ereignis";
 
@@ -71,7 +71,7 @@ export function Search({ overview, onOutdated, onError }: Props) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [wanted, run, albumVersion, onError]);
+  }, [wanted, run, collectionVersion, onError]);
 
   return (
     <main class="photos search">
@@ -104,6 +104,7 @@ export function Search({ overview, onOutdated, onError }: Props) {
             criteria={criteria}
             overview={overview}
             cameras={suggestions?.cameras ?? []}
+            tags={suggestions?.tags ?? []}
             onChange={change}
           />
         )}
@@ -130,6 +131,8 @@ export function Search({ overview, onOutdated, onError }: Props) {
         <Suggestions
           overview={overview}
           places={suggestions.places}
+          tags={suggestions.tags}
+          onTag={(tag) => change({ tag })}
           onPick={(q) => change({ q })}
           onUnknown={(unknown) => change({ unknown })}
         />
@@ -138,6 +141,7 @@ export function Search({ overview, onOutdated, onError }: Props) {
         <Results
           key={`${found.result.run}/${found.wanted}`}
           result={found.result}
+          tag={new URLSearchParams(found.wanted).get("tag") ?? undefined}
           onOutdated={onOutdated}
           onError={onError}
         />
@@ -158,9 +162,10 @@ function summary({ total, photos }: SearchResult, wholeAlbum: boolean): string {
 
 interface ResultsProps extends Omit<Props, "overview"> {
   result: Found["result"];
+  tag: string | undefined;
 }
 
-function Results({ result, onOutdated, onError }: ResultsProps) {
+function Results({ result, tag, onOutdated, onError }: ResultsProps) {
   const position = useRef(0);
   const { months, source } = useMemo(() => arrange(result), [result]);
   const library = useLibrary(result.run, source, onOutdated, onError);
@@ -172,6 +177,7 @@ function Results({ result, onOutdated, onError }: ResultsProps) {
         position={position}
         onProblem={onOutdated}
         album={result.album}
+        tag={tag}
       />
     )
   );
@@ -181,13 +187,15 @@ interface FiltersProps {
   criteria: Criteria;
   overview: Overview;
   cameras: string[];
+  tags: string[];
   onChange: (values: Partial<Criteria>) => void;
 }
 
-function Filters({ criteria, overview, cameras, onChange }: FiltersProps) {
-  // A chosen camera stays in the list, even if it is rare or the list is not there yet.
-  const { camera } = criteria;
-  const all = camera && !cameras.includes(camera) ? [camera, ...cameras] : cameras;
+function Filters({ criteria, overview, cameras, tags, onChange }: FiltersProps) {
+  // A chosen entry stays in the list, even if it is rare or the list is not there yet.
+  const { camera, tag } = criteria;
+  const listed = (chosen: string, names: string[]) =>
+    chosen && !names.includes(chosen) ? [chosen, ...names] : names;
   return (
     <div class="filters">
       {overview.areas.length > 1 && (
@@ -201,9 +209,17 @@ function Filters({ criteria, overview, cameras, onChange }: FiltersProps) {
       <Select
         label="Kamera"
         value={camera}
-        options={all.map((name) => [name, name])}
+        options={listed(camera, cameras).map((name) => [name, name])}
         onChange={(camera) => onChange({ camera })}
       />
+      {(tag || tags.length > 0) && (
+        <Select
+          label="Schlagwort"
+          value={tag}
+          options={listed(tag, tags).map((name) => [name, name])}
+          onChange={(tag) => onChange({ tag })}
+        />
+      )}
       <Select
         label="Art"
         value={criteria.media}
@@ -256,28 +272,31 @@ function Select<T extends string>({ label, value, options, onChange }: SelectPro
 interface SuggestionLists {
   places: string[];
   cameras: string[];
+  tags: string[];
 }
 
 /** null while loading, so that nothing moves when the towns arrive */
-function useSuggestions(run: string | undefined, onError: (error: unknown) => void) {
+function useSuggestions(state: string, onError: (error: unknown) => void) {
   const [lists, setLists] = useState<SuggestionLists | null>(null);
   useEffect(() => {
     api.suggestions().then(setLists, (error) => {
       if (error instanceof ApiError && error.status === 401) onError(error);
-      else setLists({ places: [], cameras: [] }); // the page also works without them
+      else setLists({ places: [], cameras: [], tags: [] }); // the page also works without them
     });
-  }, [run, onError]);
+  }, [state, onError]);
   return lists;
 }
 
 interface SuggestionsProps {
   overview: Overview;
   places: string[];
+  tags: string[];
+  onTag: (tag: string) => void;
   onPick: (query: string) => void;
   onUnknown: (unknown: Criteria["unknown"]) => void;
 }
 
-function Suggestions({ overview, places, onPick, onUnknown }: SuggestionsProps) {
+function Suggestions({ overview, places, tags, onTag, onPick, onUnknown }: SuggestionsProps) {
   const months = overview.months.map(([month]) => month);
   const dated = months.filter((month) => month !== UNDATED);
   const years = [...new Set(dated.map((month) => month.slice(0, 4)))];
@@ -292,6 +311,7 @@ function Suggestions({ overview, places, onPick, onUnknown }: SuggestionsProps) 
           else onUnknown(name === "Ohne Datum" ? "date" : "conflict");
         }}
       />
+      <Chips title="Schlagwörter" names={tags} onPick={onTag} />
       {places.length > 0 && (
         <section class="chips">
           <h2>Karte</h2>
@@ -303,7 +323,7 @@ function Suggestions({ overview, places, onPick, onUnknown }: SuggestionsProps) 
       <Chips title="Orte" names={places} onPick={onPick} />
       <Chips title="Jahre" names={years} onPick={onPick} />
       <p class="dim">
-        Die Suche versteht zum Beispiel „August 2027“, „24.12.“, „Winter“ und Ordnernamen. Wörter
+        Die Suche versteht zum Beispiel „August 2027“, „24.12.“, „Winter“ Ordnernamen und Schlagwörter. Wörter
         lassen sich kombinieren.
       </p>
     </>

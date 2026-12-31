@@ -29,3 +29,12 @@ export function dateOf({ year, month, day, time }: DateParts): string | null {
   if (Number(day) > new Date(number, Number(month), 0).getDate()) return null;
   return `${number}-${two(month)}-${two(day)}${time ? `T${time}:00` : ""}`;
 }
+
+/** Whether two dates are so different that one of them is probably wrong, see backend/conflicts.py */
+export function farApart(first: string, second: string): boolean {
+  const day = (value: string) => {
+    const { year, month, day } = partsOf(value);
+    return Date.UTC(Number(year), Number(month || 1) - 1, Number(day || 1)) / 86_400_000;
+  };
+  return Math.abs(day(first) - day(second)) > 31;
+}

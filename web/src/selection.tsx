@@ -5,25 +5,29 @@ import { DateDialog, useDateChange, withStacks } from "./date-dialog";
 import { randomId } from "./edits";
 import { useEdits } from "./edits-hook";
 import { count, errorText, number } from "./format";
-import { Album as AlbumIcon, Calendar, Heart, Trash } from "./icons";
+import { Album as AlbumIcon, Calendar, Heart, Tag, Trash } from "./icons";
 import { useNotify } from "./notify";
+import { TagDialog, changeTags } from "./tag-dialog";
 
 interface Props {
   photos: Photo[];
   /** The album whose page this is */
   album: Album | null | undefined;
+  /** The tag that all photos on this page have */
+  tag: string | undefined;
   onDone: () => void;
   /** The timeline now has other photos. */
   onChanged: () => void;
 }
 
 /** What can be done with the selected photos */
-export function SelectionBar({ photos, album, onDone, onChanged }: Props) {
+export function SelectionBar({ photos, album, tag, onDone, onChanged }: Props) {
   const edits = useEdits();
   const notify = useNotify();
   const [busy, setBusy] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [dating, setDating] = useState(false);
+  const [tagging, setTagging] = useState(false);
   const changeDates = useDateChange(onChanged);
   const ids = photos.map(([id]) => id);
   const favorites = ids.length > 0 && ids.every((id) => edits.get(id).favorite);
@@ -77,6 +81,20 @@ export function SelectionBar({ photos, album, onDone, onChanged }: Props) {
       };
     });
 
+  const setTags = (tags: string[], present: boolean) =>
+    save(async () => {
+      const { all, undo } = await changeTags(edits, photos, tags, present);
+      edits.collectionsChanged();
+      const names = tags.map((name) => `„${name}“`).join(", ");
+      return {
+        text: `${pictures(all.length)} ${present ? "mit" : "ohne"} ${names}.`,
+        undo: async () => {
+          await undo();
+          edits.collectionsChanged();
+        },
+      };
+    });
+
   const add = (to: Album) =>
     save(async () => {
       const all = await withStacks(photos);
@@ -104,7 +122,10 @@ export function SelectionBar({ photos, album, onDone, onChanged }: Props) {
 
   return (
     <div class="selection" role="toolbar" aria-label="Auswahl">
-      <p role="status">{ids.length ? `${number.format(ids.length)} ausgewählt` : "Bilder antippen"}</p>
+      <p role="status">
+        {ids.length ? number.format(ids.length) : "Bilder antippen"}
+        {ids.length > 0 && <span> ausgewählt</span>}
+      </p>
       <button
         type="button"
         class="round"
@@ -135,6 +156,15 @@ export function SelectionBar({ photos, album, onDone, onChanged }: Props) {
       <button
         type="button"
         class="round"
+        aria-label="Schlagwort vergeben"
+        disabled={unusable}
+        onClick={() => setTagging(true)}
+      >
+        <Tag />
+      </button>
+      <button
+        type="button"
+        class="round"
         aria-label="In den Papierkorb"
         disabled={unusable}
         onClick={trash}
@@ -145,6 +175,19 @@ export function SelectionBar({ photos, album, onDone, onChanged }: Props) {
         <button type="button" disabled={unusable} onClick={() => remove(album)}>
           Aus Album
         </button>
+      )}
+      {tag && (
+        <button type="button" disabled={unusable} onClick={() => setTags([tag], false)}>
+          Schlagwort entfernen
+        </button>
+      )}
+      {tagging && (
+        <TagDialog
+          busy={busy}
+          without={tag ? [tag] : []}
+          onAdd={(tags) => setTags(tags, true)}
+          onClose={() => setTagging(false)}
+        />
       )}
       {dating && (
         <DateDialog

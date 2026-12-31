@@ -1,4 +1,4 @@
-"""Search by date, place and folder name.
+"""Search by date, place, folder name and tag.
 
 Every word has to match, but a word may be several things at once: "Mai" is a
 month and the start of "Mainz", and "Sommer" is a season and part of "Sommerfest".
@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from picstead.library import NEWEST_FIRST, UNDATED
+from picstead.service.tags import key_of
 from picstead.text import fold
 
 MAX_LENGTH = 100
@@ -50,6 +51,7 @@ class Filters:
     unknown: Literal["place", "date", "conflict"] | None = None
     box: Box | None = None
     album: str | None = None
+    tag: str | None = None
 
     def conditions(self) -> list[Condition]:
         found: list[Condition] = []
@@ -65,6 +67,9 @@ class Filters:
             found.append(("taken_at = ?", [UNDATED]))
         if self.unknown == "conflict":
             found.append(("conflict", []))
+        if self.tag:
+            sql = "timeline.id IN (SELECT photo FROM log.photo_tag WHERE key = ?)"
+            found.append((sql, [key_of(self.tag)]))
         if self.album:
             sql = """(timeline.album = ? OR timeline.id IN (SELECT photo FROM log.own_album_photo
                 JOIN log.own_album ON own_album.id = album
@@ -199,8 +204,9 @@ def _months(word: str) -> tuple[int, ...]:
 
 def _word(word: str) -> Condition:
     sql = """instr(folders, ?) > 0
-        OR timeline.place IN (SELECT id FROM place WHERE instr(search, ?) > 0)"""
-    values: list[Any] = [f" {word}", f" {word}"]
+        OR timeline.place IN (SELECT id FROM place WHERE instr(search, ?) > 0)
+        OR timeline.id IN (SELECT photo FROM log.photo_tag WHERE instr(search, ?) > 0)"""
+    values: list[Any] = [f" {word}"] * 3
     if re.fullmatch(r"(19|20)\d{0,2}", word):
         sql += f" OR substr(taken_at, 1, {len(word)}) = ?"
         values.append(word)

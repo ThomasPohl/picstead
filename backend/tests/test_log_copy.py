@@ -128,6 +128,8 @@ def test_restore_after_the_index_was_lost(library: Library, tmp_path: Path) -> N
         assert client.post(f"/api/albums/{album}", json=body).status_code == 204
         body = {"id": secrets.token_hex(16), "photos": [before["b.png"]], "value": "2001-05"}
         assert client.post("/api/dates", json=body).status_code == 200
+        body = {"id": secrets.token_hex(16), "photos": ids[1:2], "tag": "Oma", "present": True}
+        assert client.post("/api/tags", json=body).status_code == 200
     copy = tmp_path / "copy"
     copy.mkdir()
     LogCopy(config.service_dir, copy).update()
@@ -155,6 +157,8 @@ def test_restore_after_the_index_was_lost(library: Library, tmp_path: Path) -> N
         assert {photo[0] for photo in found} == wanted
         [dated] = client.get("/api/years/2001").json()["photos"]
         assert dated[0] == after["moved.png"]
+        [tagged] = client.get("/api/search?tag=Oma").json()["photos"]
+        assert tagged[0] == after["moved.png"]
 
 
 def test_a_broken_copy_changes_nothing(library: Library, tmp_path: Path) -> None:

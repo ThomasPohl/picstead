@@ -124,6 +124,15 @@ Die App zeigt eine Änderung sofort und nimmt sie zurück, wenn sie sich nicht s
 
 Ist `storage.log_copy` gesetzt, kopiert der Dienst die Datei höchstens einmal je Minute dorthin, sobald sich etwas geändert hat. Er schreibt zuerst eine vollständige Kopie auf dem eigenen Gerät, denn eine Datenbank darf nicht über eine Netzwerkfreigabe benutzt werden. `picstead restore` setzt eine Kopie wieder ein. Hat ein neuer Index andere Bildnummern vergeben, findet es die Bilder über Bereich, Pfad und Fingerabdruck.
 
+## Schlagwörter
+
+`/api/tags` gibt bis zu 500 Bildern ein Schlagwort oder nimmt es weg, siehe `service/tags.py`. Die Antwort nennt nur die Bilder, bei denen sich wirklich etwas geändert hat. So nimmt „Rückgängig“ niemandem ein älteres Schlagwort weg.
+
+- Ein Schlagwort gibt es, solange ein Bild es trägt. Groß- und Kleinschreibung spielen keine Rolle.
+- **Protokoll** ist `tag_change`, der aktuelle Stand steht in `photo_tag`.
+- Die freie Suche findet Schlagwörter wie Orte, also auch mit den ersten Buchstaben. Der Filter `tag=` verlangt genau dieses eine.
+- Vorschläge nennen nur Schlagwörter aus Bereichen, die jemand sehen darf.
+
 ## Datum von Hand
 
 `/api/dates` legt das Aufnahmedatum für bis zu 500 Bilder fest, siehe `service/taken.py`. Möglich sind ein eingegebenes Datum, die Angabe einer bestimmten Quelle, etwa des Ordnernamens, und die Rückkehr zur automatischen Wahl.

@@ -1,10 +1,14 @@
 import { Fragment } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { type Info, type Photo, type TakenSource, api } from "./api";
+import { farApart } from "./dates";
 import { DateDialog, useDateChange } from "./date-dialog";
 import { mapAddress } from "./map-page";
 import { EMPTY, searchAddress } from "./search";
-import { fileSize, number, playTime, takenAt } from "./format";
+import { useEdits } from "./edits-hook";
+import { useNotify } from "./notify";
+import { TagDialog, changeTags } from "./tag-dialog";
+import { errorText, fileSize, number, playTime, takenAt } from "./format";
 
 const SOURCES: Record<string, string> = {
   hand: "Von Hand",
@@ -52,6 +56,57 @@ export function InfoSheet({ photo, onClose, onChanged }: Props) {
       {info === "failed" && <p>Die Angaben lassen sich gerade nicht laden.</p>}
       {info && info !== "failed" && <Details photo={photo} info={info} onChanged={onChanged} />}
     </section>
+  );
+}
+
+/** Adds and removes tags. The photo stays open. */
+function Tags({ photo, first }: { photo: Photo; first: string[] }) {
+  const edits = useEdits();
+  const notify = useNotify();
+  const [tags, setTags] = useState(first);
+  const [busy, setBusy] = useState(false);
+  const [adding, setAdding] = useState(false);
+
+  async function change(names: string[], present: boolean) {
+    setBusy(true);
+    try {
+      await changeTags(edits, [photo], names, present);
+      setTags((await api.info(photo)).tags);
+      setAdding(false);
+    } catch (error) {
+      notify({ text: errorText(error) });
+    }
+    setBusy(false);
+  }
+
+  return (
+    <>
+      <dt>Schlagwörter</dt>
+      <dd class="choices">
+        {tags.map((tag) => (
+          <button
+            key={tag}
+            type="button"
+            aria-label={`Schlagwort ${tag} entfernen`}
+            disabled={busy}
+            onClick={() => void change([tag], false)}
+          >
+            {tag} ✕
+          </button>
+        ))}
+        <button type="button" disabled={busy} onClick={() => setAdding(true)}>
+          Hinzufügen
+        </button>
+        {adding && (
+          <TagDialog
+            busy={busy}
+            without={tags}
+            onAdd={(names) => void change(names, true)}
+            onClose={() => setAdding(false)}
+          />
+        )}
+      </dd>
+    </>
   );
 }
 
@@ -110,7 +165,7 @@ function Details({ photo, info, onChanged }: DetailsProps) {
             {SOURCES[source] ?? source}
             {source === info.takenSource && taken.length > 1 && ", gilt"}
           </small>
-          {source !== info.takenSource && source !== "hand" && (
+          {source !== info.takenSource && farApart(value, photo[1]) && (
             <button type="button" class="link" disabled={busy} onClick={() => void use(source)}>
               Diese Angabe verwenden
             </button>
@@ -132,6 +187,7 @@ function Details({ photo, info, onChanged }: DetailsProps) {
           />
         )}
       </dd>
+      <Tags photo={photo} first={info.tags} />
       {info.albums.length > 0 && <dt>{info.albums.length > 1 ? "Alben" : "Album"}</dt>}
       {info.albums.map(({ id, name }) => (
         <dd key={id}>

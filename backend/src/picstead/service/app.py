@@ -25,6 +25,7 @@ from picstead.service import (
     review,
     search,
     stacks,
+    tags,
     taken,
     timeline,
 )
@@ -59,6 +60,10 @@ _SECURITY_HEADERS = {
 }
 
 
+def clean_name(name: str) -> str:
+    return " ".join("".join(char for char in name if char.isprintable()).split())
+
+
 class Credentials(BaseModel):
     name: str = Field(max_length=100)
     password: str = Field(max_length=accounts.MAX_PASSWORD)
@@ -81,6 +86,20 @@ class Changes(BaseModel):
     photos: list[Annotated[str, Field(max_length=64)]] = Field(min_length=1, max_length=MAX_PHOTOS)
     field: changes.Field
     value: int
+
+
+class TagChange(BaseModel):
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    photos: list[Annotated[str, Field(max_length=64)]] = Field(min_length=1, max_length=MAX_PHOTOS)
+    tag: str = Field(max_length=tags.MAX_LENGTH)
+    present: bool
+
+    @field_validator("tag")
+    @classmethod
+    def clean(cls, tag: str) -> str:
+        if not (text := clean_name(tag)):
+            raise ValueError("Empty")
+        return text
 
 
 class DateChange(BaseModel):
@@ -118,8 +137,7 @@ class AlbumChange(BaseModel):
     @field_validator("name")
     @classmethod
     def clean(cls, name: str | None) -> str | None:
-        text = "".join(char for char in name or "" if char.isprintable())
-        return " ".join(text.split()) or None
+        return clean_name(name or "") or None
 
     @model_validator(mode="after")
     def complete(self) -> Self:
@@ -350,6 +368,7 @@ def create_app(config: Config) -> FastAPI:
         return {
             "places": search.places(snapshot, ids) if snapshot else [],
             "cameras": search.cameras(snapshot, ids) if snapshot else [],
+            "tags": tags.names(snapshot, ids) if snapshot else [],
         }
 
     @app.get("/api/search")
@@ -363,12 +382,13 @@ def create_app(config: Config) -> FastAPI:
         unknown: Literal["place", "date", "conflict"] | None = None,
         box: Annotated[str | None, Query(pattern=_BOX)] = None,
         album: Annotated[str | None, Query(max_length=50)] = None,
+        tag: Annotated[str | None, Query(max_length=tags.MAX_LENGTH)] = None,
     ) -> dict[str, Any]:
         if snapshot is None:
             raise HTTPException(404, "Nothing indexed yet")
         corners = tuple(float(part) for part in box.split(",")) if box else None
         filters = search.Filters(
-            area, camera, media, unknown, cast(search.Box | None, corners), album
+            area, camera, media, unknown, cast(search.Box | None, corners), album, tag
         )
         total, photos = search.find(snapshot, area_ids(current), q, filters)
         return {
@@ -469,6 +489,20 @@ def create_app(config: Config) -> FastAPI:
                 field=body.field,
                 value=body.value,
             )
+
+    @app.post("/api/tags")
+    def change_tag(
+        body: TagChange,
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> dict[str, list[str]]:
+        """Answers with the photos that did not have the tag before, or did have it."""
+        photos = known_photos(snapshot, current, body.photos)
+        changed = tags.change(
+            log, id=body.id, user=current.user, photos=photos, tag=body.tag, present=body.present
+        )
+        return {"changed": changed}
 
     @app.post("/api/dates")
     def change_dates(

@@ -11,7 +11,7 @@ from typing import Any
 
 from picstead.config import Area
 from picstead.previews import PreviewStore
-from picstead.service import albums
+from picstead.service import albums, tags
 
 _IMAGE_TYPES = {
     ".jpg": "image/jpeg",
@@ -101,6 +101,7 @@ def describe(
         "country": row["country"],
         "takenSource": row["taken_source"],
         "albums": albums.of_photo(snapshot, [area.id for area in areas], photo),
+        "tags": tags.of_photo(snapshot, photo),
         "claims": [*by_hand, *(dict(claim) for claim in claims)],
     }
 

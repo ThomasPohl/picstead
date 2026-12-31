@@ -77,6 +77,21 @@ export function Calendar() {
   );
 }
 
+export function Tag() {
+  return (
+    <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true">
+      <path
+        d="M4 4h7.5l8.5 8.5-7.5 7.5L4 11.5ZM8.2 8.2h.1"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+  );
+}
+
 export function Play() {
   return (
     <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true">

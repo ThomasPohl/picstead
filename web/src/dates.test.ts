@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { dateOf, partsOf } from "./dates";
+import { dateOf, farApart, partsOf } from "./dates";
 import { monthName, takenAt } from "./format";
 
 test("dates survive the form", () => {
@@ -21,4 +21,11 @@ test("a year alone has a name", () => {
   expect(monthName("2005-00")).toBe("2005, Monat unbekannt");
   expect(takenAt("2005-00")).toBe("2005");
   expect(takenAt("0000-00")).toBe("Ohne Datum");
+});
+
+test("only very different dates are far apart", () => {
+  expect(farApart("2027-09-20T23:31:00", "2027-09-18")).toBe(false);
+  expect(farApart("2027-09-30", "2027-09")).toBe(false);
+  expect(farApart("2004-01-01T00:00:00", "2027-09-18")).toBe(true);
+  expect(farApart("0000-00", "2027-09-18")).toBe(true);
 });

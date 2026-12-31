@@ -700,6 +700,14 @@ input[type="radio"] {
   color: #a9b4b6;
 }
 
+.sheet dd.choices {
+  margin-top: 6px;
+}
+
+.sheet .choices button {
+  color: #f3f6f6;
+}
+
 .sheet dd.other {
   color: #a9b4b6;
 }
@@ -1021,6 +1029,14 @@ body:has(.selection) .toast {
 
 /* With one more button, the bar needs a second row on phones. */
 @media (max-width: 540px) {
+  .selection > p > span {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+
   body:has(.selection > button:not(.round)) .toast {
     bottom: calc(136px + env(safe-area-inset-bottom));
   }

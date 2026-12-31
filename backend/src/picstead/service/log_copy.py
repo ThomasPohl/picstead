@@ -24,8 +24,7 @@ _INTERVAL = 60  # seconds
 _AFTER_FAILURE = 10 * 60  # a storage that is off answers slowly
 _NAME = re.compile(r"changes-\d{4}-\d\d-\d\d\.db")
 
-_NOTHING = (0, 0, 0)
-State = tuple[int, int, int]
+_LOGS = ("change", "album_change", "taken_change", "tag_change")
 
 
 class LogCopy:
@@ -33,7 +32,7 @@ class LogCopy:
         self._source = service_dir / DATABASE
         self._draft = service_dir / "changes-copy.db"
         self._target = target
-        self._copied: State | None = None
+        self._copied: int | None = None
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._work, name="log-copy", daemon=True)
         # When the last copy was complete. Everything entered until then is safe.
@@ -58,7 +57,7 @@ class LogCopy:
         try:
             with closing(sqlite3.connect(self._source, timeout=10)) as connection:
                 state = _state(connection)
-                if state != self._copied and state != _NOTHING:
+                if state != self._copied and state != 0:
                     self._copy(connection)
             self._copied = state
         except (OSError, sqlite3.Error) as error:
@@ -69,7 +68,7 @@ class LogCopy:
         if self.failed:
             log.info("The change log can be copied again")
         self.failed = False
-        if state != _NOTHING:
+        if state != 0:
             self.finished_at = datetime.now(UTC).isoformat(timespec="seconds")
 
     def _copy(self, connection: sqlite3.Connection) -> None:
@@ -91,11 +90,9 @@ class LogCopy:
             old.unlink()
 
 
-def _state(connection: sqlite3.Connection) -> State:
+def _state(connection: sqlite3.Connection) -> int:
     """Grows with every change."""
-    photos, albums, dates = connection.execute(
-        """SELECT (SELECT coalesce(max(number), 0) FROM change),
-            (SELECT coalesce(max(number), 0) FROM album_change),
-            (SELECT coalesce(max(number), 0) FROM taken_change)"""
-    ).fetchone()
-    return int(photos), int(albums), int(dates)
+    return sum(
+        connection.execute(f"SELECT coalesce(max(number), 0) FROM {log}").fetchone()[0]  # noqa: S608
+        for log in _LOGS
+    )

@@ -12,8 +12,8 @@ export class Edits {
   private pending = new Map<string, { value: number }>();
   private queue: Promise<void> = Promise.resolve();
   private saves = 0;
-  /** Grows with every change of an album */
-  albumVersion = 0;
+  /** Grows with every change of an album, and of tags where a page may show them */
+  collectionVersion = 0;
   private listeners = new Set<() => void>();
 
   get(photo: string): Edit {
@@ -78,9 +78,27 @@ export class Edits {
         await this.enqueue((id) => api.changeAlbum(album, { id, ...step }));
       }
     } finally {
-      this.albumVersion++;
-      this.notify();
+      this.collectionsChanged();
     }
+  }
+
+  /**
+   * Adds or removes a tag. Returns the photos that really changed. Pages with search results
+   * only notice after collectionsChanged, so that they do not close an open photo.
+   */
+  async changeTag(photos: string[], tag: string, present: boolean): Promise<string[]> {
+    const changed: string[] = [];
+    for (const part of chunks(photos)) {
+      await this.enqueue(async (id) => {
+        changed.push(...(await api.changeTag({ id, photos: part, tag, present })));
+      });
+    }
+    return changed;
+  }
+
+  collectionsChanged() {
+    this.collectionVersion++;
+    this.notify();
   }
 
   /** Changes when photos were taken. If it fails, some of them may have changed. */
