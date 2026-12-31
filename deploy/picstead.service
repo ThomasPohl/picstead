@@ -1,7 +1,9 @@
 [Unit]
 Description=Picstead: Dienst für die Web-App
 RequiresMountsFor=/var/lib/picstead
-After=network.target
+# Videos und Originale kommen von dort. Ohne sie läuft die App weiter und zeigt die Vorschaubilder.
+Wants=mnt-fotos.mount
+After=network.target mnt-fotos.mount
 
 [Service]
 User=picstead-service
@@ -16,7 +18,6 @@ MemoryMax=512M
 # Schreibt nur Konten und Anmeldungen, spricht nur mit dem Proxy auf diesem Gerät.
 StateDirectory=picstead/service
 StateDirectoryMode=0700
-InaccessiblePaths=-/mnt/fotos
 IPAddressDeny=any
 IPAddressAllow=localhost
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX

@@ -14,9 +14,16 @@ sudo systemd-analyze verify /etc/systemd/system/picstead{.service,-run.service,-
 photos=$(mktemp -d)
 (cd backend && uv run --quiet --no-default-groups picstead testdata "$photos/test" \
 	--count 20 --size 640 --no-heic)
+if command -v ffmpeg >/dev/null; then
+	# Ein Format, das kein Browser kennt. Der Lauf muss es umwandeln.
+	film=$photos/test/fotos/gemeinsam/2001/20010203_Filmtest
+	mkdir -p "$film"
+	ffmpeg -v error -f lavfi -i testsrc=duration=2 -c:v mpeg4 "$film/alt.avi"
+	touch -d 2020-01-01 "$film/alt.avi" # ganz neue Dateien wartet der Lauf noch ab
+fi
 sudo cp -a "$photos/test/fotos/." /mnt/fotos/
 sudo chown -R picstead-run:picstead /mnt/fotos
-sudo chmod -R u=rX,go= /mnt/fotos
+sudo chmod -R ug=rX,o= /mnt/fotos
 sudo sed -i 's/^secure_cookies = true/secure_cookies = false/' /etc/picstead/config.toml
 
 picstead run
@@ -32,6 +39,20 @@ curl -sS --fail -b "$cookies" "$server/api/overview" | grep -q '"state":"ok"' ||
 	fail "Der Lauf ist in der App nicht angekommen."
 curl -sS --fail -b "$cookies" "$server/api/search?q=hallstatt" | grep -q '"total":[1-9]' ||
 	fail "Die Suche findet nichts."
+
+# Der Dienst liest Originale, darf sie aber nicht ändern.
+first() {
+	curl -sS --fail -b "$cookies" "$server/api/search?q=$1&media=$2" |
+		python3 -c 'import json, sys; print(json.load(sys.stdin)["photos"][0][0])'
+}
+photo=$(first hallstatt image)
+curl -sS --fail -b "$cookies" -o /dev/null "$server/api/photos/$photo/original" ||
+	fail "Der Dienst liefert das Original nicht."
+if command -v ffmpeg >/dev/null; then
+	video=$(first filmtest video)
+	curl -sS --fail -b "$cookies" -r 4-7 "$server/api/photos/$video/original" | grep -q ftyp ||
+		fail "Das alte Video wurde nicht umgewandelt."
+fi
 
 # Dieselben Grenzen wie der Lauf, aber mit einem Programm, das sie zu überschreiten versucht.
 probe=/opt/picstead/probe.py
@@ -61,7 +82,7 @@ sudo systemctl daemon-reload
 sudo systemctl start picstead-run.service || fail "Der Lauf hat zu viele Rechte."
 sudo rm -r "$override" "$probe"
 sudo systemctl daemon-reload
-if sudo -u picstead-service ls /mnt/fotos/gemeinsam >/dev/null 2>&1; then
-	fail "Der Dienst kann die Fotos lesen."
+if sudo -u picstead-service touch /mnt/fotos/gemeinsam/neu 2>/dev/null; then
+	fail "Der Dienst kann Fotos ändern."
 fi
 echo "Alles in Ordnung."

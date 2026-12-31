@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { type Criteria, type Photo, api } from "./api";
 import { EMPTY, arrange, criteriaOf, searchAddress } from "./search";
 
-const photo = (id: string, takenAt: string): Photo => [id, takenAt, "ffffff", 0, 4, 3, null];
+const photo = (id: string, takenAt: string): Photo => [id, takenAt, "ffffff", 0, 4, 3, null, null];
 const signal = new AbortController().signal;
 
 afterEach(() => vi.restoreAllMocks());

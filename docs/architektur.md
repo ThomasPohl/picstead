@@ -2,6 +2,7 @@
 
 ```text
 Originale ──nur lesen──▶ nächtlicher Lauf ──▶ Hauptdatenbank, Vorschaubilder
+    └──────nur lesen──▶ Dienst, für Videos und starkes Zoomen
                                                    │ vollständige Kopie
                                                    ▼
 Web-App ◀──HTTPS-Proxy──▶ Dienst ◀──nur lesen── veröffentlichter Stand
@@ -25,20 +26,21 @@ Web-App ◀──HTTPS-Proxy──▶ Dienst ◀──nur lesen── veröffent
 - **Jede Datenbank hat genau einen Schreiber.** Der Lauf schreibt die Hauptdatenbank, der Dienst Konten, Anmeldungen und Änderungen von Hand. Beide können deshalb unter getrennten Benutzern laufen.
 - **Ein neuer Stand gilt ganz oder gar nicht.** Der Lauf legt eine vollständige Kopie ab und tauscht danach nur einen Verweis aus. Einen Stand aus einer anderen Version von Picstead ignoriert der Dienst bis zum nächsten Lauf.
 - **Jedes Bild hat eine feste, zufällige Nummer.** Sie bleibt beim Verschieben und Umbenennen erhalten. Exakte Duplikate haben denselben Fingerabdruck, aber verschiedene Nummern.
-- **Jede Angabe behält ihre Quelle.** Für die Aufnahmezeit gilt zuerst EXIF, dann Dateiname, Ordnername und Dateidatum. Abweichende Werte bleiben in der Tabelle `claim` erhalten.
+- **Jede Angabe behält ihre Quelle.** Für die Aufnahmezeit gilt zuerst EXIF oder die Ortszeit im Video, dann Dateiname, allgemeine Zeitangabe der Videodatei, Ordnername und Dateidatum. Abweichende Werte bleiben in der Tabelle `claim` erhalten.
 - **Bereiche sind getrennt.** Der Dienst gibt nur Bereiche heraus, in denen das Konto Mitglied ist. Ordner von Bereichen dürfen nicht ineinander liegen, und Verknüpfungen werden nicht verfolgt.
 - **Bilder sind fremde Eingaben.** Sie werden in einem eigenen Prozess geöffnet. Stürzt er ab oder hängt er, wird nur dieses Bild als nicht lesbar vermerkt.
 - **Fehlen plötzlich viele Bilder, hält der Lauf für diesen Bereich an.** Das schützt vor einem nicht verbundenen Ordner. Wer die Bilder wirklich entfernt hat, startet einmal mit `--accept-missing`.
 
 ## Vorschaubilder
 
-Der Lauf erzeugt je Bild zwei JPEG-Dateien und eine Durchschnittsfarbe. Er liest jedes Original dafür nur einmal.
+Der Lauf erzeugt je Bild und Video zwei JPEG-Dateien und eine Durchschnittsfarbe. Er liest jedes Original dafür nur einmal.
 
 | Stufe | Größe | Wofür |
 | --- | --- | --- |
 | Farbe | 6 Zeichen im Index | Sofort sichtbar, bis die Kachel da ist |
 | Kachel | 320 × 320 Pixel | Zeitachse |
 | Vorschau | höchstens 2016 Pixel | Großansicht |
+| Große Fassung | alle Pixel, nur bei Formaten wie HEIC | Starkes Zoomen, weil viele Browser HEIC nicht kennen |
 
 - Die Dateien heißen nach dem Fingerabdruck des Originals. Verschobene Bilder werden deshalb nicht neu berechnet, und exakte Duplikate teilen sich die Vorschau.
 - Vorschaubilder enthalten keine Metadaten, also auch keinen Ort. Farben sind nach sRGB umgerechnet.
@@ -59,6 +61,24 @@ Die App zeichnet nur die sichtbaren Bilder und bricht Abrufe ab, die nach einem 
 `/api/photos/{nummer}/preview` liefert die große Vorschau. Der Browser fragt jedes Mal nach, ob sie noch gilt, und lädt sie nur bei einer Änderung neu.
 
 `gestures.ts` deutet Finger, Maus und Trackpad, `zoom.ts` rechnet. Beide kennen die Oberfläche nicht und lassen sich ohne Browser testen. Im Dokument liegen immer nur das gezeigte Bild und seine Nachbarn.
+
+## Originale
+
+`/api/photos/{nummer}/original` liefert alle Pixel eines Fotos oder ein Video, auch in Teilen. Die App fragt erst danach, wenn jemand so weit hineinzoomt, dass die Vorschau zu grob wird, oder ein Video startet.
+
+- Gibt es eine große oder umgewandelte Fassung, kommt sie. Sonst liest der Dienst das Original, und zwar nur lesend.
+- Die App nennt nur die Bildnummer, nie einen Pfad. Der Dienst prüft den Bereich, folgt keinen Verknüpfungen und liefert nur Dateien, deren Größe zum Index passt.
+- Ist der Datenspeicher aus, antwortet der Dienst mit 503. Zeitachse und Großansicht funktionieren weiter.
+
+`/api/photos/{nummer}/info` nennt alle Angaben zu einem Bild mit ihrer Quelle.
+
+## Videos
+
+Picstead ruft ein getrennt installiertes FFmpeg auf. Ohne FFmpeg laufen nur Videos, die der Browser ohnehin kennt, und sie haben kein Standbild. Wird es später installiert, liest der nächste Lauf die Videos noch einmal.
+
+- **Nur echte Videodateien.** Eine Abspielliste mit der Endung `.avi` könnte sonst Dateien aus fremden Bereichen einbinden. Erlaubt sind deshalb nur bestimmte Formate und nur die eine Datei.
+- **Alte Formate wandelt der Lauf in MP4 um**, höchstens in Full HD. Das geschieht nach dem Veröffentlichen, damit neue Fotos nicht warten. Reicht die Zeit nicht, geht es in der nächsten Nacht weiter.
+- H.264, HEVC, VP9 und AV1 in MP4 oder MOV bleiben, wie sie sind. HEVC von neueren Handys spielt nicht jeder Browser ab.
 
 ## Orte
 
@@ -99,8 +119,6 @@ Die App zeigt eine Änderung sofort und nimmt sie zurück, wenn sie sich nicht s
 
 ## Was noch fehlt
 
-- Originale für starkes Zoomen. Bisher vergrößert die Großansicht nur die Vorschau.
-- Standbilder für Videos. Videos und nicht lesbare Bilder erscheinen als graue Kachel mit Symbol.
 - Papierkorb auf dem Datenspeicher, Leeren von Hand frühestens nach 30 Tagen
 - Ähnliche Bilder erkennen. Bisher zählen nur exakte Kopien.
 - Laufende Kopie des Änderungsprotokolls auf den Datenspeicher

@@ -7,14 +7,14 @@ from contextlib import asynccontextmanager
 from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from picstead.config import Config, normalize_user
 from picstead.library import open_snapshot
 from picstead.previews import PreviewStore
-from picstead.service import accounts, changes, duplicates, search, timeline
+from picstead.service import accounts, changes, duplicates, originals, search, timeline
 from picstead.service.accounts import Session
 from picstead.service.throttle import Throttle
 
@@ -29,7 +29,8 @@ FOREVER = {"Cache-Control": "private, max-age=31536000, immutable", "Vary": "Coo
 _SECURITY_HEADERS = {
     "Content-Security-Policy": (
         "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; "
-        "connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; "
+        "media-src 'self'; connect-src 'self'; manifest-src 'self'; "
+        "base-uri 'none'; form-action 'self'; "
         "frame-ancestors 'none'"
     ),
     "Cross-Origin-Resource-Policy": "same-origin",
@@ -61,6 +62,7 @@ def create_app(config: Config) -> FastAPI:
     app = FastAPI(title="Picstead", lifespan=lifespan, openapi_url=None)
     throttle = Throttle()
     previews = PreviewStore(config.library_dir)
+    reaching = threading.BoundedSemaphore(8)
 
     @app.middleware("http")
     async def protect(
@@ -323,6 +325,36 @@ def create_app(config: Config) -> FastAPI:
         if not content:
             raise HTTPException(404, "No preview")
         return Response(content, media_type="image/jpeg", headers=headers)
+
+    @app.get("/api/photos/{photo}/original")
+    def original(
+        photo: Annotated[str, Path(max_length=64)], current: SignedIn, snapshot: Library
+    ) -> FileResponse:
+        """All pixels of a photo, or a video. Supports requests for parts of the file."""
+        areas = config.areas_for(current.user)
+        try:
+            # A storage that hangs must not occupy all threads, or the whole app would hang.
+            if not reaching.acquire(blocking=False):
+                raise originals.Unreachable
+            try:
+                source = snapshot and originals.find(snapshot, previews, areas, photo)
+            finally:
+                reaching.release()
+        except originals.Unreachable as error:
+            raise HTTPException(503, "The original cannot be reached") from error
+        if not source:
+            raise HTTPException(404, "Nothing a browser could show")
+        headers = {"Cache-Control": "private, max-age=3600", "Vary": "Cookie"}
+        return FileResponse(source.path, media_type=source.type, headers=headers)
+
+    @app.get("/api/photos/{photo}/info")
+    def info(
+        photo: Annotated[str, Path(max_length=64)], current: SignedIn, snapshot: Library
+    ) -> dict[str, Any]:
+        found = snapshot and originals.describe(snapshot, config.areas_for(current.user), photo)
+        if not found:
+            raise HTTPException(404, "Unknown photo")
+        return found
 
     if config.web_dir is not None:
         app.mount("/", StaticFiles(directory=config.web_dir, html=True))

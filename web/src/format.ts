@@ -35,11 +35,26 @@ export function photoDate(photo: Photo): string {
   return takenAt(photo[1]);
 }
 
+/** 75 seconds become "1:15" */
+export function playTime(seconds: number): string {
+  const whole = Math.max(1, Math.round(seconds));
+  const [hours, minutes] = [Math.floor(whole / 3600), Math.floor(whole / 60) % 60];
+  const rest = String(whole % 60).padStart(2, "0");
+  return hours ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}` : `${minutes}:${rest}`;
+}
+
+export function fileSize(bytes: number): string {
+  const [value, unit] = bytes < 1e6 ? [bytes / 1e3, "KB"] : [bytes / 1e6, "MB"];
+  const digits = value < 10 ? 1 : 0;
+  return `${value.toLocaleString("de-DE", { maximumFractionDigits: digits })} ${unit}`;
+}
+
 /** Description for screen readers */
 export function photoName(photo: Photo): string {
   const [, , color, isVideo] = photo;
   const kind = isVideo ? "Video" : color ? "Bild" : "Nicht lesbares Bild";
-  return `${kind}, ${photoDate(photo)}`;
+  const length = photo[7] ? ` von ${playTime(photo[7])} Minuten` : "";
+  return `${kind}${length}, ${photoDate(photo)}`;
 }
 
 export function dateTime(iso: string): string {

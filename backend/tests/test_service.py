@@ -1,7 +1,6 @@
 import io
 import secrets
 import sqlite3
-from collections.abc import Iterator
 from dataclasses import replace
 
 import pytest
@@ -15,25 +14,7 @@ from picstead.service import accounts, changes, duplicates, timeline
 from picstead.service.app import COOKIE, create_app
 from picstead.service.throttle import Throttle
 
-from .conftest import Library, connect_with_log
-
-GUARD = {"X-Picstead": "1"}
-PASSWORD = "correct horse"
-
-
-@pytest.fixture
-def client(library: Library) -> Iterator[TestClient]:
-    connection = accounts.open_accounts(library.config.service_dir)
-    for name in ("anna", "ben"):
-        accounts.add_user(connection, name, PASSWORD)
-    connection.close()
-    with TestClient(create_app(library.config), headers=GUARD) as client:
-        yield client
-
-
-def sign_in(client: TestClient, name: str, password: str = PASSWORD) -> int:
-    answer = client.post("/api/session", json={"name": name, "password": password})
-    return int(answer.status_code)
+from .conftest import GUARD, PASSWORD, Library, connect_with_log, sign_in
 
 
 def test_everything_needs_a_sign_in(client: TestClient) -> None:
@@ -43,6 +24,8 @@ def test_everything_needs_a_sign_in(client: TestClient) -> None:
         "/api/years/2027",
         "/api/packs/2027-08/0/x",
         "/api/photos/x/preview",
+        "/api/photos/x/original",
+        "/api/photos/x/info",
     )
     for path in paths:
         assert client.get(path).status_code == 401

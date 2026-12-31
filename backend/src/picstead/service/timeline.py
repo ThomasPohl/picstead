@@ -28,6 +28,7 @@ def compact(photos: Sequence[sqlite3.Row]) -> list[list[Any]]:
             row["width"],
             row["height"],
             row["place_name"],
+            row["duration"],
         ]
         for row in photos
     ]
@@ -43,7 +44,10 @@ def months(snapshot: sqlite3.Connection, areas: Sequence[str]) -> list[tuple[str
 
 
 def year(snapshot: sqlite3.Connection, areas: Sequence[str], value: str) -> dict[str, Any]:
-    """Photos as compact rows [id, time, color, is video, width, height, place], newest first."""
+    """Photos as compact rows, newest first.
+
+    [id, time, color, is video, width, height, place, duration in seconds]
+    """
     photos = _photos(snapshot, areas, value)
     return {
         "photos": compact(photos),

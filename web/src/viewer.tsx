@@ -1,19 +1,19 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { type EditField, type Photo, previewUrl } from "./api";
+import type { EditField } from "./api";
 import { useEdits } from "./edits-hook";
 import { photoDate, photoName } from "./format";
 import { Gestures } from "./gestures";
-import { Heart, Rotate } from "./icons";
+import { Heart, Info, Rotate } from "./icons";
+import { InfoSheet } from "./info";
 import { type Layout, type Position, neighbor } from "./layout";
 import type { Library } from "./library";
+import { Slide, needsOriginal, sizeOf } from "./slide";
 import { type Size, fit } from "./zoom";
 
 const SLIDE_GAP = 16;
 const DURATION = 220;
 /** How long a message stays */
 const NOTICE = 5000;
-/** Used until the size of a photo is known */
-const UNKNOWN: Size = { width: 4, height: 3 };
 
 interface Props {
   layout: Layout;
@@ -28,6 +28,7 @@ interface Props {
 export function Viewer({ layout, library, position, onMove, onClose, onProblem }: Props) {
   const dialog = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
   const [bars, setBars] = useState(true);
   const [screen, setScreen] = useState(screenSize);
 
@@ -45,7 +46,15 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem }
     const timer = setTimeout(() => setNotice(null), NOTICE);
     return () => clearTimeout(timer);
   }, [notice]);
-  useEffect(() => setNotice(null), [position.month, position.index]);
+  /** What was asked for on the current photo: more pixels, the video itself, all details */
+  const [sharp, setSharp] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [details, setDetails] = useState(false);
+  useLayoutEffect(() => {
+    setNotice(null);
+    setSharp(false);
+    setPlaying(false);
+  }, [position.month, position.index]);
 
   function change(field: EditField, value: number) {
     if (!photo) return;
@@ -93,6 +102,8 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem }
         if (!track.current || !dialog.current) return;
         move(track.current, swipe, drop, animate);
         dialog.current.style.setProperty("--shade", String(1 - Math.min(0.7, drop / 500)));
+        const { photo, rotation, screen } = latest.current;
+        if (needsOriginal(photo, rotation, screen, zoom.scale)) setSharp(true);
         const frame = track.current.querySelector<HTMLElement>("[data-current] .frame");
         if (!frame) return;
         frame.style.transition = animate ? `transform ${duration()}ms` : "none";
@@ -125,12 +136,15 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem }
     if (!element) return;
     // Not passive, because the page itself must neither scroll nor zoom.
     const wheel = (event: WheelEvent) => {
+      if (isOutsideTrack(event)) return;
       event.preventDefault();
       const vertical = Math.abs(event.deltaY) > Math.abs(event.deltaX);
       if (event.ctrlKey || vertical) gestures.wheel(relative(event), event.deltaY);
     };
     // Otherwise the browser sees a scroll with momentum and swallows the next tap.
-    const touch = (event: TouchEvent) => event.preventDefault();
+    const touch = (event: TouchEvent) => {
+      if (!isOutsideTrack(event)) event.preventDefault();
+    };
     element.addEventListener("wheel", wheel, { passive: false });
     element.addEventListener("touchmove", touch, { passive: false });
     return () => {
@@ -146,8 +160,11 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem }
   }
 
   function key(event: KeyboardEvent) {
+    // A video has its own keys.
+    if (event.target instanceof HTMLVideoElement && event.key !== "Escape") return;
     const action = {
-      Escape: onClose,
+      Escape: details ? () => setDetails(false) : onClose,
+      i: () => setDetails((shown) => !shown),
       ArrowLeft: () => step(-1),
       ArrowRight: () => step(1),
       f: toggleFavorite,
@@ -163,7 +180,7 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem }
   return (
     <div
       ref={dialog}
-      class={bars ? "viewer" : "viewer bare"}
+      class={`viewer${bars ? "" : " bare"}${playing ? " playing" : ""}`}
       role="dialog"
       aria-modal="true"
       aria-label={photo ? photoName(photo) : "Großansicht"}
@@ -174,7 +191,7 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem }
         ref={track}
         class="track"
         onPointerDown={(event) => {
-          if (event.button) return;
+          if (event.button || isOutsideTrack(event)) return;
           settle.current?.();
           event.currentTarget.setPointerCapture(event.pointerId);
           gestures.down(event.pointerId, relative(event), event.timeStamp);
@@ -200,13 +217,20 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem }
                 rotation={edits.get(shown?.[0] ?? "").rotation}
                 tile={library.tile(place.month, place.index)}
                 screen={screen}
+                margin={bar.current?.offsetHeight ?? 0}
+                sharp={side === 0 && sharp}
+                playing={side === 0 && playing}
+                onPlay={() => {
+                  setBars(true);
+                  setPlaying(true);
+                }}
                 onProblem={onProblem}
               />
             </div>
           );
         })}
       </div>
-      <div class="bar">
+      <div class="bar" ref={bar}>
         <button type="button" class="round" aria-label="Schließen" onClick={onClose}>
           ✕
         </button>
@@ -214,6 +238,8 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem }
           {photo && photoDate(photo)}
           {photo?.[6] && <small>{photo[6]}</small>}
         </p>
+      </div>
+      <div class="bar tools">
         <button
           type="button"
           class="round"
@@ -222,6 +248,16 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem }
           onClick={rotate}
         >
           <Rotate />
+        </button>
+        <button
+          type="button"
+          class="round"
+          aria-label="Alle Angaben"
+          aria-expanded={details}
+          disabled={!photo}
+          onClick={() => setDetails(!details)}
+        >
+          <Info />
         </button>
         <button
           type="button"
@@ -256,67 +292,8 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem }
             </button>
           ),
       )}
-    </div>
-  );
-}
-
-interface SlideProps {
-  photo: Photo | undefined;
-  rotation: number;
-  tile: string | null | undefined;
-  screen: Size;
-  onProblem: () => void;
-}
-
-/** The tile stands in until the preview is there. It shows the middle of the photo. */
-function Slide({ photo, rotation, tile, screen, onProblem }: SlideProps) {
-  const [state, setState] = useState<"loading" | "loaded" | "failed">("loading");
-  const id = photo?.[0];
-  useLayoutEffect(() => setState("loading"), [id]);
-
-  if (!photo) return null;
-  if (!photo[2]) {
-    const text = photo[3]
-      ? "Videos lassen sich noch nicht abspielen."
-      : "Dieses Bild ist nicht lesbar.";
-    return <p>{text}</p>;
-  }
-  const size = fit(sizeOf(photo, rotation), screen);
-  const lying = rotation % 180 !== 0;
-  // The frame has the final shape. The images inside turn around their middle.
-  const turned = {
-    width: `${lying ? size.height : size.width}px`,
-    height: `${lying ? size.width : size.height}px`,
-    transform: `translate(-50%, -50%) rotate(${rotation}deg)`,
-  };
-  return (
-    <div
-      class="frame"
-      style={{
-        width: `${size.width}px`,
-        height: `${size.height}px`,
-        backgroundColor: `#${photo[2]}`,
-      }}
-    >
-      {tile && state !== "loaded" && (
-        <img src={tile} alt="" class="stand-in" draggable={false} style={turned} />
-      )}
-      {state === "failed" ? (
-        <p>Das Bild lässt sich gerade nicht laden.</p>
-      ) : (
-        <img
-          src={previewUrl(photo)}
-          alt={photoName(photo)}
-          class={state}
-          style={turned}
-          decoding="async"
-          draggable={false}
-          onLoad={() => setState("loaded")}
-          onError={() => {
-            setState("failed");
-            onProblem();
-          }}
-        />
+      {details && photo && (
+        <InfoSheet key={photo[0]} photo={photo} onClose={() => setDetails(false)} />
       )}
     </div>
   );
@@ -326,14 +303,13 @@ function screenSize(): Size {
   return { width: window.innerWidth, height: window.innerHeight };
 }
 
-function sizeOf(photo: Photo | undefined, rotation: number): Size {
-  const { width, height } =
-    photo?.[4] && photo[5] ? { width: photo[4], height: photo[5] } : UNKNOWN;
-  return rotation % 180 ? { width: height, height: width } : { width, height };
-}
-
 function offsetOf(layout: Layout, { month }: Position): number {
   return layout.sections.find((section) => section.month === month)?.offset ?? 0;
+}
+
+/** Videos with their controls and the details handle touches themselves. */
+function isOutsideTrack({ target }: Event): boolean {
+  return target instanceof Element && target.closest("video, .sheet, .play") !== null;
 }
 
 function relative(event: MouseEvent) {

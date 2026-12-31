@@ -7,13 +7,16 @@ here: the service only looks up fingerprints of photos the user may see.
 
 import os
 import re
-from collections.abc import Collection
+from collections.abc import Collection, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
 FOLDER = "previews"
 _SUFFIXES = (".tile.jpg", ".preview.jpg")
-_NAME = re.compile(r"([0-9a-f]{64})\.(?:tile|preview)\.jpg(?:\.new)?")
+_FULL = ".full.jpg"
+_VIDEO = ".video.mp4"
+_NAME = re.compile(r"([0-9a-f]{64})\.(?:tile\.jpg|preview\.jpg|full\.jpg|video\.mp4)(?:\.new)?")
 
 
 @dataclass(frozen=True)
@@ -22,6 +25,7 @@ class Images:
 
     tile: bytes  # square, for the timeline
     preview: bytes  # whole photo, for the full-screen view
+    full: bytes | None = None  # all pixels, if browsers do not know the format of the original
 
 
 class PreviewStore:
@@ -36,12 +40,41 @@ class PreviewStore:
         return all(self._path(sha256, suffix).is_file() for suffix in _SUFFIXES)
 
     def save(self, sha256: str, images: Images) -> None:
-        for suffix, content in zip(_SUFFIXES, (images.tile, images.preview), strict=True):
-            path = self._path(sha256, suffix)
-            path.parent.mkdir(parents=True, exist_ok=True)
-            draft = path.with_name(f"{path.name}.new")
-            draft.write_bytes(content)
-            draft.replace(path)
+        contents = {_FULL: images.full, _SUFFIXES[0]: images.tile, _SUFFIXES[1]: images.preview}
+        for suffix, content in contents.items():
+            if content is not None:
+                with self._new(sha256, suffix) as draft:
+                    draft.write_bytes(content)
+
+    @contextmanager
+    def _new(self, sha256: str, suffix: str) -> Iterator[Path]:
+        """A path for writing. The file only appears under its name once it is complete."""
+        path = self._path(sha256, suffix)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        draft = path.with_name(f"{path.name}.new")
+        try:
+            yield draft
+            if draft.exists():
+                draft.replace(path)
+        finally:
+            draft.unlink(missing_ok=True)
+
+    @contextmanager
+    def new_video(self, sha256: str) -> Iterator[Path]:
+        """For a converted video. An empty file says that the conversion is impossible."""
+        with self._new(sha256, _VIDEO) as draft:
+            yield draft
+
+    def has_video(self, sha256: str) -> bool:
+        return self._path(sha256, _VIDEO).is_file()
+
+    def video(self, sha256: str) -> Path | None:
+        path = self._path(sha256, _VIDEO)
+        return path if path.is_file() and path.stat().st_size else None
+
+    def full(self, sha256: str) -> Path | None:
+        path = self._path(sha256, _FULL)
+        return path if path.is_file() else None
 
     def tile(self, sha256: str) -> bytes:
         """The tile, or nothing if there is none."""

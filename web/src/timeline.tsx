@@ -2,7 +2,7 @@ import { type RefObject, createPortal } from "preact/compat";
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "preact/hooks";
 import type { Overview } from "./api";
 import { useEdits } from "./edits-hook";
-import { monthName, photoName } from "./format";
+import { monthName, photoName, playTime } from "./format";
 import {
   type Anchor,
   type Layout,
@@ -263,6 +263,9 @@ function Month({ range, layout, library, onOpen }: MonthProps) {
           <span role="img" aria-label={name}>
             {photo[3] ? "▶" : "?"}
           </span>
+        )}
+        {photo?.[2] && photo[3] === 1 && (
+          <b aria-hidden="true">{photo[7] ? playTime(photo[7]) : "▶"}</b>
         )}
         {edit.favorite === 1 && (
           <i aria-hidden="true">

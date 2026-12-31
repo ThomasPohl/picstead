@@ -117,6 +117,12 @@ MIGRATIONS = (
     -- Finds exact duplicates.
     CREATE INDEX timeline_content ON timeline (area, sha256)
     """,
+    """
+    ALTER TABLE file ADD COLUMN duration REAL;
+    -- Only for videos: 0 if browsers do not know the format.
+    ALTER TABLE file ADD COLUMN playable INTEGER;
+    ALTER TABLE timeline ADD COLUMN duration REAL
+    """,
 )
 
 
@@ -131,9 +137,11 @@ def publish(connection: sqlite3.Connection, folder: Path, run_id: int) -> None:
         connection.execute("DELETE FROM timeline")
         connection.execute(
             """INSERT INTO timeline (area, taken_at, id, sha256, media, color, width, height,
-                place, folders, camera, taken_source)
+                place, folders, camera, taken_source,
+                duration)
             SELECT area, taken_at, id, file.sha256, media, color, width, height,
-                place, folder_text(path), camera, taken_source
+                place, folder_text(path), camera, taken_source,
+                duration
             FROM photo JOIN file USING (area, path) WHERE missing_since IS NULL"""
         )
     snapshots = folder / SNAPSHOTS

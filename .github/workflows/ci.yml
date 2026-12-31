@@ -28,6 +28,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@v10.4.2
+      - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg
+        if: runner.os == 'Linux'
       - run: uv sync --locked
       - run: uv run ruff format --check .
       - run: uv run ruff check .
@@ -71,6 +73,7 @@ jobs:
           grep /mnt /etc/fstab || true
           sudo sed -i '\#[[:space:]]/mnt[[:space:]]#d' /etc/fstab
           sudo systemctl daemon-reload
+      - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg
       - run: deploy/install.sh
       - run: deploy/test.sh
       - run: journalctl --no-pager -u picstead -u picstead-run -u "mnt*.mount"

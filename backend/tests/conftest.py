@@ -1,16 +1,22 @@
 import json
 import shutil
 import sqlite3
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
 
 from picstead import testdata
 from picstead.config import Config, load_config
 from picstead.library import DATABASE
-from picstead.service import changes
+from picstead.service import accounts, changes
+from picstead.service.app import create_app
+
+GUARD = {"X-Picstead": "1"}
+PASSWORD = "correct horse"
 
 
 @dataclass
@@ -50,3 +56,18 @@ def library(template: Path, tmp_path: Path) -> Library:
     folder = tmp_path / "library"
     shutil.copytree(template, folder)
     return Library(folder, load_config(folder / "config.toml"))
+
+
+@pytest.fixture
+def client(library: Library) -> Iterator[TestClient]:
+    connection = accounts.open_accounts(library.config.service_dir)
+    for name in ("anna", "ben"):
+        accounts.add_user(connection, name, PASSWORD)
+    connection.close()
+    with TestClient(create_app(library.config), headers=GUARD) as client:
+        yield client
+
+
+def sign_in(client: TestClient, name: str, password: str = PASSWORD) -> int:
+    answer = client.post("/api/session", json={"name": name, "password": password})
+    return int(answer.status_code)

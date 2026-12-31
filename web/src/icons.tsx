@@ -14,6 +14,25 @@ export function Heart({ filled }: { filled: boolean }) {
   );
 }
 
+export function Info() {
+  return (
+    <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true">
+      <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 11v5.5M12 7.5v.01" />
+      </g>
+    </svg>
+  );
+}
+
+export function Play() {
+  return (
+    <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true">
+      <path d="M8 5.5v13l10.5-6.5Z" fill="currentColor" />
+    </svg>
+  );
+}
+
 export function Rotate() {
   return (
     <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true">

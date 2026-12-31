@@ -12,7 +12,7 @@ export interface Overview {
   run: { id: string; finished_at: string; state: "ok" | "partial" | "failed" } | null;
 }
 
-/** Color is null if there is no preview: videos and damaged photos. */
+/** Color is null if there is no preview, for example of damaged photos. */
 export type Photo = [
   id: string,
   takenAt: string,
@@ -21,6 +21,8 @@ export type Photo = [
   width: number | null,
   height: number | null,
   place: string | null,
+  /** Length of a video in seconds */
+  duration: number | null,
 ];
 
 export interface Year {
@@ -64,6 +66,30 @@ export interface Change {
   photo: string;
   field: EditField;
   value: number;
+}
+
+/** Everything known about a photo */
+export interface Info {
+  area: string;
+  /** Empty for the top folder of the area */
+  folder: string;
+  name: string;
+  size: number;
+  width: number | null;
+  height: number | null;
+  duration: number | null;
+  place: string | null;
+  country: string | null;
+  /** Which of the claims about the time counts */
+  takenSource: string;
+  claims: Claim[];
+}
+
+/** What one source says. Several sources may contradict each other. */
+export interface Claim {
+  field: string;
+  source: string;
+  value: string;
 }
 
 /** One of several identical files */
@@ -127,6 +153,11 @@ export function previewUrl([id]: Photo): string {
   return `/api/photos/${encodeURIComponent(id)}/preview`;
 }
 
+/** All pixels of a photo, or a video */
+export function originalUrl([id]: Photo): string {
+  return `/api/photos/${encodeURIComponent(id)}/original`;
+}
+
 export const api = {
   signIn: async (name: string, password: string): Promise<void> => {
     await request("POST", "session", { body: { name, password } });
@@ -157,6 +188,17 @@ export const api = {
     (await request("GET", "edits")).json(),
   change: async (change: Change): Promise<void> => {
     await request("POST", "changes", { body: change });
+  },
+  info: async ([id]: Photo): Promise<Info> =>
+    (await request("GET", `photos/${encodeURIComponent(id)}/info`)).json(),
+  /** Status 200 if the original can be shown. Asks for a single byte only. */
+  originalStatus: async (photo: Photo): Promise<number> => {
+    try {
+      const answer = await fetch(originalUrl(photo), { headers: { Range: "bytes=0-0" } });
+      return answer.ok ? 200 : answer.status;
+    } catch {
+      return 0;
+    }
   },
   cleanup: async (): Promise<Cleanup> => (await request("GET", "cleanup")).json(),
   devices: async (): Promise<Device[]> => (await request("GET", "devices")).json(),
