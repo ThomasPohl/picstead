@@ -10,7 +10,7 @@ from typing import Annotated, Any, Literal, Self, cast
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, Field, field_validator, model_validator
 
 from picstead.config import Config, normalize_user
 from picstead.library import open_snapshot
@@ -23,6 +23,7 @@ from picstead.service import (
     memories,
     originals,
     people,
+    photographers,
     review,
     search,
     stacks,
@@ -107,6 +108,17 @@ FaceId = Annotated[str, Field(pattern=r"^[0-9A-Za-z-]{1,64}-\d{1,5}-\d{1,5}$")]
 PersonName = Annotated[str, Field(max_length=people.MAX_LENGTH)]
 
 
+def _full_name(name: str) -> str:
+    if not (name := clean_name(name)):
+        raise ValueError("Empty")
+    return name
+
+
+PhotographerName = Annotated[
+    str, Field(max_length=photographers.MAX_LENGTH), AfterValidator(_full_name)
+]
+
+
 class PeopleChange(BaseModel):
     """Exactly one of: name faces, rename a person, take a person off photos, or undo."""
 
@@ -137,6 +149,50 @@ class PeopleChange(BaseModel):
             raise ValueError("A person needs either a new name or photos")
         if self.photos and self.person is None:
             raise ValueError("Photos need a person")
+        return self
+
+
+class PhotographerChange(BaseModel):
+    """Either a name for photos, or None to remove it, or the number of a change to undo"""
+
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    photos: list[Annotated[str, Field(max_length=64)]] = Field([], max_length=MAX_PHOTOS)
+    name: PhotographerName | None = None
+    undo: str | None = Field(None, pattern=r"^[0-9a-f]{32}$")
+
+    @model_validator(mode="after")
+    def complete(self) -> Self:
+        if bool(self.photos) == bool(self.undo) or (self.undo and self.name):
+            raise ValueError("Exactly one way is needed")
+        return self
+
+
+class CameraOwner(BaseModel):
+    name: PhotographerName
+    since: str | None = None
+    until: str | None = None
+
+    @model_validator(mode="after")
+    def complete(self) -> Self:
+        self.owner()
+        return self
+
+    def owner(self) -> photographers.Owner:
+        return photographers.Owner(self.name, self.since, self.until)
+
+
+class CameraChange(BaseModel):
+    """Either all owners of a camera or the number of a change to undo"""
+
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    camera: str | None = Field(None, max_length=300)
+    owners: list[CameraOwner] = Field([], max_length=photographers.MAX_OWNERS)
+    undo: str | None = Field(None, pattern=r"^[0-9a-f]{32}$")
+
+    @model_validator(mode="after")
+    def complete(self) -> Self:
+        if bool(self.camera) == bool(self.undo) or (self.undo and self.owners):
+            raise ValueError("Exactly one way is needed")
         return self
 
 
@@ -410,6 +466,7 @@ def create_app(config: Config) -> FastAPI:
             "cameras": search.cameras(snapshot, ids) if snapshot else [],
             "tags": tags.names(snapshot, ids) if snapshot else [],
             "people": people.names(snapshot, faces.get(snapshot), ids) if snapshot else [],
+            "photographers": photographers.names(snapshot, ids) if snapshot else [],
         }
 
     @app.get("/api/search")
@@ -425,6 +482,7 @@ def create_app(config: Config) -> FastAPI:
         album: Annotated[str | None, Query(max_length=50)] = None,
         tag: Annotated[str | None, Query(max_length=tags.MAX_LENGTH)] = None,
         person: Annotated[str | None, Query(max_length=people.MAX_LENGTH)] = None,
+        by: Annotated[str | None, Query(max_length=300)] = None,
     ) -> dict[str, Any]:
         if snapshot is None:
             raise HTTPException(404, "Nothing indexed yet")
@@ -432,7 +490,15 @@ def create_app(config: Config) -> FastAPI:
         known, ids = faces.get(snapshot), area_ids(current)
         showing = people.photos_of(known, ids, person) if person else None
         filters = search.Filters(
-            area, camera, media, unknown, cast(search.Box | None, corners), album, tag, showing
+            area=area,
+            camera=camera,
+            media=media,
+            unknown=unknown,
+            box=cast(search.Box | None, corners),
+            album=album,
+            tag=tag,
+            photos=showing,
+            by=photographers.spellings(snapshot, ids, by) if by else None,
         )
         total, photos = search.find(
             snapshot, ids, q, filters, lambda word: people.photos_like(known, ids, word)
@@ -598,6 +664,56 @@ def create_app(config: Config) -> FastAPI:
         )
         return {"changed": changed}
 
+    @app.post("/api/photographers", status_code=204)
+    def change_photographer(
+        body: PhotographerChange,
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> None:
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        if body.undo:
+            # A run may have removed some of them meanwhile.
+            photos = changes.find_photos(
+                snapshot, area_ids(current), photographers.changed_by(log, body.undo)
+            )
+            photographers.undo_photos(
+                log, id=body.id, user=current.user, photos=photos, change=body.undo
+            )
+            return
+        photos = known_photos(snapshot, current, body.photos)
+        photographers.set_photos(log, id=body.id, user=current.user, photos=photos, name=body.name)
+
+    @app.get("/api/cameras")
+    def cameras(current: SignedIn, snapshot: Library) -> list[dict[str, Any]]:
+        return photographers.cameras(snapshot, area_ids(current)) if snapshot else []
+
+    @app.post("/api/cameras", status_code=204)
+    def change_camera(
+        body: CameraChange,
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> None:
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        areas = area_ids(current)
+        if body.undo:
+            photographers.undo_owners(
+                log, id=body.id, user=current.user, areas=areas, change=body.undo
+            )
+        elif body.camera:
+            photographers.set_owners(
+                log,
+                snapshot,
+                id=body.id,
+                user=current.user,
+                areas=areas,
+                camera=body.camera,
+                owners=[owner.owner() for owner in body.owners],
+            )
+
     @app.post("/api/dates")
     def change_dates(
         body: DateChange,
@@ -738,7 +854,11 @@ def create_app(config: Config) -> FastAPI:
         found = snapshot and originals.describe(snapshot, config.areas_for(current.user), photo)
         if not found or snapshot is None:
             raise HTTPException(404, "Unknown photo")
-        return {**found, "faces": people.in_photo(faces.get(snapshot), photo)}
+        return {
+            **found,
+            "faces": people.in_photo(faces.get(snapshot), photo),
+            "photographer": photographers.of_photo(snapshot, photo),
+        }
 
     if config.web_dir is not None:
         app.mount("/", StaticFiles(directory=config.web_dir, html=True))

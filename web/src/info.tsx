@@ -8,6 +8,7 @@ import { EMPTY, searchAddress } from "./search";
 import { useEdits } from "./edits-hook";
 import { useNotify } from "./notify";
 import { FaceTile, PersonDialog, usePeopleChange } from "./people-page";
+import { PhotographerDialog, usePhotographerChange } from "./photographer-dialog";
 import { TagDialog, changeTags } from "./tag-dialog";
 import { count, errorText, fileSize, number, playTime, takenAt } from "./format";
 
@@ -114,6 +115,36 @@ function People({ photo, first }: { photo: Photo; first: Info["faces"] }) {
   );
 }
 
+const CREDITS = { hand: "Von Hand", camera: "Kamera zugeordnet", exif: "In der Datei" };
+
+/** Shows and changes who took the photo. It stays open. */
+function Photographer({ photo, first }: { photo: Photo; first: Info["photographer"] }) {
+  const [by, setBy] = useState(first);
+  const [asking, setAsking] = useState(false);
+  const change = usePhotographerChange();
+  const reload = () => void api.info(photo).then((info) => setBy(info.photographer), () => {});
+  return (
+    <>
+      <dt>Fotografiert von</dt>
+      <dd>
+        {by ? by.name : "Unbekannt"}
+        {by && <small>{CREDITS[by.source]}</small>}
+        <button type="button" class="link" onClick={() => setAsking(true)}>
+          {by ? "Ändern" : "Name festlegen"}
+        </button>
+      </dd>
+      {asking && (
+        <PhotographerDialog
+          onName={async (name) => {
+            if (await change([photo], name, reload)) setAsking(false);
+          }}
+          onClose={() => setAsking(false)}
+        />
+      )}
+    </>
+  );
+}
+
 /** Adds and removes tags. The photo stays open. */
 function Tags({ photo, first }: { photo: Photo; first: string[] }) {
   const edits = useEdits();
@@ -204,7 +235,6 @@ function Details({ photo, info, onChanged }: DetailsProps) {
     ["Ort", place && info.estimated ? `Vermutlich ${place}, geschätzt nach anderen Bildern` : place],
     ["Koordinaten", claim("position")?.replace(",", ", ")],
     ["Kamera", claim("camera")],
-    ["Fotografiert von", claim("photographer")],
     ["Datei", info.name],
     ["Ordner", [info.area, ...info.folder.split("/")].filter(Boolean).join(" / ")],
     ["Größe", shape.filter(Boolean).join(", ")],
@@ -244,6 +274,7 @@ function Details({ photo, info, onChanged }: DetailsProps) {
       </dd>
       {info.faces.length > 0 && <People photo={photo} first={info.faces} />}
       <Tags photo={photo} first={info.tags} />
+      <Photographer photo={photo} first={info.photographer} />
       {info.albums.length > 0 && <dt>{info.albums.length > 1 ? "Alben" : "Album"}</dt>}
       {info.albums.map(({ id, name }) => (
         <dd key={id}>

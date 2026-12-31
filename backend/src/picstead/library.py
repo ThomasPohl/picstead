@@ -214,6 +214,10 @@ MIGRATIONS = (
     -- Whether the place is only a guess, see estimates.py.
     ALTER TABLE timeline ADD COLUMN estimated INTEGER NOT NULL DEFAULT 0
     """,
+    """
+    -- Who took the photo, according to the file
+    ALTER TABLE timeline ADD COLUMN artist TEXT
+    """,
 )
 
 
@@ -240,13 +244,15 @@ def publish(connection: sqlite3.Connection, folder: Path, run_id: int) -> None:
         connection.execute(
             """INSERT INTO timeline (area, taken_at, id, sha256, media, color, width, height,
                 place, folders, camera, taken_source, duration, path, album, live,
-                conflict)
+                conflict, artist)
             SELECT area, coalesce(taken_at, ?), id, file.sha256, media, color, width, height,
                 place, folder_text(path), camera, taken_source, duration, path,
                 album_id(area, path), live.video,
                 EXISTS (SELECT 1 FROM claim WHERE claim.area = file.area
                     AND claim.path = file.path AND field = 'taken_at'
-                    AND source NOT IN ('file', taken_source) AND contradict(value, taken_at))
+                    AND source NOT IN ('file', taken_source) AND contradict(value, taken_at)),
+                (SELECT value FROM claim WHERE claim.area = file.area
+                    AND claim.path = file.path AND field = 'photographer')
             FROM photo JOIN file USING (area, path) LEFT JOIN live ON live.photo = photo.id
             WHERE missing_since IS NULL AND id NOT IN (SELECT video FROM live)""",
             (UNDATED,),

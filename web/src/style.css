@@ -1190,3 +1190,46 @@ span.face,
 .sheet .persons .face {
   margin-bottom: 4px;
 }
+
+.cameras ul {
+  padding-inline: 16px;
+}
+
+.cameras li {
+  padding: 10px 0;
+}
+
+.cameras li a {
+  color: inherit;
+  font-weight: 600;
+}
+
+.cameras li > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.owners fieldset {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 12px;
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+}
+
+.owners fieldset label:first-child {
+  grid-column: 1 / -1;
+}
+
+.owners fieldset label {
+  display: block;
+  min-width: 0;
+}
+
+/* Date fields are wider than their column on some phones. */
+.owners fieldset input {
+  width: 100%;
+  min-width: 0;
+}

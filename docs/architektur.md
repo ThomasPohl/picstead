@@ -139,6 +139,16 @@ Ist `storage.log_copy` gesetzt, kopiert der Dienst die Datei höchstens einmal j
 - Die freie Suche findet Schlagwörter wie Orte, also auch mit den ersten Buchstaben. Der Filter `tag=` verlangt genau dieses eine.
 - Vorschläge nennen nur Schlagwörter aus Bereichen, die jemand sehen darf.
 
+## Wer hat fotografiert
+
+Es zählt die erste bekannte Angabe, siehe `service/photographers.py`:
+
+1. ein Name von Hand für dieses Bild (`by_change`, aktueller Stand `photo_by`)
+2. die Person, der die Kamera zu dieser Zeit zugeordnet ist (`owner_change`, aktueller Stand `camera_owner`)
+3. der Name in der Datei, den manche Kameras eintragen
+
+Eine Zuordnung gilt je Bereich und nur dort, wo es Bilder dieser Kamera gibt. So verrät sie nichts über Kameras in einem privaten Bereich. Eine Kamera ist nur ihr Modell. Zwei gleiche Modelle lassen sich deshalb nur über den Zeitraum oder von Hand unterscheiden.
+
 ## Personen
 
 Die Suche nach Personen ist ausgeschaltet, bis `[faces]` in der Konfiguration sie einschaltet. Der Code dafür wird vorher nicht geladen, seine Bibliotheken sind ein eigener Zusatz (`--extra faces`).

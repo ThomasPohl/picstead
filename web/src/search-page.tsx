@@ -15,6 +15,7 @@ import { useLibrary } from "./library-hook";
 import { mapAddress } from "./map-page";
 import { EMPTY, arrange, criteriaOf, parameters, searchAddress } from "./search";
 import { AlbumTools } from "./selection";
+import { CAMERAS } from "./cameras-page";
 import { PEOPLE, PersonTools } from "./people-page";
 import { Timeline } from "./timeline";
 
@@ -110,6 +111,7 @@ export function Search({ overview, onOutdated, onError }: Props) {
             overview={overview}
             cameras={suggestions?.cameras ?? []}
             tags={suggestions?.tags ?? []}
+            photographers={suggestions?.photographers ?? []}
             onChange={change}
           />
         )}
@@ -136,6 +138,7 @@ export function Search({ overview, onOutdated, onError }: Props) {
       {!wanted && suggestions && (
         <Suggestions
           overview={overview}
+          cameras={suggestions.cameras}
           places={suggestions.places}
           tags={suggestions.tags}
           onTag={(tag) => change({ tag })}
@@ -199,12 +202,13 @@ interface FiltersProps {
   overview: Overview;
   cameras: string[];
   tags: string[];
+  photographers: string[];
   onChange: (values: Partial<Criteria>) => void;
 }
 
-function Filters({ criteria, overview, cameras, tags, onChange }: FiltersProps) {
+function Filters({ criteria, overview, cameras, tags, photographers, onChange }: FiltersProps) {
   // A chosen entry stays in the list, even if it is rare or the list is not there yet.
-  const { camera, tag } = criteria;
+  const { camera, tag, by } = criteria;
   const listed = (chosen: string, names: string[]) =>
     chosen && !names.includes(chosen) ? [chosen, ...names] : names;
   return (
@@ -229,6 +233,14 @@ function Filters({ criteria, overview, cameras, tags, onChange }: FiltersProps) 
           value={tag}
           options={listed(tag, tags).map((name) => [name, name])}
           onChange={(tag) => onChange({ tag })}
+        />
+      )}
+      {(by || photographers.length > 0) && (
+        <Select
+          label="Fotografiert von"
+          value={by}
+          options={listed(by, photographers).map((name) => [name, name])}
+          onChange={(by) => onChange({ by })}
         />
       )}
       <Select
@@ -286,6 +298,7 @@ interface SuggestionLists {
   cameras: string[];
   tags: string[];
   people: string[];
+  photographers: string[];
 }
 
 /** null while loading, so that nothing moves when the towns arrive */
@@ -294,7 +307,8 @@ function useSuggestions(state: string, onError: (error: unknown) => void) {
   useEffect(() => {
     api.suggestions().then(setLists, (error) => {
       if (error instanceof ApiError && error.status === 401) onError(error);
-      else setLists({ places: [], cameras: [], tags: [], people: [] }); // the page also works without them
+      // The page also works without them.
+      else setLists({ places: [], cameras: [], tags: [], people: [], photographers: [] });
     });
   }, [state, onError]);
   return lists;
@@ -302,6 +316,7 @@ function useSuggestions(state: string, onError: (error: unknown) => void) {
 
 interface SuggestionsProps {
   overview: Overview;
+  cameras: string[];
   places: string[];
   tags: string[];
   people: string[];
@@ -311,7 +326,7 @@ interface SuggestionsProps {
   onUnknown: (unknown: Criteria["unknown"]) => void;
 }
 
-function Suggestions({ overview, places, tags, people, onTag, onPerson, onPick, onUnknown }: SuggestionsProps) {
+function Suggestions({ overview, cameras, places, tags, people, onTag, onPerson, onPick, onUnknown }: SuggestionsProps) {
   const months = overview.months.map(([month]) => month);
   const dated = months.filter((month) => month !== UNDATED);
   const years = [...new Set(dated.map((month) => month.slice(0, 4)))];
@@ -348,10 +363,18 @@ function Suggestions({ overview, places, tags, people, onTag, onPerson, onPick, 
           </a>
         </section>
       )}
+      {cameras.length > 0 && (
+        <section class="chips">
+          <h2>Kameras</h2>
+          <a class="button" href={CAMERAS}>
+            Wer hat fotografiert?
+          </a>
+        </section>
+      )}
       <Chips title="Orte" names={places} onPick={onPick} />
       <Chips title="Jahre" names={years} onPick={onPick} />
       <p class="dim">
-        Die Suche versteht zum Beispiel „August 2027“, „24.12.“, „Winter“ Ordnernamen, Schlagwörter und Personen. Wörter
+        Die Suche versteht zum Beispiel „August 2027“, „24.12.“, „Winter“, Ordnernamen, Schlagwörter und Personen. Wörter
         lassen sich kombinieren.
       </p>
     </>

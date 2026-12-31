@@ -1,6 +1,6 @@
 /** What people changed by hand. Shown at once, while the service still saves it. */
 
-import { type AlbumChange, ApiError, type DateRequest, type Edit, type EditField, MOST_PHOTOS, type PeopleRequest, type TakenSource, api } from "./api";
+import { type AlbumChange, ApiError, type CameraOwner, type CameraRequest, type DateRequest, type Edit, type EditField, MOST_PHOTOS, type PeopleRequest, type PhotographerRequest, type TakenSource, api } from "./api";
 
 export const UNCHANGED: Edit = { favorite: 0, rotation: 0 };
 const ATTEMPTS = 3;
@@ -110,6 +110,34 @@ export class Edits {
     return async () => {
       for (const id of [...done].reverse()) await save({ undo: id });
     };
+  }
+
+  /** Returns how to take it back. As with tags, pages only notice after collectionsChanged. */
+  async changePhotographer(photos: string[], name: string | null): Promise<() => Promise<void>> {
+    const done: string[] = [];
+    const save = (body: PhotographerRequest) =>
+      this.enqueue(async (id) => {
+        await api.changePhotographer({ id, ...body });
+        done.push(id);
+      });
+    for (const part of chunks(photos)) await save({ photos: part, name });
+    return async () => {
+      for (const id of [...done].reverse()) await save({ undo: id });
+    };
+  }
+
+  /** Replaces the owners of a camera. Returns how to take it back. */
+  async changeCamera(camera: string, owners: CameraOwner[]): Promise<() => Promise<void>> {
+    let done = "";
+    const save = async (body: CameraRequest) => {
+      await this.enqueue(async (id) => {
+        await api.changeCamera({ id, ...body });
+        done = id;
+      });
+      this.collectionsChanged();
+    };
+    await save({ camera, owners });
+    return () => save({ undo: done });
   }
 
   collectionsChanged() {

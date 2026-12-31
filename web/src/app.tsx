@@ -10,6 +10,7 @@ import { useLibrary } from "./library-hook";
 import { MapPage, isMap } from "./map-page";
 import { Memories, useMemories } from "./memories";
 import { Notices } from "./notify";
+import { CAMERAS, CamerasPage } from "./cameras-page";
 import { PEOPLE, PeoplePage } from "./people-page";
 import { ReviewPage, reviewOf } from "./review-page";
 import { criteriaOf, searchAddress } from "./search";
@@ -174,6 +175,8 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
         <CleanupPage state={run} onChanged={onRefresh} onError={onError} />
       ) : page === ALBUMS ? (
         <AlbumsPage overview={overview} onError={onError} />
+      ) : page === CAMERAS ? (
+        <CamerasPage state={run} onError={onError} />
       ) : page === PEOPLE ? (
         <PeoplePage state={run} onError={onError} />
       ) : review ? (

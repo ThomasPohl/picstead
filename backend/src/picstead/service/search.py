@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from picstead.library import NEWEST_FIRST, UNDATED
+from picstead.service import photographers
 from picstead.service.tags import key_of
 from picstead.text import fold
 
@@ -55,6 +56,8 @@ class Filters:
     tag: str | None = None
     # Photos that show the wanted person
     photos: Sequence[str] | None = None
+    # Spellings of the wanted photographer
+    by: Sequence[str] | None = None
 
     def conditions(self) -> list[Condition]:
         found: list[Condition] = []
@@ -77,6 +80,9 @@ class Filters:
             found.append((sql, [key_of(self.tag)]))
         if self.photos is not None:
             found.append(_among(self.photos))
+        if self.by is not None:
+            sql = f"{photographers.NAME} IN (SELECT value FROM json_each(?))"  # noqa: S608
+            found.append((sql, [json.dumps(list(self.by))]))
         if self.album:
             sql = """(timeline.album = ? OR timeline.id IN (SELECT photo FROM log.own_album_photo
                 JOIN log.own_album ON own_album.id = album

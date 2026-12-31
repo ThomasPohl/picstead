@@ -177,6 +177,53 @@ MIGRATIONS = (
         PRIMARY KEY (photo, x, y, whole)
     ) WITHOUT ROWID
     """,
+    """
+    -- Who took a photo, see photographers.py. The logs, and the tables that follow from them.
+    CREATE TABLE by_change (
+        number INTEGER PRIMARY KEY AUTOINCREMENT,
+        -- One request may change many photos.
+        id TEXT NOT NULL,
+        made_at TEXT NOT NULL,
+        user TEXT NOT NULL,
+        photo TEXT NOT NULL,
+        area TEXT NOT NULL,
+        path TEXT NOT NULL,
+        sha256 TEXT NOT NULL,
+        -- NULL: the camera decides again.
+        name TEXT,
+        UNIQUE (id, photo)
+    );
+    CREATE INDEX by_change_photo ON by_change (photo, number);
+
+    CREATE TABLE photo_by (
+        photo TEXT PRIMARY KEY,
+        name TEXT NOT NULL
+    ) WITHOUT ROWID;
+
+    CREATE TABLE owner_change (
+        number INTEGER PRIMARY KEY AUTOINCREMENT,
+        -- One request may change several areas.
+        id TEXT NOT NULL,
+        made_at TEXT NOT NULL,
+        user TEXT NOT NULL,
+        area TEXT NOT NULL,
+        camera TEXT NOT NULL,
+        -- All owners of the camera as JSON
+        owners TEXT NOT NULL,
+        UNIQUE (id, area)
+    );
+
+    CREATE TABLE camera_owner (
+        area TEXT NOT NULL,
+        camera TEXT NOT NULL,
+        position INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        -- First and last day, NULL without a limit
+        since TEXT,
+        until TEXT,
+        PRIMARY KEY (area, camera, position)
+    ) WITHOUT ROWID
+    """,
 )
 
 
@@ -293,7 +340,7 @@ def attach(snapshot: sqlite3.Connection, folder: Path) -> None:
             height, place, folders, camera,
             CASE WHEN taken.value IS NULL THEN taken_source ELSE 'hand' END AS taken_source,
             duration, path, album, live, conflict AND taken.value IS NULL AS conflict,
-            estimated
+            estimated, artist
         FROM main.timeline LEFT JOIN log.taken ON taken.photo = timeline.id"""
     )
     snapshot.execute(

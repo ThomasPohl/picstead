@@ -5,8 +5,9 @@ import { DateDialog, useDateChange, withStacks } from "./date-dialog";
 import { randomId } from "./edits";
 import { useEdits } from "./edits-hook";
 import { count, errorText, number } from "./format";
-import { Album as AlbumIcon, Calendar, Heart, Tag, Trash } from "./icons";
+import { Album as AlbumIcon, Calendar, Camera, Heart, Tag, Trash } from "./icons";
 import { useNotify } from "./notify";
+import { PhotographerDialog, usePhotographerChange } from "./photographer-dialog";
 import { TagDialog, changeTags } from "./tag-dialog";
 
 interface Props {
@@ -30,6 +31,8 @@ export function SelectionBar({ photos, album, tag, person, onDone, onChanged }: 
   const [choosing, setChoosing] = useState(false);
   const [dating, setDating] = useState(false);
   const [tagging, setTagging] = useState(false);
+  const [crediting, setCrediting] = useState(false);
+  const changePhotographer = usePhotographerChange();
   const changeDates = useDateChange(onChanged);
   const ids = photos.map(([id]) => id);
   const favorites = ids.length > 0 && ids.every((id) => edits.get(id).favorite);
@@ -180,6 +183,15 @@ export function SelectionBar({ photos, album, tag, person, onDone, onChanged }: 
       <button
         type="button"
         class="round"
+        aria-label="Fotografiert von"
+        disabled={unusable}
+        onClick={() => setCrediting(true)}
+      >
+        <Camera />
+      </button>
+      <button
+        type="button"
+        class="round"
         aria-label="In den Papierkorb"
         disabled={unusable}
         onClick={trash}
@@ -207,6 +219,14 @@ export function SelectionBar({ photos, album, tag, person, onDone, onChanged }: 
           without={tag ? [tag] : []}
           onAdd={(tags) => setTags(tags, true)}
           onClose={() => setTagging(false)}
+        />
+      )}
+      {crediting && (
+        <PhotographerDialog
+          onName={async (name) => {
+            if (await changePhotographer(photos, name, () => edits.collectionsChanged())) onDone();
+          }}
+          onClose={() => setCrediting(false)}
         />
       )}
       {dating && (

@@ -62,6 +62,8 @@ export interface Criteria {
   tag: string;
   /** Exactly this name, in any case */
   person: string;
+  /** Who took the photos */
+  by: string;
   /** Part of the map: west, south, east and north in degrees */
   box: string;
 }
@@ -129,6 +131,25 @@ export type PeopleRequest =
   | { person: string; photos: string[] }
   /** The number of an earlier request */
   | { undo: string };
+
+export interface CameraOwner {
+  name: string;
+  /** Days, both included. null: no limit */
+  since: string | null;
+  until: string | null;
+}
+
+export interface Camera {
+  camera: string;
+  photos: number;
+  /** Years of the first and last photo */
+  first: string | null;
+  last: string | null;
+  owners: CameraOwner[];
+}
+
+export type PhotographerRequest = { photos: string[]; name: string | null } | { undo: string };
+export type CameraRequest = { camera: string; owners: CameraOwner[] } | { undo: string };
 
 /** What may name the date of a photo */
 export type TakenSource = "exif" | "video" | "filename" | "container" | "folder" | "file";
@@ -203,6 +224,8 @@ export interface Info {
     /** Number of other photos with similar faces */
     others: number;
   }[];
+  /** Entered for this photo, for the camera, or named in the file */
+  photographer: { name: string; source: "hand" | "camera" | "exif" } | null;
   claims: Claim[];
 }
 
@@ -332,7 +355,7 @@ export const api = {
   albums: async (): Promise<{ run: string; albums: Album[] }> =>
     (await request("GET", "albums")).json(),
   /** Towns and cameras with photos, the most frequent ones first, and all tags by name */
-  suggestions: async (): Promise<{ places: string[]; cameras: string[]; tags: string[]; people: string[] }> =>
+  suggestions: async (): Promise<{ places: string[]; cameras: string[]; tags: string[]; people: string[]; photographers: string[] }> =>
     (await request("GET", "suggestions")).json(),
   /** Only photos with changes and only values other than 0 */
   edits: async (): Promise<Record<string, Partial<Edit>>> =>
@@ -347,6 +370,13 @@ export const api = {
   people: async (): Promise<PeopleResult> => (await request("GET", "people")).json(),
   changePeople: async (change: { id: string } & PeopleRequest): Promise<void> => {
     await request("POST", "people", { body: change });
+  },
+  changePhotographer: async (change: { id: string } & PhotographerRequest): Promise<void> => {
+    await request("POST", "photographers", { body: change });
+  },
+  cameras: async (): Promise<Camera[]> => (await request("GET", "cameras")).json(),
+  changeCamera: async (change: { id: string } & CameraRequest): Promise<void> => {
+    await request("POST", "cameras", { body: change });
   },
   /** Returns the photos that did not have the tag before, or did have it. */
   changeTag: async (change: {

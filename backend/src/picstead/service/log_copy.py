@@ -24,7 +24,15 @@ _INTERVAL = 60  # seconds
 _AFTER_FAILURE = 10 * 60  # a storage that is off answers slowly
 _NAME = re.compile(r"changes-\d{4}-\d\d-\d\d\.db")
 
-_LOGS = ("change", "album_change", "taken_change", "tag_change", "face_change")
+_LOGS = (
+    "change",
+    "album_change",
+    "taken_change",
+    "tag_change",
+    "face_change",
+    "by_change",
+    "owner_change",
+)
 
 
 class LogCopy:
