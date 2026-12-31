@@ -1,0 +1,38 @@
+# Beispielkonfiguration. Kopieren, anpassen und AUSSERHALB des Repositorys ablegen.
+# Picstead findet die Datei über --config oder die Umgebungsvariable PICSTEAD_CONFIG.
+# Relative Pfade gelten ab dem Ordner, in dem diese Datei liegt.
+# Unter Windows Pfade in einfache Anführungszeichen setzen: 'D:\Fotos'
+
+[storage]
+# Schreibt nur der nächtliche Lauf: Hauptdatenbank und veröffentlichter Stand.
+library = "/var/lib/picstead/library"
+# Schreibt nur der Dienst: Konten und Anmeldungen.
+service = "/var/lib/picstead/service"
+
+[server]
+# Nur lokal erreichbar, von außen führt der Weg über einen HTTPS-Proxy wie Caddy.
+host = "127.0.0.1"
+port = 8420
+# Nur für Tests ohne HTTPS auf false setzen.
+secure_cookies = true
+# Gebaute Web-App (Ordner web/dist). Weglassen, wenn sie woanders ausgeliefert wird.
+web = "/opt/picstead/web/dist"
+
+[run]
+# Dateien, die jünger sind, werden vielleicht noch hochgeladen und warten bis zum nächsten Lauf.
+settle_seconds = 120
+# Nach so vielen Sekunden gilt ein Bild als nicht lesbar.
+image_timeout_seconds = 60
+
+# Jeder Bereich ist ein eigener Ordner. Nur die genannten Konten sehen seine Bilder.
+[[areas]]
+id = "gemeinsam"
+name = "Gemeinsam"
+path = "/mnt/fotos/gemeinsam"
+members = ["anna", "ben"]
+
+[[areas]]
+id = "privat-anna"
+name = "Privat Anna"
+path = "/mnt/fotos/privat-anna"
+members = ["anna"]

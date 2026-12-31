@@ -1,0 +1,134 @@
+"""The library: main database of the nightly run and its published snapshots.
+
+Only the nightly run writes here. The service never opens the main database. It
+reads a snapshot, which is a complete copy that becomes visible in one step.
+"""
+
+import json
+import sqlite3
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+
+from picstead.database import open_database
+
+DATABASE = "library.db"
+SNAPSHOTS = "published"
+POINTER = "current.json"
+_KEEP_SNAPSHOTS = 2
+
+MIGRATIONS = (
+    """
+    -- What the last scan found at a path. Can be rebuilt from the files at any time.
+    CREATE TABLE file (
+        area TEXT NOT NULL,
+        path TEXT NOT NULL,
+        size INTEGER NOT NULL,
+        mtime_ns INTEGER NOT NULL,
+        sha256 TEXT NOT NULL,
+        analyzer INTEGER NOT NULL,
+        media TEXT NOT NULL CHECK (media IN ('image', 'video')),
+        width INTEGER,
+        height INTEGER,
+        taken_at TEXT,
+        taken_source TEXT,
+        latitude REAL,
+        longitude REAL,
+        camera TEXT,
+        error TEXT,
+        PRIMARY KEY (area, path)
+    ) WITHOUT ROWID;
+
+    -- Every statement about a file together with its source, so that the app can
+    -- show contradictions instead of hiding them.
+    CREATE TABLE claim (
+        area TEXT NOT NULL,
+        path TEXT NOT NULL,
+        field TEXT NOT NULL,
+        source TEXT NOT NULL,
+        value TEXT NOT NULL,
+        PRIMARY KEY (area, path, field, source),
+        FOREIGN KEY (area, path) REFERENCES file (area, path) ON DELETE CASCADE
+    ) WITHOUT ROWID;
+
+    -- The permanent identity of a photo. Fingerprint and path only describe it:
+    -- exact duplicates share a fingerprint, and paths change.
+    CREATE TABLE photo (
+        id TEXT PRIMARY KEY,
+        area TEXT NOT NULL,
+        path TEXT NOT NULL,
+        sha256 TEXT NOT NULL,
+        first_seen TEXT NOT NULL,
+        missing_since TEXT
+    ) WITHOUT ROWID;
+    CREATE INDEX photo_path ON photo (area, path);
+
+    CREATE TABLE run (
+        id INTEGER PRIMARY KEY,
+        started_at TEXT NOT NULL,
+        finished_at TEXT,
+        state TEXT NOT NULL CHECK (state IN ('running', 'ok', 'partial', 'failed')),
+        report TEXT
+    )
+    """,
+)
+
+
+def open_library(folder: Path) -> sqlite3.Connection:
+    return open_database(folder / DATABASE, MIGRATIONS)
+
+
+def publish(connection: sqlite3.Connection, folder: Path, run_id: int) -> None:
+    """Copy the database and make the copy the current snapshot."""
+    snapshots = folder / SNAPSHOTS
+    snapshots.mkdir(parents=True, exist_ok=True)
+    name = f"library-{run_id:08d}.db"
+    target = snapshots / name
+    target.unlink(missing_ok=True)
+    connection.execute("VACUUM INTO ?", (str(target),))
+
+    pointer = snapshots / POINTER
+    draft = snapshots / f"{POINTER}.new"
+    draft.write_text(json.dumps({"snapshot": name}), encoding="utf-8")
+    _replace(draft, pointer)
+
+    for old in sorted(snapshots.glob("library-*.db"))[:-_KEEP_SNAPSHOTS]:
+        try:
+            old.unlink()
+        except PermissionError:
+            # Windows refuses while a reader still has it open. The next run retries.
+            continue
+
+
+def _replace(source: Path, target: Path) -> None:
+    for _ in range(20):
+        try:
+            source.replace(target)
+            return
+        except PermissionError:
+            # Windows: the service is reading the pointer at this very moment.
+            time.sleep(0.05)
+    source.replace(target)
+
+
+@contextmanager
+def open_snapshot(folder: Path) -> Iterator[sqlite3.Connection | None]:
+    """Open the current snapshot read-only, or yield None before the first run."""
+    connection = _connect_snapshot(folder / SNAPSHOTS)
+    try:
+        yield connection
+    finally:
+        if connection is not None:
+            connection.close()
+
+
+def _connect_snapshot(snapshots: Path) -> sqlite3.Connection | None:
+    try:
+        pointer = (snapshots / POINTER).read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return None
+    target = snapshots / json.loads(pointer)["snapshot"]
+    connection = sqlite3.connect(f"{target.as_uri()}?mode=ro&immutable=1", uri=True)
+    connection.row_factory = sqlite3.Row
+    return connection

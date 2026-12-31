@@ -1,0 +1,183 @@
+"""Accounts and sign-ins, stored in the database of the service."""
+
+import hashlib
+import hmac
+import secrets
+import sqlite3
+import threading
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from picstead.config import normalize_user
+from picstead.database import open_database, transaction
+
+DATABASE = "service.db"
+SESSION_DAYS = 90
+MIN_PASSWORD = 10
+MAX_PASSWORD = 200
+
+# 32 MB and roughly OWASP strength. The lock limits how much memory sign-ins can use at once.
+_COST = {"n": 2**15, "r": 8, "p": 3}
+_scrypt_lock = threading.Lock()
+
+MIGRATIONS = (
+    """
+    CREATE TABLE user (
+        name TEXT PRIMARY KEY,
+        password TEXT NOT NULL,
+        created_at TEXT NOT NULL
+    ) WITHOUT ROWID;
+
+    CREATE TABLE session (
+        id TEXT PRIMARY KEY,
+        token_hash BLOB NOT NULL UNIQUE,
+        user TEXT NOT NULL REFERENCES user (name) ON DELETE CASCADE,
+        device TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        last_seen TEXT NOT NULL
+    ) WITHOUT ROWID
+    """,
+)
+
+
+class AccountError(Exception):
+    """The account change is not possible."""
+
+
+@dataclass(frozen=True)
+class Session:
+    id: str
+    user: str
+
+
+def open_accounts(folder: Path) -> sqlite3.Connection:
+    return open_database(folder / DATABASE, MIGRATIONS)
+
+
+def _scrypt(password: str, salt: bytes, n: int, r: int, p: int) -> bytes:
+    with _scrypt_lock:
+        return hashlib.scrypt(
+            password.encode(), salt=salt, n=n, r=r, p=p, maxmem=256 * n * r, dklen=32
+        )
+
+
+def hash_password(password: str) -> str:
+    salt = secrets.token_bytes(16)
+    key = _scrypt(password, salt, **_COST)
+    return f"scrypt${_COST['n']}${_COST['r']}${_COST['p']}${salt.hex()}${key.hex()}"
+
+
+def verify_password(password: str, stored: str) -> bool:
+    _, n, r, p, salt, key = stored.split("$")
+    actual = _scrypt(password, bytes.fromhex(salt), int(n), int(r), int(p))
+    return hmac.compare_digest(actual, bytes.fromhex(key))
+
+
+def _check_password(password: str) -> None:
+    if not MIN_PASSWORD <= len(password) <= MAX_PASSWORD:
+        raise AccountError(
+            f"The password must have between {MIN_PASSWORD} and {MAX_PASSWORD} characters"
+        )
+
+
+def add_user(connection: sqlite3.Connection, name: str, password: str) -> None:
+    name = normalize_user(name)
+    if not name or not name.isprintable() or len(name) > 50:
+        raise AccountError("The user name must have between 1 and 50 visible characters")
+    _check_password(password)
+    try:
+        connection.execute(
+            "INSERT INTO user (name, password, created_at) VALUES (?, ?, ?)",
+            (name, hash_password(password), _now().isoformat()),
+        )
+    except sqlite3.IntegrityError as error:
+        raise AccountError(f"User {name} already exists") from error
+
+
+def set_password(connection: sqlite3.Connection, name: str, password: str) -> None:
+    """Change the password and sign out all devices of the user."""
+    name = normalize_user(name)
+    _check_password(password)
+    hashed = hash_password(password)
+    with transaction(connection):
+        changed = connection.execute(
+            "UPDATE user SET password = ? WHERE name = ?", (hashed, name)
+        ).rowcount
+        if not changed:
+            raise AccountError(f"User {name} does not exist")
+        connection.execute("DELETE FROM session WHERE user = ?", (name,))
+
+
+def remove_user(connection: sqlite3.Connection, name: str) -> None:
+    name = normalize_user(name)
+    if not connection.execute("DELETE FROM user WHERE name = ?", (name,)).rowcount:
+        raise AccountError(f"User {name} does not exist")
+
+
+def list_users(connection: sqlite3.Connection) -> list[str]:
+    return [row["name"] for row in connection.execute("SELECT name FROM user ORDER BY name")]
+
+
+_DUMMY = hash_password(secrets.token_hex(16))
+
+
+def sign_in(connection: sqlite3.Connection, name: str, password: str, device: str) -> str | None:
+    """Check the password and return a new session token, or None."""
+    name = normalize_user(name)
+    row = connection.execute("SELECT password FROM user WHERE name = ?", (name,)).fetchone()
+    # Always compute a hash, so the response time does not reveal which names exist.
+    valid = verify_password(password, row["password"] if row else _DUMMY)
+    if row is None or not valid:
+        return None
+    token = secrets.token_urlsafe(32)
+    now = _now().isoformat()
+    with transaction(connection):
+        connection.execute("DELETE FROM session WHERE last_seen < ?", (_oldest(),))
+        connection.execute(
+            """INSERT INTO session (id, token_hash, user, device, created_at, last_seen)
+            VALUES (?, ?, ?, ?, ?, ?)""",
+            (secrets.token_hex(8), _token_hash(token), name, device, now, now),
+        )
+    return token
+
+
+def find_session(connection: sqlite3.Connection, token: str) -> Session | None:
+    row = connection.execute(
+        "SELECT id, user, last_seen FROM session WHERE token_hash = ? AND last_seen >= ?",
+        (_token_hash(token), _oldest()),
+    ).fetchone()
+    if row is None:
+        return None
+    # Writing once per hour is precise enough and spares the disk.
+    if datetime.fromisoformat(row["last_seen"]) < _now() - timedelta(hours=1):
+        connection.execute(
+            "UPDATE session SET last_seen = ? WHERE id = ?", (_now().isoformat(), row["id"])
+        )
+    return Session(row["id"], row["user"])
+
+
+def list_sessions(connection: sqlite3.Connection, user: str) -> list[sqlite3.Row]:
+    return connection.execute(
+        """SELECT id, device, created_at, last_seen FROM session
+        WHERE user = ? AND last_seen >= ? ORDER BY last_seen DESC""",
+        (user, _oldest()),
+    ).fetchall()
+
+
+def end_session(connection: sqlite3.Connection, user: str, session_id: str) -> bool:
+    cursor = connection.execute("DELETE FROM session WHERE id = ? AND user = ?", (session_id, user))
+    return cursor.rowcount > 0
+
+
+def _token_hash(token: str) -> bytes:
+    # The token is random, so a fast hash is enough to keep stolen databases useless.
+    return hashlib.sha256(token.encode()).digest()
+
+
+def _now() -> datetime:
+    return datetime.now(UTC).replace(microsecond=0)
+
+
+def _oldest() -> str:
+    return (_now() - timedelta(days=SESSION_DAYS)).isoformat()

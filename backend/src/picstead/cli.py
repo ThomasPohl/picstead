@@ -1,0 +1,130 @@
+"""Command line: `picstead serve`, `picstead run`, `picstead user`, `picstead testdata`."""
+
+import argparse
+import getpass
+import logging
+import os
+import sys
+from pathlib import Path
+
+from picstead.config import ConfigError, load_config, normalize_user
+from picstead.database import DatabaseError
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="picstead")
+    parser.add_argument("--config", type=Path, help="path to the TOML configuration")
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    commands.add_parser("serve", help="start the web service")
+
+    run = commands.add_parser("run", help="index all areas once")
+    run.add_argument("--max-minutes", type=float, help="stop reading new files after this time")
+    run.add_argument(
+        "--accept-missing", action="store_true", help="continue although many photos are gone"
+    )
+
+    user = commands.add_parser("user", help="manage accounts")
+    actions = user.add_subparsers(dest="action", required=True)
+    actions.add_parser("list")
+    for action in ("add", "password", "remove"):
+        actions.add_parser(action).add_argument("name")
+
+    testdata = commands.add_parser("testdata", help="create a folder with artificial photos")
+    testdata.add_argument("folder", type=Path, help="new or empty folder")
+    testdata.add_argument("--count", type=int, default=200, help="number of ordinary photos")
+    testdata.add_argument("--size", type=int, default=1600, help="longer edge in pixels")
+    testdata.add_argument("--seed", type=int, default=1, help="same seed, same photos")
+    testdata.add_argument("--no-heic", action="store_true", help="write JPEG instead of HEIC")
+    return parser
+
+
+def main(arguments: list[str] | None = None) -> int:
+    options = _parser().parse_args(arguments)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+    # Imports are local so that the service never loads image libraries.
+    try:
+        match options.command:
+            case "serve":
+                return _serve(options)
+            case "run":
+                return _run(options)
+            case "user":
+                return _user(options)
+            case _:
+                return _testdata(options)
+    except (ConfigError, DatabaseError) as error:
+        return _fail(error)
+
+
+def _fail(error: object) -> int:
+    print(f"Error: {error}", file=sys.stderr)
+    return 1
+
+
+def _serve(options: argparse.Namespace) -> int:
+    import uvicorn
+
+    from picstead.service.app import create_app
+
+    config = load_config(options.config)
+    if config.web_dir is not None and not (config.web_dir / "index.html").is_file():
+        return _fail(f"No web app in {config.web_dir}. Build it first or remove server.web.")
+    uvicorn.run(create_app(config), host=config.host, port=config.port, server_header=False)
+    return 0
+
+
+def _run(options: argparse.Namespace) -> int:
+    from picstead.nightly.run import RunError, run
+
+    config = load_config(options.config)
+    if sys.platform != "win32":
+        os.nice(10)  # other services on the same device go first
+    try:
+        state = run(config, max_minutes=options.max_minutes, accept_missing=options.accept_missing)
+    except RunError as error:
+        return _fail(error)
+    return 1 if state == "failed" else 0
+
+
+def _user(options: argparse.Namespace) -> int:
+    from picstead.service import accounts
+
+    config = load_config(options.config)
+    connection = accounts.open_accounts(config.service_dir)
+    try:
+        if options.action == "list":
+            print("\n".join(accounts.list_users(connection)))
+        elif options.action == "remove":
+            accounts.remove_user(connection, options.name)
+        else:
+            password = getpass.getpass("Password: ")
+            if password != getpass.getpass("Repeat password: "):
+                return _fail("The passwords differ")
+            change = accounts.add_user if options.action == "add" else accounts.set_password
+            change(connection, options.name, password)
+            if not config.areas_for(options.name):
+                name = normalize_user(options.name)
+                print(f"Note: {name} is not a member of any area in the configuration yet.")
+    except accounts.AccountError as error:
+        return _fail(error)
+    finally:
+        connection.close()
+    return 0
+
+
+def _testdata(options: argparse.Namespace) -> int:
+    from picstead.testdata import TestDataError, create
+
+    try:
+        create(
+            options.folder,
+            count=options.count,
+            size=options.size,
+            seed=options.seed,
+            heic=not options.no_heic,
+        )
+    except TestDataError as error:
+        return _fail(error)
+    print(f"Created. Try: picstead --config {options.folder / 'config.toml'} run")
+    return 0

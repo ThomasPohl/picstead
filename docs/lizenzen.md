@@ -1,0 +1,29 @@
+# Lizenzen der Abhängigkeiten
+
+Picstead steht unter Apache-2.0. Das Repository enthält keinen fremden Code, die Bibliotheken werden bei der Installation geladen. Stand der Prüfung: 31. Dezember 2026.
+
+## Im Betrieb
+
+| Bibliothek | Lizenz | Passt? |
+| --- | --- | --- |
+| FastAPI, Pydantic | MIT | Ja |
+| Starlette, Uvicorn | BSD-3-Clause | Ja |
+| Pillow | MIT-CMU | Ja |
+| pi-heif | BSD-3-Clause, enthält libheif und libde265 unter LGPL-3.0 | Ja, als austauschbare, getrennt installierte Bibliothek |
+| Preact | MIT | Ja |
+
+Wer Picstead später als fertiges Paket mit allen Bibliotheken weitergibt, muss die Bedingungen der LGPL erfüllen und die Lizenztexte beilegen.
+
+## HEIC
+
+`pi-heif` kann HEIC nur lesen. Das verwandte Paket `pillow-heif` enthält zusätzlich den Encoder x265, der unter GPL-2.0 steht. Seine fertigen Pakete gelten deshalb insgesamt als GPL-2.0. Picstead braucht es nur, um künstliche HEIC-Testbilder zu erzeugen. Es steht in der Entwicklungsgruppe `testdata` und darf keine Abhängigkeit im Betrieb werden.
+
+HEIC verwendet das Videoformat HEVC, für das in manchen Ländern Patente gelten. Das ist unabhängig von der Lizenz des Codes und vor der Weitergabe fertiger Pakete zu prüfen.
+
+## Video
+
+Picstead verarbeitet noch keine Videos. FFmpeg steht je nach Zusammenstellung unter LGPL oder GPL. Vorgesehen ist, ein auf dem Gerät installiertes FFmpeg als eigenes Programm aufzurufen und es nicht mitzuliefern.
+
+## Neue Abhängigkeiten
+
+Vor der Aufnahme Lizenz der Bibliothek und der mitgelieferten Teile prüfen, bei Python-Paketen auch die Datei `LICENSES_bundled.txt`. GPL und AGPL passen nicht in den Betrieb.

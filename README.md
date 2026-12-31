@@ -1,0 +1,56 @@
+# Picstead
+
+Picstead zeigt die eigene Fotosammlung im Browser und auf dem Handy, ohne sie aus der Hand zu geben. Die Originale bleiben auf dem eigenen Datenspeicher. Ein nächtlicher Lauf liest sie ein, ein kleiner Dienst liefert die Web-App aus. Beides ist für sparsame Geräte wie einen Raspberry Pi gedacht und läuft auch unter Windows.
+
+**Stand:** Grundgerüst. Anmeldung, nächtlicher Lauf und eine Übersicht nach Jahren funktionieren. Bilder zeigt die App noch nicht an. Picstead liest die Originale nur und verändert sie nicht.
+
+## Ausprobieren
+
+Gebraucht werden [uv](https://docs.astral.sh/uv/) und Node.js ab Version 22. Der Testordner enthält nur künstliche Bilder.
+
+```sh
+cd web
+npm ci
+npm run build
+
+cd ../backend
+uv run picstead testdata ../data/test
+uv run picstead --config ../data/test/config.toml run
+uv run picstead --config ../data/test/config.toml user add anna
+uv run picstead --config ../data/test/config.toml serve
+```
+
+Danach läuft die App unter <http://127.0.0.1:8420>. `anna` sieht beide Bereiche des Testordners, `ben` nur den gemeinsamen.
+
+Für Tempomessungen lassen sich mehr und größere Bilder erzeugen, zum Beispiel mit `--count 1000 --size 4032`.
+
+## Einrichten
+
+[config.example.toml](config.example.toml) kopieren, anpassen und außerhalb des Repositorys ablegen. Domain, Pfade, Konten und Zugangsdaten gehören nie ins Repository.
+
+Der Dienst ist nur auf dem eigenen Gerät erreichbar. Für andere Geräte im Heimnetz braucht er einen Proxy mit HTTPS davor, zum Beispiel [Caddy](https://caddyserver.com/).
+
+| Befehl | Zweck |
+| --- | --- |
+| `picstead run` | Alle Bereiche einmal einlesen. Mit `--max-minutes 120` hört der Lauf rechtzeitig auf und macht beim nächsten Mal weiter. |
+| `picstead serve` | Den Dienst starten |
+| `picstead user add NAME` | Konto anlegen, ebenso `list`, `password` und `remove` |
+| `picstead testdata ORDNER` | Künstliche Testbilder erzeugen |
+
+## Entwickeln
+
+```sh
+cd backend
+uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run pytest
+
+cd ../web
+npm run build && npm test
+```
+
+Für die Arbeit an der Oberfläche startet `npm run dev` einen Entwicklungsserver, der Anfragen an den laufenden Dienst weiterreicht.
+
+Echte Fotos, private Ordnernamen und Adressen gehören weder in Tests noch in Commits. Wie die Teile zusammenspielen, steht in [docs/architektur.md](docs/architektur.md).
+
+## Lizenz
+
+[Apache License 2.0](LICENSE). Die Lizenzen der verwendeten Bibliotheken stehen in [docs/lizenzen.md](docs/lizenzen.md).

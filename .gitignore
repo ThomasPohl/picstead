@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Web
+node_modules/
+dist/
+
+# Installation data never belongs in this repository
+/config.toml
+/data/
+*.db
+*.db-wal
+*.db-shm
+.env*
+
+# Photos, including generated ones
+*.jpg
+*.jpeg
+*.heic
+*.heif
+*.dng
+*.mov
+*.mp4
+*.avi

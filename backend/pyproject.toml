@@ -1,0 +1,58 @@
+[project]
+name = "picstead"
+version = "0.1.0"
+description = "Self-hosted photo library: nightly indexer and web service"
+license = "Apache-2.0"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.170",
+    "uvicorn>=0.58",
+    "pillow>=13.0",
+    # Decoder only. pillow-heif would bundle the GPL-licensed x265 encoder.
+    "pi-heif>=1.4",
+]
+
+[project.scripts]
+picstead = "picstead.cli:main"
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18",
+    "mypy>=2.5",
+    "pytest>=9.2",
+    "ruff>=0.17",
+]
+# Only needed to generate HEIC test images. Its wheels contain x265 (GPL-2.0),
+# so it must never become a runtime dependency. See docs/lizenzen.md.
+testdata = ["pillow-heif>=1.9"]
+
+[tool.uv]
+default-groups = ["dev", "testdata"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM", "RUF", "PTH"]
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
+"src/picstead/testdata.py" = ["S311"]
+
+[tool.mypy]
+strict = true
+files = ["src", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["pi_heif.*", "pillow_heif.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["error"]
