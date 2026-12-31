@@ -72,7 +72,7 @@ def has_visible_copy(snapshot: sqlite3.Connection, photo: sqlite3.Row) -> bool:
 
 
 def _preference(row: sqlite3.Row) -> tuple[bool, bool, bool, int, str]:
-    """Favorites first, then event folders, then names that do not look like a copy, then short paths."""
+    """Favorites first, then event folders, then names unlike a copy, then short paths."""
     path = str(row["path"])
     name = PurePosixPath(path).name
     looks_copied = _COPY_NAME.search(name) is not None

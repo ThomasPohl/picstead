@@ -257,7 +257,8 @@ def test_duplicates_stay_in_their_area(client: TestClient, library: Library) -> 
     run(library.config)
 
     def cleanup() -> list[list[dict[str, str]]]:
-        groups: list[list[dict[str, str]]] = client.get("/api/cleanup").json()["duplicates"]["groups"]
+        answer = client.get("/api/cleanup").json()
+        groups: list[list[dict[str, str]]] = answer["duplicates"]["groups"]
         return groups
 
     def names() -> list[list[str]]:
