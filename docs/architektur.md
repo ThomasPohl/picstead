@@ -74,6 +74,7 @@ Die Ortsdaten belegen beim Nachschlagen einige hundert MB Arbeitsspeicher. Der L
 - Datumsangaben gehen als Jahr, Zeitraum, Monat, Tag oder Jahreszeit, zum Beispiel „2024 bis 2026“, „August 2027“, „24.12.“ oder „Winter“.
 - Orte lassen sich auf Deutsch, Englisch und in der Landessprache finden, mit und ohne Umlaute.
 - Bilder ohne GPS-Angabe sind über ihren Ordnernamen zu finden.
+- Dazu kommen Filter für Bereich, Kamera, Art und fehlende Angaben. „Datum unsicher“ heißt, dass nur das Dateidatum bekannt ist.
 
 ## Änderungen von Hand
 

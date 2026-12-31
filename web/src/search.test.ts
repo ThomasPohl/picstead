@@ -1,19 +1,24 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { type Photo, api } from "./api";
-import { arrange, queryOf, searchAddress } from "./search";
+import { type Criteria, type Photo, api } from "./api";
+import { EMPTY, arrange, criteriaOf, searchAddress } from "./search";
 
 const photo = (id: string, takenAt: string): Photo => [id, takenAt, "ffffff", 0, 4, 3, null];
 const signal = new AbortController().signal;
 
 afterEach(() => vi.restoreAllMocks());
 
-test("the query survives in the address", () => {
-  for (const query of ["", "Köln 2027", "50% / #1"]) {
-    expect(queryOf(searchAddress(query))).toBe(query);
+test("the search survives in the address", () => {
+  const searches: Criteria[] = [
+    EMPTY,
+    { ...EMPTY, q: "Köln & 50% / #1?" },
+    { q: "2027", area: "gemeinsam", camera: "Apple iPhone 16", media: "video", unknown: "place" },
+  ];
+  for (const criteria of searches) {
+    expect(criteriaOf(searchAddress(criteria))).toEqual(criteria);
   }
-  expect(queryOf("#konto")).toBeNull();
-  expect(queryOf("")).toBeNull();
-  expect(queryOf("#suche/%E0%A4%A")).toBe("");
+  expect(criteriaOf("#konto")).toBeNull();
+  expect(criteriaOf("")).toBeNull();
+  expect(criteriaOf("#suche?q=%E0%A4%A&media=text")?.media).toBe("");
 });
 
 test("results are grouped like the library", async () => {

@@ -5,7 +5,7 @@ import { dateTime, deviceName, errorText, mediaSummary, runSummary } from "./for
 import { Edits } from "./edits";
 import { EditsContext } from "./edits-hook";
 import { useLibrary } from "./library-hook";
-import { queryOf, searchAddress } from "./search";
+import { criteriaOf, searchAddress } from "./search";
 import { Search } from "./search-page";
 import { Timeline } from "./timeline";
 
@@ -157,7 +157,7 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
   if (page === ACCOUNT) return <Account overview={overview} onError={onError} />;
   return (
     <EditsContext.Provider value={edits}>
-      {queryOf(page) !== null ? (
+      {criteriaOf(page) ? (
         <Search overview={overview} onOutdated={onRefresh} onError={onError} />
       ) : (
         <Photos

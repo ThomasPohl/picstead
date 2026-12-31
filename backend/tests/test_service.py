@@ -146,7 +146,7 @@ def test_search_delivers_photos_and_tiles(client: TestClient, library: Library) 
     tiles = unpack(client.get(address).content)
     assert [bool(tile) for tile in tiles] == [bool(p[2]) for p in result["photos"]] + [False]
     assert client.get(f"/api/tiles/{result['run'] + 1}?ids=x").status_code == 409
-    assert "Hallstatt" in client.get("/api/places").json()
+    assert "Hallstatt" in client.get("/api/suggestions").json()["places"]
 
     # The private photo was taken in Cologne. Ben finds neither it nor its tile.
     private = client.get("/api/search", params={"q": "Köln August 2027"}).json()["photos"]
@@ -184,6 +184,31 @@ def test_changes_are_logged_and_the_last_one_wins(client: TestClient, library: L
     log.close()
     assert [row[3] for row in rows] == [90, 180, 1, 0]
     assert all(user == "anna" and path and len(sha256) == 64 for user, path, sha256, _ in rows)
+
+
+def test_filters(client: TestClient, library: Library) -> None:
+    Image.new("RGB", (40, 30)).save(library.photos / "gemeinsam" / "ohne Angaben.jpg")
+    run(library.config)
+    sign_in(client, "anna")
+
+    def count(**filters: str) -> int:
+        answer = client.get("/api/search", params=filters)
+        assert answer.status_code == 200
+        return int(answer.json()["total"])
+
+    entries = [e for e in library.manifest() if e["case"] not in ("other", "ignored")]
+    assert count() == 0
+    assert count(media="image") + count(media="video") == len(entries) + 1
+    assert count(area="privat-anna") == 2
+    cameras = client.get("/api/suggestions").json()["cameras"]
+    for camera in cameras:
+        # Damaged photos may have a camera, but the manifest does not mention it.
+        assert count(camera=camera) >= sum(entry["camera"] == camera for entry in entries) > 0
+    assert count(unknown="date") == 1
+    assert 0 < count(unknown="place", q="2027") < count(q="2027")
+    assert client.get("/api/search?media=text").status_code == 422
+    sign_in(client, "ben")
+    assert count(area="privat-anna") == 0
 
 
 def test_only_known_changes_to_own_photos(client: TestClient, library: Library) -> None:

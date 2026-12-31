@@ -3,7 +3,7 @@
 import sqlite3
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import asynccontextmanager
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response
 from fastapi.responses import JSONResponse
@@ -220,20 +220,29 @@ def create_app(config: Config) -> FastAPI:
             raise HTTPException(409, "The index has changed")
         return Response(content, media_type="application/octet-stream", headers=FOREVER)
 
-    @app.get("/api/places")
-    def places(current: SignedIn, snapshot: Library) -> list[str]:
-        return search.places(snapshot, area_ids(current)) if snapshot else []
+    @app.get("/api/suggestions")
+    def suggestions(current: SignedIn, snapshot: Library) -> dict[str, list[str]]:
+        ids = area_ids(current)
+        return {
+            "places": search.places(snapshot, ids) if snapshot else [],
+            "cameras": search.cameras(snapshot, ids) if snapshot else [],
+        }
 
     @app.get("/api/search")
     def find(
-        q: Annotated[str, Query(max_length=search.MAX_LENGTH)],
         current: SignedIn,
         snapshot: Library,
         log: ChangeLog,
+        q: Annotated[str, Query(max_length=search.MAX_LENGTH)] = "",
+        area: Annotated[str | None, Query(max_length=50)] = None,
+        camera: Annotated[str | None, Query(max_length=300)] = None,
+        media: Literal["image", "video"] | None = None,
+        unknown: Literal["place", "date"] | None = None,
     ) -> dict[str, Any]:
         if snapshot is None:
             raise HTTPException(404, "Nothing indexed yet")
-        total, photos = search.find(snapshot, area_ids(current), q, changes.favorites(log))
+        filters = search.Filters(area, camera, media, unknown)
+        total, photos = search.find(snapshot, area_ids(current), q, changes.favorites(log), filters)
         return {
             "run": current_run(snapshot),
             "total": total,

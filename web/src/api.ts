@@ -28,6 +28,17 @@ export interface Year {
   packs: Record<string, string[]>;
 }
 
+/** All of them have to match. Empty values are ignored. */
+export interface Criteria {
+  /** Free text: dates, places, folder names */
+  q: string;
+  area: string;
+  camera: string;
+  media: "" | "image" | "video";
+  /** Photos without a known place or with only a guessed date */
+  unknown: "" | "place" | "date";
+}
+
 export interface SearchResult {
   run: number;
   /** Number of all matches. There may be fewer photos than that. */
@@ -114,12 +125,14 @@ export const api = {
     signal: AbortSignal,
   ): Promise<ArrayBuffer> =>
     (await request("GET", `packs/${month}/${number}/${version}`, { signal })).arrayBuffer(),
-  search: async (query: string, signal: AbortSignal): Promise<SearchResult> =>
-    (await request("GET", `search?q=${encodeURIComponent(query)}`, { signal })).json(),
+  /** `criteria` as the parameters of an address */
+  search: async (criteria: string, signal: AbortSignal): Promise<SearchResult> =>
+    (await request("GET", `search?${criteria}`, { signal })).json(),
   tiles: async (run: number, ids: string[], signal: AbortSignal): Promise<ArrayBuffer> =>
     (await request("GET", `tiles/${run}?ids=${ids.join(",")}`, { signal })).arrayBuffer(),
-  /** Towns with photos, the most frequent ones first */
-  places: async (): Promise<string[]> => (await request("GET", "places")).json(),
+  /** Towns and cameras with photos, the most frequent ones first */
+  suggestions: async (): Promise<{ places: string[]; cameras: string[] }> =>
+    (await request("GET", "suggestions")).json(),
   /** Only photos with changes and only values other than 0 */
   edits: async (): Promise<Record<string, Partial<Edit>>> =>
     (await request("GET", "edits")).json(),

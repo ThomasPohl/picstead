@@ -110,6 +110,13 @@ MIGRATIONS = (
     -- Folder names, prepared for the search like place.search.
     ALTER TABLE timeline ADD COLUMN folders TEXT NOT NULL DEFAULT ''
     """,
+    """
+    ALTER TABLE timeline ADD COLUMN camera TEXT;
+    -- Where the time comes from. "file" is only a guess.
+    ALTER TABLE timeline ADD COLUMN taken_source TEXT;
+    -- Finds exact duplicates.
+    CREATE INDEX timeline_content ON timeline (area, sha256)
+    """,
 )
 
 
@@ -124,9 +131,9 @@ def publish(connection: sqlite3.Connection, folder: Path, run_id: int) -> None:
         connection.execute("DELETE FROM timeline")
         connection.execute(
             """INSERT INTO timeline (area, taken_at, id, sha256, media, color, width, height,
-                place, folders)
+                place, folders, camera, taken_source)
             SELECT area, taken_at, id, file.sha256, media, color, width, height,
-                place, folder_text(path)
+                place, folder_text(path), camera, taken_source
             FROM photo JOIN file USING (area, path) WHERE missing_since IS NULL"""
         )
     snapshots = folder / SNAPSHOTS

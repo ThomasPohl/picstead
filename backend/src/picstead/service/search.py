@@ -8,7 +8,8 @@ import json
 import re
 import sqlite3
 from collections.abc import Sequence
-from typing import Any
+from dataclasses import dataclass
+from typing import Any, Literal
 
 from picstead.text import fold
 
@@ -37,14 +38,39 @@ _DAY_NAME = re.compile(r"\b(\d{1,2})\.\s*([a-z]{3,})")
 Condition = tuple[str, list[Any]]
 
 
+@dataclass(frozen=True)
+class Filters:
+    """Exact choices from lists, in addition to the free text."""
+
+    area: str | None = None
+    camera: str | None = None
+    media: Literal["image", "video"] | None = None
+    unknown: Literal["place", "date"] | None = None
+
+    def conditions(self) -> list[Condition]:
+        found: list[Condition] = []
+        if self.area:
+            found.append(("area = ?", [self.area]))
+        if self.camera:
+            found.append(("camera = ?", [self.camera]))
+        if self.media:
+            found.append(("media = ?", [self.media]))
+        if self.unknown == "place":
+            found.append(("coalesce(timeline.place, 0) = 0", []))
+        if self.unknown == "date":
+            found.append(("taken_source = 'file'", []))
+        return found
+
+
 def find(
     snapshot: sqlite3.Connection,
     areas: Sequence[str],
     query: str,
     favorites: Sequence[str] = (),
+    filters: Filters = Filters(),  # noqa: B008
 ) -> tuple[int, list[sqlite3.Row]]:
-    """Number of matches and the newest of them. An empty query finds nothing."""
-    conditions = parse(query, favorites)
+    """Number of matches and the newest of them. Without any condition, nothing is found."""
+    conditions = parse(query, favorites) + filters.conditions()
     if not conditions:
         return 0, []
     marks = ", ".join("?" * len(areas))
@@ -69,6 +95,17 @@ def places(snapshot: sqlite3.Connection, areas: Sequence[str]) -> list[str]:
         areas,
     )
     return [row["name"] for row in rows]
+
+
+def cameras(snapshot: sqlite3.Connection, areas: Sequence[str]) -> list[str]:
+    """Cameras with photos, those with the most photos first."""
+    marks = ", ".join("?" * len(areas))
+    rows = snapshot.execute(
+        f"""SELECT camera FROM timeline WHERE camera IS NOT NULL AND area IN ({marks})
+        GROUP BY camera ORDER BY count(*) DESC, camera LIMIT 100""",  # noqa: S608
+        areas,
+    )
+    return [row["camera"] for row in rows]
 
 
 def parse(query: str, favorites: Sequence[str] = ()) -> list[Condition]:

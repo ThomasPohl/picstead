@@ -182,6 +182,35 @@ form[role="search"] {
   margin: 8px 0;
 }
 
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 34px 0 16px;
+  border: 0;
+  border-radius: 22px;
+  appearance: none;
+  /* The arrow is drawn, because the browser hides its own with "appearance". */
+  background:
+    linear-gradient(45deg, transparent 50%, currentColor 50%) right 20px center / 6px 6px no-repeat,
+    linear-gradient(-45deg, transparent 50%, currentColor 50%) right 14px center / 6px 6px no-repeat,
+    var(--soft);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+}
+
+select.active {
+  background-color: var(--accent);
+  color: var(--on-accent);
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -282,9 +311,9 @@ form[role="search"] {
   pointer-events: none;
 }
 
-/* Below the search field, so that its button for clearing stays free. */
+/* Below the search field and filters, so that they stay free. */
 .search .scrubber {
-  top: calc(200px + env(safe-area-inset-top));
+  top: calc(260px + env(safe-area-inset-top));
 }
 
 .knob {

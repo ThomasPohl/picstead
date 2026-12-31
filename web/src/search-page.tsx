@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { ApiError, type Overview, type SearchResult, api } from "./api";
+import { ApiError, type Criteria, type Overview, type SearchResult, api } from "./api";
 import { count, errorText, number } from "./format";
 import { useLibrary } from "./library-hook";
-import { arrange, queryOf, searchAddress } from "./search";
+import { EMPTY, arrange, criteriaOf, parameters, searchAddress } from "./search";
 import { Timeline } from "./timeline";
 
 /** Waits for a pause while typing. */
@@ -15,20 +15,22 @@ interface Props {
 }
 
 export function Search({ overview, onOutdated, onError }: Props) {
-  const [query, setQuery] = useState(() => queryOf(location.hash) ?? "");
-  const [found, setFound] = useState<{ query: string; result: SearchResult } | null>(null);
+  const [criteria, setCriteria] = useState(() => criteriaOf(location.hash) ?? EMPTY);
+  const change = (values: Partial<Criteria>) => setCriteria((old) => ({ ...old, ...values }));
+  const [found, setFound] = useState<{ wanted: string; result: SearchResult } | null>(null);
   const [problem, setProblem] = useState("");
   const input = useRef<HTMLInputElement>(null);
-  const wanted = query.trim();
+  const wanted = parameters(criteria);
+  const suggestions = useSuggestions(overview.run?.id, onError);
   const run = overview.run?.id;
 
   // Typing opens the keyboard, but only where the page does not show results already.
   useEffect(() => {
-    if (!input.current?.value) input.current?.focus();
+    if (!wanted) input.current?.focus();
   }, []);
 
   useEffect(() => {
-    history.replaceState(history.state, "", searchAddress(wanted));
+    history.replaceState(history.state, "", wanted ? `${searchAddress()}?${wanted}` : searchAddress());
     setProblem("");
     if (!wanted || run === undefined) {
       setFound(null);
@@ -38,7 +40,7 @@ export function Search({ overview, onOutdated, onError }: Props) {
     const timer = setTimeout(async () => {
       try {
         const result = await api.search(wanted, controller.signal);
-        if (!controller.signal.aborted) setFound({ query: wanted, result });
+        if (!controller.signal.aborted) setFound({ wanted, result });
       } catch (error) {
         if (controller.signal.aborted) return;
         if (error instanceof ApiError && error.status === 401) onError(error);
@@ -74,17 +76,29 @@ export function Search({ overview, onOutdated, onError }: Props) {
           placeholder="Ort, Datum oder Ereignis"
           autocomplete="off"
           maxLength={100}
-          value={query}
-          onInput={(event) => setQuery(event.currentTarget.value)}
+          value={criteria.q}
+          onInput={(event) => change({ q: event.currentTarget.value })}
+        />
+        <Filters
+          criteria={criteria}
+          overview={overview}
+          cameras={suggestions?.cameras ?? []}
+          onChange={change}
         />
       </form>
       <p role="status" class={problem ? "warning" : "dim"}>
         {problem || (found && wanted ? summary(found.result) : "")}
       </p>
-      {!wanted && <Suggestions overview={overview} onPick={setQuery} onError={onError} />}
+      {!wanted && suggestions && (
+        <Suggestions
+          overview={overview}
+          places={suggestions.places}
+          onPick={(q) => change({ q })}
+        />
+      )}
       {wanted && found && found.result.photos.length > 0 && (
         <Results
-          key={`${found.result.run}/${found.query}`}
+          key={`${found.result.run}/${found.wanted}`}
           result={found.result}
           onOutdated={onOutdated}
           onError={onError}
@@ -95,7 +109,7 @@ export function Search({ overview, onOutdated, onError }: Props) {
 }
 
 function summary({ total, photos }: SearchResult): string {
-  if (!total) return "Nichts gefunden. Versuche es mit weniger Wörtern.";
+  if (!total) return "Nichts gefunden. Versuche es mit weniger Wörtern oder Filtern.";
   const all = count(total, "Treffer", "Treffer");
   if (total === photos.length) return all;
   return `${all}. Die neuesten ${number.format(photos.length)} sind zu sehen.`;
@@ -116,20 +130,105 @@ function Results({ result, onOutdated, onError }: ResultsProps) {
   );
 }
 
-interface SuggestionsProps extends Pick<Props, "overview" | "onError"> {
+interface FiltersProps {
+  criteria: Criteria;
+  overview: Overview;
+  cameras: string[];
+  onChange: (values: Partial<Criteria>) => void;
+}
+
+function Filters({ criteria, overview, cameras, onChange }: FiltersProps) {
+  // A chosen camera stays in the list, even if it is rare or the list is not there yet.
+  const { camera } = criteria;
+  const all = camera && !cameras.includes(camera) ? [camera, ...cameras] : cameras;
+  return (
+    <div class="filters">
+      {overview.areas.length > 1 && (
+        <Select
+          label="Bereich"
+          value={criteria.area}
+          options={overview.areas.map(({ id, name }) => [id, name])}
+          onChange={(area) => onChange({ area })}
+        />
+      )}
+      <Select
+        label="Kamera"
+        value={camera}
+        options={all.map((name) => [name, name])}
+        onChange={(camera) => onChange({ camera })}
+      />
+      <Select
+        label="Art"
+        value={criteria.media}
+        options={[
+          ["image", "Bilder"],
+          ["video", "Videos"],
+        ]}
+        onChange={(media) => onChange({ media })}
+      />
+      <Select
+        label="Angaben"
+        value={criteria.unknown}
+        options={[
+          ["place", "Ohne Ort"],
+          ["date", "Datum unsicher"],
+        ]}
+        onChange={(unknown) => onChange({ unknown })}
+      />
+    </div>
+  );
+}
+
+interface SelectProps<T extends string> {
+  label: string;
+  value: T | "";
+  options: [value: T, name: string][];
+  onChange: (value: T | "") => void;
+}
+
+/** The first entry names the filter and switches it off. */
+function Select<T extends string>({ label, value, options, onChange }: SelectProps<T>) {
+  return (
+    <select
+      aria-label={label}
+      class={value ? "active" : ""}
+      value={value}
+      onChange={(event) => onChange(event.currentTarget.value as T | "")}
+    >
+      <option value="">{label}</option>
+      {options.map(([key, name]) => (
+        <option key={key} value={key}>
+          {name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+interface SuggestionLists {
+  places: string[];
+  cameras: string[];
+}
+
+/** null while loading, so that nothing moves when the towns arrive */
+function useSuggestions(run: number | undefined, onError: (error: unknown) => void) {
+  const [lists, setLists] = useState<SuggestionLists | null>(null);
+  useEffect(() => {
+    api.suggestions().then(setLists, (error) => {
+      if (error instanceof ApiError && error.status === 401) onError(error);
+      else setLists({ places: [], cameras: [] }); // the page also works without them
+    });
+  }, [run, onError]);
+  return lists;
+}
+
+interface SuggestionsProps {
+  overview: Overview;
+  places: string[];
   onPick: (query: string) => void;
 }
 
-function Suggestions({ overview, onPick, onError }: SuggestionsProps) {
-  const [places, setPlaces] = useState<string[] | null>(null);
-  const run = overview.run?.id;
-  useEffect(() => {
-    api.places().then(setPlaces, (error) => {
-      if (error instanceof ApiError && error.status === 401) onError(error);
-      else setPlaces([]); // the page also works without them
-    });
-  }, [run, onError]);
-  if (!places) return null; // the years would move when the towns arrive
+function Suggestions({ overview, places, onPick }: SuggestionsProps) {
   const years = [...new Set(overview.months.map(([month]) => month.slice(0, 4)))];
   return (
     <>
