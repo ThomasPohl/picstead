@@ -5,7 +5,7 @@ import threading
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import asynccontextmanager
 from datetime import date
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, cast
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
@@ -35,6 +35,9 @@ GUARD_HEADER = "X-Picstead"
 # For addresses whose content never changes. The cookie differs per account, so a shared
 # browser never mixes up the caches.
 FOREVER = {"Cache-Control": "private, max-age=31536000, immutable", "Vary": "Cookie"}
+
+_NUMBER = r"-?\d{1,3}(\.\d{1,6})?"
+_BOX = rf"^{_NUMBER}(,{_NUMBER}){{3}}$"
 
 _SECURITY_HEADERS = {
     "Content-Security-Policy": (
@@ -260,6 +263,15 @@ def create_app(config: Config) -> FastAPI:
             "years": memories.find(snapshot, area_ids(current), today),
         }
 
+    @app.get("/api/positions")
+    def positions(current: SignedIn, snapshot: Library) -> dict[str, Any]:
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        return {
+            "run": current_state(snapshot),
+            "positions": search.positions(snapshot, area_ids(current)),
+        }
+
     @app.get("/api/suggestions")
     def suggestions(current: SignedIn, snapshot: Library) -> dict[str, list[str]]:
         ids = area_ids(current)
@@ -277,10 +289,12 @@ def create_app(config: Config) -> FastAPI:
         camera: Annotated[str | None, Query(max_length=300)] = None,
         media: Literal["image", "video"] | None = None,
         unknown: Literal["place", "date"] | None = None,
+        box: Annotated[str | None, Query(pattern=_BOX)] = None,
     ) -> dict[str, Any]:
         if snapshot is None:
             raise HTTPException(404, "Nothing indexed yet")
-        filters = search.Filters(area, camera, media, unknown)
+        corners = tuple(float(part) for part in box.split(",")) if box else None
+        filters = search.Filters(area, camera, media, unknown, cast(search.Box | None, corners))
         total, photos = search.find(snapshot, area_ids(current), q, filters)
         return {
             "run": current_state(snapshot),

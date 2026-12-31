@@ -48,7 +48,12 @@ export interface Criteria {
   media: "" | "image" | "video";
   /** Photos without a known place or with only a guessed date */
   unknown: "" | "place" | "date";
+  /** Part of the map: west, south, east and north in degrees */
+  box: string;
 }
+
+/** Photos taken within about a kilometer, with the newest one */
+export type Position = [longitude: number, latitude: number, count: number, photo: string];
 
 export interface SearchResult {
   run: string;
@@ -196,6 +201,8 @@ export const api = {
     (await request("GET", `search?${criteria}`, { signal })).json(),
   tiles: async (run: string, ids: string[], signal: AbortSignal): Promise<ArrayBuffer> =>
     (await request("GET", `tiles/${run}?ids=${ids.join(",")}`, { signal })).arrayBuffer(),
+  positions: async (): Promise<{ run: string; positions: Position[] }> =>
+    (await request("GET", "positions")).json(),
   /** Towns and cameras with photos, the most frequent ones first */
   suggestions: async (): Promise<{ places: string[]; cameras: string[] }> =>
     (await request("GET", "suggestions")).json(),

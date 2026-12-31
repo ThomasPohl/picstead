@@ -19,6 +19,10 @@ Wer Picstead später als fertiges Paket mit allen Bibliotheken weitergibt, muss 
 
 Die Orte stammen von [GeoNames](https://www.geonames.org/) unter [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de). Die Lizenz verlangt eine Namensnennung, sie steht in der App auf der Seite „Konto“. Die deutschen Orts- und Ländernamen in `names_de.json` stammen aus [Natural Earth](https://www.naturalearthdata.com/) und sind gemeinfrei.
 
+## Kartendaten
+
+Grenzen, Seen und Orte in `web/src/data/map.json` stammen ebenfalls aus Natural Earth und sind gemeinfrei.
+
 ## HEIC
 
 `pi-heif` kann HEIC nur lesen. Das verwandte Paket `pillow-heif` enthält zusätzlich den Encoder x265, der unter GPL-2.0 steht. Seine fertigen Pakete gelten deshalb insgesamt als GPL-2.0. Picstead braucht es nur, um künstliche HEIC-Testbilder zu erzeugen. Es steht in der Entwicklungsgruppe `testdata` und darf keine Abhängigkeit im Betrieb werden.
