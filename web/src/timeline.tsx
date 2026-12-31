@@ -1,6 +1,7 @@
 import { type RefObject, createPortal } from "preact/compat";
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "preact/hooks";
 import type { Overview } from "./api";
+import { useEdits } from "./edits-hook";
 import { monthName, photoName } from "./format";
 import {
   type Anchor,
@@ -15,6 +16,7 @@ import {
   visibleRanges,
 } from "./layout";
 import { type Library, PACK_SIZE, type PackKey } from "./library";
+import { Heart } from "./icons";
 import { Scrubber } from "./scrubber";
 import { Viewer } from "./viewer";
 
@@ -231,11 +233,13 @@ interface MonthProps {
 
 function Month({ range, layout, library, onOpen }: MonthProps) {
   const { section, first, end } = range;
+  const edits = useEdits();
   const cells = [];
   for (let index = first; index < end; index++) {
     const photo = library.photo(section.month, section.offset + index);
     const url = library.tile(section.month, index);
-    const name = photo ? photoName(photo) : "";
+    const edit = edits.get(photo?.[0] ?? "");
+    const name = photo ? photoName(photo) + (edit.favorite ? ", Favorit" : "") : "";
     cells.push(
       <button
         key={index}
@@ -246,11 +250,24 @@ function Month({ range, layout, library, onOpen }: MonthProps) {
         style={{ backgroundColor: photo?.[2] ? `#${photo[2]}` : "" }}
         onClick={() => onOpen({ month: section.month, index })}
       >
-        {url && <img src={url} alt={name} decoding="async" draggable={false} />}
+        {url && (
+          <img
+            src={url}
+            alt={name}
+            decoding="async"
+            draggable={false}
+            style={{ transform: edit.rotation ? `rotate(${edit.rotation}deg)` : "" }}
+          />
+        )}
         {photo && !photo[2] && (
           <span role="img" aria-label={name}>
             {photo[3] ? "▶" : "?"}
           </span>
+        )}
+        {edit.favorite === 1 && (
+          <i aria-hidden="true">
+            <Heart filled />
+          </i>
         )}
       </button>,
     );

@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from picstead.config import Config, normalize_user
 from picstead.library import open_snapshot
 from picstead.previews import PreviewStore
-from picstead.service import accounts, search, timeline
+from picstead.service import accounts, changes, search, timeline
 from picstead.service.accounts import Session
 from picstead.service.throttle import Throttle
 
@@ -42,10 +42,19 @@ class Credentials(BaseModel):
     password: str = Field(max_length=accounts.MAX_PASSWORD)
 
 
+class Change(BaseModel):
+    # Chosen by the app, so that it can safely send a change again after a lost answer.
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    photo: str = Field(max_length=64)
+    field: changes.Field
+    value: int
+
+
 def create_app(config: Config) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         accounts.open_accounts(config.service_dir).close()  # upgrade the schema once
+        changes.open_changes(config.service_dir).close()
         yield
 
     app = FastAPI(title="Picstead", lifespan=lifespan, openapi_url=None)
@@ -66,9 +75,9 @@ def create_app(config: Config) -> FastAPI:
             response.headers.setdefault("Cache-Control", "no-store")
         return response
 
-    def database() -> Iterator[sqlite3.Connection]:
+    def connect(name: str) -> Iterator[sqlite3.Connection]:
         connection = sqlite3.connect(
-            config.service_dir / accounts.DATABASE,
+            config.service_dir / name,
             timeout=10,
             isolation_level=None,
             check_same_thread=False,  # FastAPI may finish a request in another thread
@@ -79,6 +88,13 @@ def create_app(config: Config) -> FastAPI:
         finally:
             connection.close()
 
+    def database() -> Iterator[sqlite3.Connection]:
+        yield from connect(accounts.DATABASE)
+
+    def change_log() -> Iterator[sqlite3.Connection]:
+        yield from connect(changes.DATABASE)
+
+    ChangeLog = Annotated[sqlite3.Connection, Depends(change_log)]
     Database = Annotated[sqlite3.Connection, Depends(database)]
 
     def session(request: Request, connection: Database) -> Session:
@@ -213,10 +229,11 @@ def create_app(config: Config) -> FastAPI:
         q: Annotated[str, Query(max_length=search.MAX_LENGTH)],
         current: SignedIn,
         snapshot: Library,
+        log: ChangeLog,
     ) -> dict[str, Any]:
         if snapshot is None:
             raise HTTPException(404, "Nothing indexed yet")
-        total, photos = search.find(snapshot, area_ids(current), q)
+        total, photos = search.find(snapshot, area_ids(current), q, changes.favorites(log))
         return {
             "run": current_run(snapshot),
             "total": total,
@@ -235,6 +252,21 @@ def create_app(config: Config) -> FastAPI:
         wanted = ids.split(",")[: timeline.PACK_SIZE]
         content = timeline.tiles(snapshot, previews, area_ids(current), wanted)
         return Response(content, media_type="application/octet-stream", headers=FOREVER)
+
+    @app.get("/api/edits")
+    def edits(current: SignedIn, snapshot: Library, log: ChangeLog) -> dict[str, dict[str, int]]:
+        return changes.edits(log, snapshot, area_ids(current)) if snapshot else {}
+
+    @app.post("/api/changes", status_code=204)
+    def change(body: Change, current: SignedIn, snapshot: Library, log: ChangeLog) -> None:
+        if body.value not in changes.ALLOWED[body.field]:
+            raise HTTPException(422, "Value not allowed")
+        photo = snapshot and changes.find_photo(snapshot, area_ids(current), body.photo)
+        if not photo:
+            raise HTTPException(404, "Unknown photo")
+        changes.add(
+            log, id=body.id, user=current.user, photo=photo, field=body.field, value=body.value
+        )
 
     @app.get("/api/photos/{photo}/preview")
     def preview(

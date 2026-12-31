@@ -83,6 +83,15 @@ def test_queries(library: sqlite3.Connection, query: str, expected: str) -> None
     assert total == len(rows)
 
 
+def test_favorites(library: sqlite3.Connection) -> None:
+    def ids(query: str, area: str = "a") -> list[str]:
+        return [row["id"] for row in search.find(library, [area], query, ["koeln", "month"])[1]]
+
+    assert ids("Favoriten") == ["koeln", "month"]
+    assert ids("favoriten 2027") == ["koeln"]
+    assert ids("Favoriten", "b") == []
+
+
 def test_search_stays_in_the_areas(library: sqlite3.Connection) -> None:
     assert search.find(library, ["b"], "köln") == (0, [])
     assert search.find(library, [], "köln") == (0, [])

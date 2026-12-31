@@ -2,6 +2,8 @@ import type { RefObject } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { ApiError, api, type Device, type Overview } from "./api";
 import { dateTime, deviceName, errorText, mediaSummary, runSummary } from "./format";
+import { Edits } from "./edits";
+import { EditsContext } from "./edits-hook";
 import { useLibrary } from "./library-hook";
 import { queryOf, searchAddress } from "./search";
 import { Search } from "./search-page";
@@ -119,6 +121,21 @@ interface HomeProps {
 function Home({ overview, onRefresh, onError }: HomeProps) {
   const [page, setPage] = useState(location.hash);
   const position = useRef(0);
+  const [edits] = useState(() => new Edits());
+  const run = overview.run?.id;
+
+  // Another device may have changed something while this one was in the background.
+  useEffect(() => {
+    const load = () => {
+      if (document.hidden) return;
+      edits.load().catch((error) => {
+        if (error instanceof ApiError && error.status === 401) onError(error);
+      });
+    };
+    load();
+    document.addEventListener("visibilitychange", load);
+    return () => document.removeEventListener("visibilitychange", load);
+  }, [edits, run, onError]);
 
   useEffect(() => {
     history.scrollRestoration = "manual"; // the timeline restores its position itself
@@ -138,11 +155,19 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
   }, [onRefresh]);
 
   if (page === ACCOUNT) return <Account overview={overview} onError={onError} />;
-  if (queryOf(page) !== null) {
-    return <Search overview={overview} onOutdated={onRefresh} onError={onError} />;
-  }
   return (
-    <Photos overview={overview} position={position} onOutdated={onRefresh} onError={onError} />
+    <EditsContext.Provider value={edits}>
+      {queryOf(page) !== null ? (
+        <Search overview={overview} onOutdated={onRefresh} onError={onError} />
+      ) : (
+        <Photos
+          overview={overview}
+          position={position}
+          onOutdated={onRefresh}
+          onError={onError}
+        />
+      )}
+    </EditsContext.Provider>
   );
 }
 

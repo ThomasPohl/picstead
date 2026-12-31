@@ -133,6 +133,7 @@ function Suggestions({ overview, onPick, onError }: SuggestionsProps) {
   const years = [...new Set(overview.months.map(([month]) => month.slice(0, 4)))];
   return (
     <>
+      <Chips title="Sammlungen" names={["Favoriten"]} onPick={onPick} />
       <Chips title="Orte" names={places} onPick={onPick} />
       <Chips title="Jahre" names={years} onPick={onPick} />
       <p class="dim">

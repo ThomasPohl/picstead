@@ -22,7 +22,7 @@ Web-App ◀──HTTPS-Proxy──▶ Dienst ◀──nur lesen── veröffent
 
 ## Regeln, auf die sich der Code verlässt
 
-- **Jede Datenbank hat genau einen Schreiber.** Der Lauf schreibt die Hauptdatenbank, der Dienst Konten und Anmeldungen. Beide können deshalb unter getrennten Benutzern laufen.
+- **Jede Datenbank hat genau einen Schreiber.** Der Lauf schreibt die Hauptdatenbank, der Dienst Konten, Anmeldungen und Änderungen von Hand. Beide können deshalb unter getrennten Benutzern laufen.
 - **Ein neuer Stand gilt ganz oder gar nicht.** Der Lauf legt eine vollständige Kopie ab und tauscht danach nur einen Verweis aus. Einen Stand aus einer anderen Version von Picstead ignoriert der Dienst bis zum nächsten Lauf.
 - **Jedes Bild hat eine feste, zufällige Nummer.** Sie bleibt beim Verschieben und Umbenennen erhalten. Exakte Duplikate haben denselben Fingerabdruck, aber verschiedene Nummern.
 - **Jede Angabe behält ihre Quelle.** Für die Aufnahmezeit gilt zuerst EXIF, dann Dateiname, Ordnername und Dateidatum. Abweichende Werte bleiben in der Tabelle `claim` erhalten.
@@ -75,9 +75,21 @@ Die Ortsdaten belegen beim Nachschlagen einige hundert MB Arbeitsspeicher. Der L
 - Orte lassen sich auf Deutsch, Englisch und in der Landessprache finden, mit und ohne Umlaute.
 - Bilder ohne GPS-Angabe sind über ihren Ordnernamen zu finden.
 
+## Änderungen von Hand
+
+Favoriten und Drehungen stehen in `changes.db`, die nur der Dienst schreibt. Originale und Index bleiben unverändert.
+
+- **Das Protokoll ist die Wahrheit.** Die Tabelle `change` wächst nur. Der aktuelle Stand in `edit` lässt sich daraus jederzeit neu erzeugen. Rückgängig ist einfach eine weitere Änderung.
+- **Die letzte Änderung gilt.** Es zählt die Reihenfolge beim Dienst, nicht die Uhr des Geräts.
+- **Doppelt gesendet schadet nicht.** Die App gibt jeder Änderung eine zufällige Kennung und darf sie nach einem Netzfehler noch einmal schicken.
+- **Die Zuordnung überlebt einen Verlust der Hauptdatenbank.** Jeder Eintrag nennt auch Fingerabdruck und Pfad des Bildes.
+- **Favoriten gelten je Bild**, also für alle Mitglieder des Bereichs. Das Protokoll hält fest, von wem sie stammen.
+
+Die App zeigt eine Änderung sofort und nimmt sie zurück, wenn sie sich nicht speichern lässt. Die Drehung kommt zu der aus EXIF hinzu, und erst der Browser wendet sie an.
+
 ## Was noch fehlt
 
 - Originale für starkes Zoomen. Bisher vergrößert die Großansicht nur die Vorschau.
 - Standbilder für Videos. Videos und nicht lesbare Bilder erscheinen als graue Kachel mit Symbol.
-- Änderungsprotokoll für alles, was von Hand eingegeben wird. Bildnummern stehen bisher nur in der Hauptdatenbank. Das Protokoll muss deshalb zu jeder Nummer auch Fingerabdruck und Pfad festhalten, damit sich die Zuordnung wiederherstellen lässt.
+- Laufende Kopie des Änderungsprotokolls auf den Datenspeicher
 - Zusammengehörige Dateien wie Bild und Video eines Live Photos erkennen

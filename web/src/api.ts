@@ -36,6 +36,22 @@ export interface SearchResult {
   photos: Photo[];
 }
 
+export interface Edit {
+  favorite: number;
+  /** Clockwise in degrees, in addition to what the photo itself says */
+  rotation: number;
+}
+
+export type EditField = keyof Edit;
+
+export interface Change {
+  /** 32 random hexadecimal digits */
+  id: string;
+  photo: string;
+  field: EditField;
+  value: number;
+}
+
 export interface Device {
   id: string;
   device: string;
@@ -104,6 +120,12 @@ export const api = {
     (await request("GET", `tiles/${run}?ids=${ids.join(",")}`, { signal })).arrayBuffer(),
   /** Towns with photos, the most frequent ones first */
   places: async (): Promise<string[]> => (await request("GET", "places")).json(),
+  /** Only photos with changes and only values other than 0 */
+  edits: async (): Promise<Record<string, Partial<Edit>>> =>
+    (await request("GET", "edits")).json(),
+  change: async (change: Change): Promise<void> => {
+    await request("POST", "changes", { body: change });
+  },
   devices: async (): Promise<Device[]> => (await request("GET", "devices")).json(),
   revoke: async (id: string): Promise<void> => {
     await request("DELETE", `devices/${encodeURIComponent(id)}`);

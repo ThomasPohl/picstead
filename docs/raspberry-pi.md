@@ -29,7 +29,7 @@ Das Skript baut Picstead ohne besondere Rechte. Danach fragt es mit `sudo` nach 
 | --- | --- |
 | `/opt/picstead` | Programm und Web-App |
 | `/etc/picstead/config.toml` | Konfiguration, zuerst eine Kopie des Beispiels |
-| `/var/lib/picstead` | Konten, Index und Vorschaubilder |
+| `/var/lib/picstead` | Konten, Änderungsprotokoll, Index und Vorschaubilder |
 | `/etc/systemd/system/picstead*` | Dienst, nächtlicher Lauf und Zeitplan |
 | `/usr/local/bin/picstead` | Kurzer Befehl für Konten und Läufe |
 
@@ -147,7 +147,7 @@ Konfiguration, Konten und Index bleiben erhalten. Nach manchen Updates zeigt die
 
 ## Sichern
 
-Vorschaubilder lassen sich neu erzeugen, Konten, Konfiguration und Bildnummern nicht.
+Vorschaubilder lassen sich neu erzeugen. Konten, Konfiguration, Bildnummern und alles von Hand Eingegebene, zum Beispiel Favoriten, dagegen nicht.
 
 ```sh
 sudo systemctl stop picstead
@@ -188,7 +188,7 @@ sudo systemctl start picstead
 | Benutzer | `picstead-service` | `picstead-run` |
 | Fotos | kein Zugriff | nur lesen |
 | Index und Vorschaubilder | nur lesen | lesen und schreiben |
-| Konten und Anmeldungen | lesen und schreiben | kein Zugriff |
+| Konten, Anmeldungen und Änderungsprotokoll | lesen und schreiben | kein Zugriff |
 | Passwort der Freigabe | kein Zugriff | kein Zugriff |
 | Netz | nur auf dem Pi selbst | keines |
 

@@ -4,6 +4,7 @@ Every word has to match, but a word may be several things at once: "Mai" is a
 month and the start of "Mainz", and "Sommer" is a season and part of "Sommerfest".
 """
 
+import json
 import re
 import sqlite3
 from collections.abc import Sequence
@@ -37,10 +38,13 @@ Condition = tuple[str, list[Any]]
 
 
 def find(
-    snapshot: sqlite3.Connection, areas: Sequence[str], query: str
+    snapshot: sqlite3.Connection,
+    areas: Sequence[str],
+    query: str,
+    favorites: Sequence[str] = (),
 ) -> tuple[int, list[sqlite3.Row]]:
     """Number of matches and the newest of them. An empty query finds nothing."""
-    conditions = parse(query)
+    conditions = parse(query, favorites)
     if not conditions:
         return 0, []
     marks = ", ".join("?" * len(areas))
@@ -67,7 +71,7 @@ def places(snapshot: sqlite3.Connection, areas: Sequence[str]) -> list[str]:
     return [row["name"] for row in rows]
 
 
-def parse(query: str) -> list[Condition]:
+def parse(query: str, favorites: Sequence[str] = ()) -> list[Condition]:
     """Translate a query to SQL conditions. Input only ever ends up in the values."""
     text = query[:MAX_LENGTH].casefold()
     for umlaut, letters in (("ä", "ae"), ("ö", "oe"), ("ü", "ue")):
@@ -95,7 +99,7 @@ def parse(query: str) -> list[Condition]:
     words = fold(text).split()
     useful = [word for word in words if word not in _IGNORED]
     # "Die" is also a town in France.
-    conditions += [_word(word) for word in useful or (words if not conditions else [])]
+    conditions += [_word(word, favorites) for word in useful or (words if not conditions else [])]
     return conditions
 
 
@@ -122,13 +126,16 @@ def _months(word: str) -> tuple[int, ...]:
     return tuple(number for number, name in enumerate(_MONTHS, 1) if name.startswith(word))
 
 
-def _word(word: str) -> Condition:
+def _word(word: str, favorites: Sequence[str]) -> Condition:
     sql = """instr(folders, ?) > 0
         OR timeline.place IN (SELECT id FROM place WHERE instr(search, ?) > 0)"""
     values: list[Any] = [f" {word}", f" {word}"]
     if re.fullmatch(r"(19|20)\d{0,2}", word):
         sql += f" OR substr(taken_at, 1, {len(word)}) = ?"
         values.append(word)
+    if word in ("favorit", "favoriten"):
+        sql += " OR timeline.id IN (SELECT value FROM json_each(?))"
+        values.append(json.dumps(list(favorites)))
     if months := _months(word):
         sql += f" OR substr(taken_at, 6, 2) IN ({', '.join('?' * len(months))})"
         values += [f"{month:02}" for month in months]

@@ -1,4 +1,6 @@
 import io
+import secrets
+import sqlite3
 from collections.abc import Iterator
 from dataclasses import replace
 
@@ -154,6 +156,56 @@ def test_search_delivers_photos_and_tiles(client: TestClient, library: Library) 
     assert hidden
     answer = client.get(f"/api/tiles/{result['run']}?ids={','.join(hidden)}")
     assert not any(unpack(answer.content))
+
+
+def change(client: TestClient, photo: str, field: str, value: int, id: str = "") -> int:
+    body = {"id": id or secrets.token_hex(16), "photo": photo, "field": field, "value": value}
+    return int(client.post("/api/changes", json=body).status_code)
+
+
+def test_changes_are_logged_and_the_last_one_wins(client: TestClient, library: Library) -> None:
+    run(library.config)
+    sign_in(client, "anna")
+    photo, other = (row[0] for row in client.get("/api/years/2027").json()["photos"][:2])
+    first = secrets.token_hex(16)
+    assert change(client, photo, "rotation", 90, first) == 204
+    assert change(client, photo, "rotation", 180) == 204
+    assert change(client, photo, "rotation", 90, first) == 204  # sent again, no effect
+    assert change(client, other, "favorite", 1) == 204
+    assert client.get("/api/edits").json() == {photo: {"rotation": 180}, other: {"favorite": 1}}
+    found = client.get("/api/search", params={"q": "Favoriten"}).json()["photos"]
+    assert [row[0] for row in found] == [other]
+
+    assert change(client, other, "favorite", 0) == 204
+    run(library.config)  # a new index keeps the edits
+    assert client.get("/api/edits").json() == {photo: {"rotation": 180}}
+    log = sqlite3.connect(library.config.service_dir / "changes.db")
+    rows = log.execute("SELECT user, path, sha256, value FROM change ORDER BY number").fetchall()
+    log.close()
+    assert [row[3] for row in rows] == [90, 180, 1, 0]
+    assert all(user == "anna" and path and len(sha256) == 64 for user, path, sha256, _ in rows)
+
+
+def test_only_known_changes_to_own_photos(client: TestClient, library: Library) -> None:
+    run(library.config)
+    sign_in(client, "anna")
+    seen = {row[0] for row in client.get("/api/search?q=20").json()["photos"]}
+    sign_in(client, "ben")
+    shared = {row[0] for row in client.get("/api/search?q=20").json()["photos"]}
+    private = (seen - shared).pop()
+    photo = shared.pop()
+    assert change(client, private, "favorite", 1) == 404
+    assert change(client, "unknown", "favorite", 1) == 404
+    assert change(client, photo, "favorite", 2) == 422
+    assert change(client, photo, "rotation", 45) == 422
+    assert change(client, photo, "path", 1) == 422
+    assert change(client, photo, "favorite", 1, "no number") == 422
+
+    sign_in(client, "anna")
+    assert change(client, private, "favorite", 1) == 204
+    sign_in(client, "ben")
+    assert client.get("/api/edits").json() == {}
+    assert client.get("/api/search?q=Favoriten").json()["total"] == 0
 
 
 def test_outdated_packs_are_refused(client: TestClient, library: Library) -> None:
