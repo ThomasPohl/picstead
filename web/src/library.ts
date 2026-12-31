@@ -1,6 +1,6 @@
 /** Loads years and tile packs on demand and forgets tiles that are far away. */
 
-import { ApiError, type Year, api } from "./api";
+import { ApiError, type Year } from "./api";
 
 export const PACK_SIZE = 100;
 const PARALLEL = 4;
@@ -29,6 +29,17 @@ export function unpack(data: ArrayBuffer): (Blob | null)[] {
   return tiles;
 }
 
+/** Where years and packs come from: the service or the result of a search. */
+export interface Source {
+  year: (year: string, signal: AbortSignal) => Promise<Year>;
+  pack: (
+    month: string,
+    number: number,
+    version: string,
+    signal: AbortSignal,
+  ) => Promise<ArrayBuffer>;
+}
+
 export interface Listener {
   changed: () => void;
   /** The service has a newer index. This library is useless from now on. */
@@ -47,6 +58,7 @@ export class Library {
 
   constructor(
     private readonly run: number,
+    private readonly source: Source,
     private readonly listener: Listener,
   ) {}
 
@@ -103,7 +115,7 @@ export class Library {
       const year = this.years.get(yearOf(key.month));
       if (!year) {
         this.load(yearOf(key.month), async (signal) => {
-          const loaded = await api.year(yearOf(key.month), signal);
+          const loaded = await this.source.year(yearOf(key.month), signal);
           if (loaded.run !== this.run) throw new ApiError(409);
           return () => this.years.set(yearOf(key.month), loaded);
         });
@@ -111,7 +123,7 @@ export class Library {
         const version = year.packs[key.month]?.[key.number];
         if (!version) continue;
         this.load(nameOf(key), async (signal) => {
-          const tiles = unpack(await api.pack(key.month, key.number, version, signal));
+          const tiles = unpack(await this.source.pack(key.month, key.number, version, signal));
           const urls = () => tiles.map((tile) => tile && URL.createObjectURL(tile));
           return () => this.packs.set(nameOf(key), urls());
         });

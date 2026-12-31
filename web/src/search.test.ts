@@ -1,0 +1,42 @@
+import { afterEach, expect, test, vi } from "vitest";
+import { type Photo, api } from "./api";
+import { arrange, queryOf, searchAddress } from "./search";
+
+const photo = (id: string, takenAt: string): Photo => [id, takenAt, "ffffff", 0, 4, 3, null];
+const signal = new AbortController().signal;
+
+afterEach(() => vi.restoreAllMocks());
+
+test("the query survives in the address", () => {
+  for (const query of ["", "Köln 2027", "50% / #1"]) {
+    expect(queryOf(searchAddress(query))).toBe(query);
+  }
+  expect(queryOf("#konto")).toBeNull();
+  expect(queryOf("")).toBeNull();
+  expect(queryOf("#suche/%E0%A4%A")).toBe("");
+});
+
+test("results are grouped like the library", async () => {
+  const photos = [
+    ...Array.from({ length: 150 }, (_, index) => photo(`a${index}`, "2027-08-03T12:00:00")),
+    photo("b", "2027-01-02"),
+    photo("c", "2025-12"),
+  ];
+  const { months, source } = arrange({ run: 7, total: 152, photos });
+  expect(months).toEqual([
+    ["2027-08", 150],
+    ["2027-01", 1],
+    ["2025-12", 1],
+  ]);
+  const year = await source.year("2027", signal);
+  expect(year.run).toBe(7);
+  expect(year.photos).toHaveLength(151);
+  expect(year.packs["2027-08"]).toHaveLength(2);
+  expect(year.packs["2025-12"]).toBeUndefined();
+
+  const tiles = vi.spyOn(api, "tiles").mockResolvedValue(new ArrayBuffer(0));
+  await source.pack("2027-08", 1, "found", signal);
+  expect(tiles.mock.calls[0]?.[0]).toBe(7);
+  expect(tiles.mock.calls[0]?.[1]).toHaveLength(50);
+  expect(tiles.mock.calls[0]?.[1][0]).toBe("a100");
+});

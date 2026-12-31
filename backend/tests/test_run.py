@@ -8,7 +8,7 @@ from pathlib import Path, PurePosixPath
 import pytest
 
 from picstead.config import Area
-from picstead.library import SNAPSHOTS, open_snapshot
+from picstead.library import MIGRATIONS, SNAPSHOTS, open_snapshot
 from picstead.nightly.dates import from_file_name, from_folder
 from picstead.nightly.run import RunError, _only_run, run
 from picstead.nightly.scan import list_area
@@ -145,6 +145,18 @@ def test_snapshots_are_read_only_and_old_ones_go(library: Library) -> None:
 
 
 @pytest.mark.skipif(os.name == "nt", reason="links need special rights on Windows")
+def test_snapshots_of_other_versions_are_ignored(
+    library: Library, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run(library.config)
+    monkeypatch.setattr("picstead.library.MIGRATIONS", [*MIGRATIONS, "SELECT 1"])
+    with open_snapshot(library.config.library_dir) as snapshot:
+        assert snapshot is None
+    run(library.config)
+    with open_snapshot(library.config.library_dir) as snapshot:
+        assert snapshot is not None
+
+
 def test_links_do_not_leave_the_area(library: Library) -> None:
     area = library.photos / "gemeinsam"
     (area / "link").symlink_to(library.photos / "privat-anna", target_is_directory=True)

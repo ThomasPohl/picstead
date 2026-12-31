@@ -2,7 +2,7 @@
 
 Picstead zeigt die eigene Fotosammlung im Browser und auf dem Handy, ohne sie aus der Hand zu geben. Die Originale bleiben auf dem eigenen Datenspeicher. Ein nächtlicher Lauf liest sie ein, ein kleiner Dienst liefert die Web-App aus. Beides ist für sparsame Geräte wie einen Raspberry Pi gedacht und läuft auch unter Windows.
 
-**Stand:** Früher Prototyp. Anmeldung, nächtlicher Lauf, Zeitachse und Großansicht funktionieren. Die Suche fehlt noch. Picstead liest die Originale nur und verändert sie nicht.
+**Stand:** Früher Prototyp. Anmeldung, nächtlicher Lauf, Zeitachse, Großansicht und die Suche nach Datum, Ort und Ordnername funktionieren. Picstead liest die Originale nur und verändert sie nicht.
 
 ## Ausprobieren
 
@@ -36,6 +36,8 @@ Der Dienst ist nur auf dem eigenen Gerät erreichbar. Für andere Geräte im Hei
 | `picstead serve` | Den Dienst starten |
 | `picstead user add NAME` | Konto anlegen, ebenso `list`, `password` und `remove` |
 | `picstead testdata ORDNER` | Künstliche Testbilder erzeugen |
+
+Nach einem Update zeigt die App erst wieder Bilder, wenn `picstead run` einmal gelaufen ist.
 
 ## Entwickeln
 

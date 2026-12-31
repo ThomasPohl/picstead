@@ -2,7 +2,9 @@ import type { RefObject } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { ApiError, api, type Device, type Overview } from "./api";
 import { dateTime, deviceName, errorText, mediaSummary, runSummary } from "./format";
-import { Library } from "./library";
+import { useLibrary } from "./library-hook";
+import { queryOf, searchAddress } from "./search";
+import { Search } from "./search-page";
 import { Timeline } from "./timeline";
 
 /** After this time in the background, the app looks for new photos. */
@@ -136,6 +138,9 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
   }, [onRefresh]);
 
   if (page === ACCOUNT) return <Account overview={overview} onError={onError} />;
+  if (queryOf(page) !== null) {
+    return <Search overview={overview} onOutdated={onRefresh} onError={onError} />;
+  }
   return (
     <Photos overview={overview} position={position} onOutdated={onRefresh} onError={onError} />
   );
@@ -150,28 +155,20 @@ interface PhotosProps {
 
 function Photos({ overview, position, onOutdated, onError }: PhotosProps) {
   const { months, run } = overview;
-  const [library, setLibrary] = useState<Library | null>(null);
-  const [, redraw] = useState(0);
-  const id = run?.id;
-
-  useEffect(() => {
-    if (id === undefined) return;
-    const created = new Library(id, {
-      changed: () => redraw((count) => count + 1),
-      outdated: () => void onOutdated(),
-      failed: onError,
-    });
-    setLibrary(created);
-    return () => created.close();
-  }, [id, onOutdated, onError]);
+  const library = useLibrary(run?.id, api, onOutdated, onError);
 
   return (
     <main class="photos">
       <header>
         <h1>Fotos</h1>
-        <a class="button" href={ACCOUNT}>
-          Konto
-        </a>
+        <nav>
+          <a class="button" href={searchAddress()}>
+            Suche
+          </a>
+          <a class="button" href={ACCOUNT}>
+            Konto
+          </a>
+        </nav>
       </header>
       {run?.state === "failed" && <p class="warning">{runSummary(run)}</p>}
       {months.length === 0 && (
@@ -207,6 +204,16 @@ function Account({ overview, onError }: Pick<HomeProps, "overview" | "onError">)
         </ul>
       </section>
       <Devices user={overview.user} onError={onError} />
+      <p class="dim source">
+        Ortsdaten:{" "}
+        <a href="https://www.geonames.org/" rel="noreferrer">
+          GeoNames
+        </a>
+        ,{" "}
+        <a href="https://creativecommons.org/licenses/by/4.0/deed.de" rel="noreferrer">
+          CC BY 4.0
+        </a>
+      </p>
     </main>
   );
 }

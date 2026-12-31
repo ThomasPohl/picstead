@@ -1,0 +1,135 @@
+"""Search by date, place and folder name.
+
+Every word has to match, but a word may be several things at once: "Mai" is a
+month and the start of "Mainz", and "Sommer" is a season and part of "Sommerfest".
+"""
+
+import re
+import sqlite3
+from collections.abc import Sequence
+from typing import Any
+
+from picstead.text import fold
+
+MAX_LENGTH = 100
+MAX_RESULTS = 10_000
+
+_MONTHS = (
+    "januar", "februar", "maerz", "april", "mai", "juni",
+    "juli", "august", "september", "oktober", "november", "dezember",
+)  # fmt: skip
+_SEASONS = {
+    "fruehling": (3, 4, 5),
+    "fruehjahr": (3, 4, 5),
+    "sommer": (6, 7, 8),
+    "herbst": (9, 10, 11),
+    "winter": (12, 1, 2),
+}
+_IGNORED = frozenset({"am", "an", "aus", "der", "die", "im", "in", "und", "von"})
+
+_YEARS = re.compile(r"\b((?:19|20)\d\d)\s*(?:-|–|bis)\s*((?:19|20)\d\d)\b")
+_ISO = re.compile(r"\b((?:19|20)\d\d)-(\d\d)(?:-(\d\d))?\b")
+_DAY_MONTH = re.compile(r"\b(\d{1,2})\.\s?(\d{1,2})\.(?:\s?((?:19|20)\d\d))?(?!\d)")
+_MONTH_YEAR = re.compile(r"\b(\d{1,2})[./]((?:19|20)\d\d)\b")
+_DAY_NAME = re.compile(r"\b(\d{1,2})\.\s*([a-z]{3,})")
+
+Condition = tuple[str, list[Any]]
+
+
+def find(
+    snapshot: sqlite3.Connection, areas: Sequence[str], query: str
+) -> tuple[int, list[sqlite3.Row]]:
+    """Number of matches and the newest of them. An empty query finds nothing."""
+    conditions = parse(query)
+    if not conditions:
+        return 0, []
+    marks = ", ".join("?" * len(areas))
+    where = " AND ".join([f"area IN ({marks})", *(sql for sql, _ in conditions)])
+    values = [*areas, *(value for _, values in conditions for value in values)]
+    rows = snapshot.execute(
+        f"""SELECT timeline.*, place.name AS place_name, count(*) OVER () AS total
+        FROM timeline LEFT JOIN place ON place.id = timeline.place
+        WHERE {where} ORDER BY taken_at DESC, timeline.id DESC LIMIT {MAX_RESULTS}""",  # noqa: S608
+        values,
+    ).fetchall()
+    return (rows[0]["total"] if rows else 0), rows
+
+
+def places(snapshot: sqlite3.Connection, areas: Sequence[str]) -> list[str]:
+    """Towns with photos, those with the most photos first."""
+    marks = ", ".join("?" * len(areas))
+    rows = snapshot.execute(
+        f"""SELECT name
+        FROM timeline JOIN place ON place.id = timeline.place
+        WHERE area IN ({marks}) GROUP BY name ORDER BY count(*) DESC, name LIMIT 30""",  # noqa: S608
+        areas,
+    )
+    return [row["name"] for row in rows]
+
+
+def parse(query: str) -> list[Condition]:
+    """Translate a query to SQL conditions. Input only ever ends up in the values."""
+    text = query[:MAX_LENGTH].casefold()
+    for umlaut, letters in (("ä", "ae"), ("ö", "oe"), ("ü", "ue")):
+        # Only for the names of months and seasons. Other words keep their spelling below.
+        text = re.sub(rf"\b(m|fr){umlaut}", rf"\1{letters}", text)
+    conditions: list[Condition] = []
+
+    def take(pattern: re.Pattern[str], build: Any) -> None:
+        nonlocal text
+
+        def replace(match: re.Match[str]) -> str:
+            condition = build(*match.groups())
+            if condition is None:
+                return match[0]
+            conditions.append(condition)
+            return " "
+
+        text = pattern.sub(replace, text)
+
+    take(_YEARS, lambda first, last: ("substr(taken_at, 1, 4) BETWEEN ? AND ?", [first, last]))
+    take(_ISO, lambda year, month, day: _date(year, month, day))
+    take(_DAY_MONTH, lambda day, month, year: _date(year, month, day))
+    take(_MONTH_YEAR, lambda month, year: _date(year, month, None))
+    take(_DAY_NAME, _day_and_name)
+    words = fold(text).split()
+    useful = [word for word in words if word not in _IGNORED]
+    # "Die" is also a town in France.
+    conditions += [_word(word) for word in useful or (words if not conditions else [])]
+    return conditions
+
+
+def _date(year: str | None, month: str, day: str | None) -> Condition:
+    parts = [(1, 4, year), (6, 2, month.zfill(2)), (9, 2, day.zfill(2) if day else None)]
+    known = [part for part in parts if part[2]]
+    sql = " AND ".join(f"substr(taken_at, {start}, {length}) = ?" for start, length, _ in known)
+    return f"({sql})", [value for _, _, value in known]
+
+
+def _day_and_name(day: str, name: str) -> Condition | None:
+    months = _months(name)
+    return _date(None, str(months[0]), day) if len(months) == 1 else None
+
+
+def _months(word: str) -> tuple[int, ...]:
+    if len(word) < 3:
+        return ()
+    for name, season in _SEASONS.items():
+        if name == word:
+            return season
+    # "mrz" and "sept" are common, everything else is the start of the name.
+    word = {"mrz": "maerz", "marz": "maerz", "mar": "maerz"}.get(word, word)
+    return tuple(number for number, name in enumerate(_MONTHS, 1) if name.startswith(word))
+
+
+def _word(word: str) -> Condition:
+    sql = """instr(folders, ?) > 0
+        OR timeline.place IN (SELECT id FROM place WHERE instr(search, ?) > 0)"""
+    values: list[Any] = [f" {word}", f" {word}"]
+    if re.fullmatch(r"(19|20)\d{0,2}", word):
+        sql += f" OR substr(taken_at, 1, {len(word)}) = ?"
+        values.append(word)
+    if months := _months(word):
+        sql += f" OR substr(taken_at, 6, 2) IN ({', '.join('?' * len(months))})"
+        values += [f"{month:02}" for month in months]
+    return f"({sql})", values

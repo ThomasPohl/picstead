@@ -174,7 +174,10 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem }
         <button type="button" class="round" aria-label="Schließen" onClick={onClose}>
           ✕
         </button>
-        <p>{photo && photoDate(photo)}</p>
+        <p>
+          {photo && photoDate(photo)}
+          {photo?.[6] && <small>{photo[6]}</small>}
+        </p>
       </div>
       {slides.map(
         ({ step: side }) =>

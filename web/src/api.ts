@@ -17,6 +17,7 @@ export type Photo = [
   isVideo: 0 | 1,
   width: number | null,
   height: number | null,
+  place: string | null,
 ];
 
 export interface Year {
@@ -25,6 +26,14 @@ export interface Year {
   photos: Photo[];
   /** Versions of the tile packs by month */
   packs: Record<string, string[]>;
+}
+
+export interface SearchResult {
+  run: number;
+  /** Number of all matches. There may be fewer photos than that. */
+  total: number;
+  /** Newest first */
+  photos: Photo[];
 }
 
 export interface Device {
@@ -89,6 +98,12 @@ export const api = {
     signal: AbortSignal,
   ): Promise<ArrayBuffer> =>
     (await request("GET", `packs/${month}/${number}/${version}`, { signal })).arrayBuffer(),
+  search: async (query: string, signal: AbortSignal): Promise<SearchResult> =>
+    (await request("GET", `search?q=${encodeURIComponent(query)}`, { signal })).json(),
+  tiles: async (run: number, ids: string[], signal: AbortSignal): Promise<ArrayBuffer> =>
+    (await request("GET", `tiles/${run}?ids=${ids.join(",")}`, { signal })).arrayBuffer(),
+  /** Towns with photos, the most frequent ones first */
+  places: async (): Promise<string[]> => (await request("GET", "places")).json(),
   devices: async (): Promise<Device[]> => (await request("GET", "devices")).json(),
   revoke: async (id: string): Promise<void> => {
     await request("DELETE", `devices/${encodeURIComponent(id)}`);

@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import asynccontextmanager
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI, HTTPException, Path, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -13,13 +13,17 @@ from pydantic import BaseModel, Field
 from picstead.config import Config, normalize_user
 from picstead.library import open_snapshot
 from picstead.previews import PreviewStore
-from picstead.service import accounts, timeline
+from picstead.service import accounts, search, timeline
 from picstead.service.accounts import Session
 from picstead.service.throttle import Throttle
 
 COOKIE = "picstead_session"
 # Other websites cannot send this header without permission, which we never give.
 GUARD_HEADER = "X-Picstead"
+
+# For addresses whose content never changes. The cookie differs per account, so a shared
+# browser never mixes up the caches.
+FOREVER = {"Cache-Control": "private, max-age=31536000, immutable", "Vary": "Cookie"}
 
 _SECURITY_HEADERS = {
     "Content-Security-Policy": (
@@ -143,6 +147,9 @@ def create_app(config: Config) -> FastAPI:
         """The only areas a request may touch. Every query on photos must use this."""
         return [area.id for area in config.areas_for(current.user)]
 
+    def current_run(snapshot: sqlite3.Connection) -> int:
+        return int(snapshot.execute("SELECT max(id) FROM run").fetchone()[0])
+
     @app.get("/api/overview")
     def overview(current: SignedIn, snapshot: Library) -> dict[str, Any]:
         """Everything needed to lay out the timeline before any photo is known."""
@@ -180,8 +187,7 @@ def create_app(config: Config) -> FastAPI:
     ) -> dict[str, Any]:
         if snapshot is None:
             raise HTTPException(404, "Nothing indexed yet")
-        run = snapshot.execute("SELECT max(id) FROM run").fetchone()[0]
-        return {"run": run, **timeline.year(snapshot, area_ids(current), year)}
+        return {"run": current_run(snapshot), **timeline.year(snapshot, area_ids(current), year)}
 
     @app.get("/api/packs/{month}/{number}/{version}")
     def pack(
@@ -196,12 +202,39 @@ def create_app(config: Config) -> FastAPI:
         )
         if content is None:
             raise HTTPException(409, "The index has changed")
-        # The cookie differs per account, so a shared browser never mixes up the caches.
-        headers = {
-            "Cache-Control": "private, max-age=31536000, immutable",
-            "Vary": "Cookie",
+        return Response(content, media_type="application/octet-stream", headers=FOREVER)
+
+    @app.get("/api/places")
+    def places(current: SignedIn, snapshot: Library) -> list[str]:
+        return search.places(snapshot, area_ids(current)) if snapshot else []
+
+    @app.get("/api/search")
+    def find(
+        q: Annotated[str, Query(max_length=search.MAX_LENGTH)],
+        current: SignedIn,
+        snapshot: Library,
+    ) -> dict[str, Any]:
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        total, photos = search.find(snapshot, area_ids(current), q)
+        return {
+            "run": current_run(snapshot),
+            "total": total,
+            "photos": timeline.compact(photos),
         }
-        return Response(content, media_type="application/octet-stream", headers=headers)
+
+    @app.get("/api/tiles/{run}")
+    def tiles(
+        run: int,
+        ids: Annotated[str, Query(max_length=40 * timeline.PACK_SIZE)],
+        current: SignedIn,
+        snapshot: Library,
+    ) -> Response:
+        if snapshot is None or current_run(snapshot) != run:
+            raise HTTPException(409, "The index has changed")
+        wanted = ids.split(",")[: timeline.PACK_SIZE]
+        content = timeline.tiles(snapshot, previews, area_ids(current), wanted)
+        return Response(content, media_type="application/octet-stream", headers=FOREVER)
 
     @app.get("/api/photos/{photo}/preview")
     def preview(

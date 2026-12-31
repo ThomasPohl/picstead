@@ -134,6 +134,28 @@ def test_large_previews(client: TestClient, library: Library) -> None:
         assert client.get(f"/api/photos/{number}/preview").status_code == 404
 
 
+def test_search_delivers_photos_and_tiles(client: TestClient, library: Library) -> None:
+    run(library.config)
+    sign_in(client, "anna")
+    result = client.get("/api/search", params={"q": "Hallstatt 2027"}).json()
+    assert result["total"] == len(result["photos"]) > 0
+    ids = [photo[0] for photo in result["photos"]][:100]
+    address = f"/api/tiles/{result['run']}?ids={','.join([*ids, 'unknown'])}"
+    tiles = unpack(client.get(address).content)
+    assert [bool(tile) for tile in tiles] == [bool(p[2]) for p in result["photos"]] + [False]
+    assert client.get(f"/api/tiles/{result['run'] + 1}?ids=x").status_code == 409
+    assert "Hallstatt" in client.get("/api/places").json()
+
+    # The private photo was taken in Cologne. Ben finds neither it nor its tile.
+    private = client.get("/api/search", params={"q": "Köln August 2027"}).json()["photos"]
+    sign_in(client, "ben")
+    shared = client.get("/api/search", params={"q": "Köln August 2027"}).json()["photos"]
+    hidden = {photo[0] for photo in private} - {photo[0] for photo in shared}
+    assert hidden
+    answer = client.get(f"/api/tiles/{result['run']}?ids={','.join(hidden)}")
+    assert not any(unpack(answer.content))
+
+
 def test_outdated_packs_are_refused(client: TestClient, library: Library) -> None:
     run(library.config)
     sign_in(client, "ben")

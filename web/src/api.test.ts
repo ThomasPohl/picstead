@@ -46,7 +46,7 @@ test("counts read naturally", () => {
 });
 
 test("the state of the index is visible", () => {
-  expect(runSummary(null)).toContain("Noch kein Lauf");
+  expect(runSummary(null)).toContain("Noch kein Index");
   const finished_at = "2027-08-18T01:10:00+00:00";
   expect(runSummary({ id: 1, finished_at, state: "failed" })).toContain("Problem");
 });
@@ -58,7 +58,7 @@ test("devices get a readable name", () => {
 
 test("photos are described for screen readers", () => {
   expect(monthName("2027-03")).toBe("März 2027");
-  expect(photoName(["a", "2027-08-03", "ffffff", 0, 4, 3])).toBe("Bild, 3. August 2027");
-  expect(photoName(["a", "2027-08-03T23:59:00", "ffffff", 0, 4, 3])).toContain("23:59");
-  expect(photoName(["a", "2027-08", null, 1, null, null])).toBe("Video, August 2027");
+  expect(photoName(["a", "2027-08-03", "ffffff", 0, 4, 3, null])).toBe("Bild, 3. August 2027");
+  expect(photoName(["a", "2027-08-03T23:59:00", "ffffff", 0, 4, 3, null])).toContain("23:59");
+  expect(photoName(["a", "2027-08", null, 1, null, null, null])).toBe("Video, August 2027");
 });

@@ -132,6 +132,11 @@ header {
   justify-content: space-between;
 }
 
+nav {
+  display: flex;
+  gap: 8px;
+}
+
 header h1 {
   margin: 0;
 }
@@ -161,6 +166,8 @@ main.photos {
 
 main.photos > header,
 main.photos > p,
+main.photos > form,
+.chips,
 .zoom {
   padding-inline: 16px;
 }
@@ -169,6 +176,31 @@ main.photos > p,
   display: flex;
   gap: 8px;
   margin: 8px 0;
+}
+
+form[role="search"] {
+  margin: 8px 0;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.chips h2 {
+  width: 100%;
+  margin: 0;
+}
+
+.source {
+  margin-top: 28px;
+  font-size: 14px;
+}
+
+.source a {
+  color: inherit;
 }
 
 .timeline {
@@ -237,6 +269,11 @@ main.photos > p,
   bottom: max(16px, env(safe-area-inset-bottom));
   width: 44px;
   pointer-events: none;
+}
+
+/* Below the search field, so that its button for clearing stays free. */
+.search .scrubber {
+  top: calc(200px + env(safe-area-inset-top));
 }
 
 .knob {
@@ -355,6 +392,10 @@ main.photos > p,
 
 .bar p {
   margin: 0;
+}
+
+.bar small {
+  display: block;
 }
 
 .viewer button {

@@ -1,6 +1,6 @@
 import { ApiError, type Overview, type Photo } from "./api";
 
-const number = new Intl.NumberFormat("de-DE");
+export const number = new Intl.NumberFormat("de-DE");
 
 export function count(value: number, one: string, many: string): string {
   return `${number.format(value)} ${value === 1 ? one : many}`;
@@ -43,7 +43,7 @@ export function dateTime(iso: string): string {
 }
 
 export function runSummary(run: Overview["run"]): string {
-  if (!run) return "Noch kein Lauf. Neue Bilder erscheinen nach dem ersten Lauf.";
+  if (!run) return "Noch kein Index. Die Bilder erscheinen nach dem nächsten Lauf.";
   const when = dateTime(run.finished_at);
   switch (run.state) {
     case "ok":

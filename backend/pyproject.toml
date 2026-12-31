@@ -10,6 +10,7 @@ dependencies = [
     "pillow>=13.0",
     # Decoder only. pillow-heif would bundle the GPL-licensed x265 encoder.
     "pi-heif>=1.4",
+    "geonamescache>=3.0",
 ]
 
 [project.scripts]
@@ -50,7 +51,7 @@ strict = true
 files = ["src", "tests"]
 
 [[tool.mypy.overrides]]
-module = ["pi_heif.*", "pillow_heif.*"]
+module = ["geonamescache.*", "pi_heif.*", "pillow_heif.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

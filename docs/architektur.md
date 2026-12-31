@@ -22,7 +22,7 @@ Web-App ◀──HTTPS-Proxy──▶ Dienst ◀──nur lesen── veröffent
 ## Regeln, auf die sich der Code verlässt
 
 - **Jede Datenbank hat genau einen Schreiber.** Der Lauf schreibt die Hauptdatenbank, der Dienst Konten und Anmeldungen. Beide können deshalb unter getrennten Benutzern laufen.
-- **Ein neuer Stand gilt ganz oder gar nicht.** Der Lauf legt eine vollständige Kopie ab und tauscht danach nur einen Verweis aus.
+- **Ein neuer Stand gilt ganz oder gar nicht.** Der Lauf legt eine vollständige Kopie ab und tauscht danach nur einen Verweis aus. Einen Stand aus einer anderen Version von Picstead ignoriert der Dienst bis zum nächsten Lauf.
 - **Jedes Bild hat eine feste, zufällige Nummer.** Sie bleibt beim Verschieben und Umbenennen erhalten. Exakte Duplikate haben denselben Fingerabdruck, aber verschiedene Nummern.
 - **Jede Angabe behält ihre Quelle.** Für die Aufnahmezeit gilt zuerst EXIF, dann Dateiname, Ordnername und Dateidatum. Abweichende Werte bleiben in der Tabelle `claim` erhalten.
 - **Bereiche sind getrennt.** Der Dienst gibt nur Bereiche heraus, in denen das Konto Mitglied ist. Ordner von Bereichen dürfen nicht ineinander liegen, und Verknüpfungen werden nicht verfolgt.
@@ -59,12 +59,25 @@ Die App zeichnet nur die sichtbaren Bilder und bricht Abrufe ab, die nach einem 
 
 `gestures.ts` deutet Finger, Maus und Trackpad, `zoom.ts` rechnet. Beide kennen die Oberfläche nicht und lassen sich ohne Browser testen. Im Dokument liegen immer nur das gezeigte Bild und seine Nachbarn.
 
+## Orte
+
+Der Lauf sucht zu jeder GPS-Angabe den Ort in den mitinstallierten Daten von GeoNames. Er fragt keinen Dienst im Internet, die Position verlässt das Gerät also nicht. Liegt ein Bild innerhalb einer Stadt, gilt die Stadt und nicht der Stadtteil, sonst der nächste Ort im Umkreis von 40 Kilometern. Wie groß eine Stadt ist, schätzt der Lauf aus der Einwohnerzahl.
+
+Die Ortsdaten belegen beim Nachschlagen einige hundert MB Arbeitsspeicher. Der Lauf lädt sie nur, wenn es Bilder mit neuer Position gibt. Deutsche Namen stehen in `names_de.json`, das `backend/tools/build_german_names.py` erzeugt.
+
+## Suche
+
+`/api/search?q=` liefert die Treffer in derselben Form wie ein Jahr, höchstens die neuesten 10.000. `/api/tiles/{lauf}?ids=` liefert dazu Pakete mit bis zu 100 Kacheln. In der App stellt `search.ts` die Treffer wie eine kleine Bibliothek dar. Zeitachse und Großansicht sind deshalb dieselben wie bei allen Fotos.
+
+- Jedes Wort muss passen, und zwar zum Datum, zum Ort oder zu einem Ordnernamen. Es genügt der Anfang eines Wortes.
+- Datumsangaben gehen als Jahr, Zeitraum, Monat, Tag oder Jahreszeit, zum Beispiel „2024 bis 2026“, „August 2027“, „24.12.“ oder „Winter“.
+- Orte lassen sich auf Deutsch, Englisch und in der Landessprache finden, mit und ohne Umlaute.
+- Bilder ohne GPS-Angabe sind über ihren Ordnernamen zu finden.
+
 ## Was noch fehlt
 
-- Suche
 - Originale für starkes Zoomen. Bisher vergrößert die Großansicht nur die Vorschau.
 - Standbilder für Videos. Videos und nicht lesbare Bilder erscheinen als graue Kachel mit Symbol.
-- Ortsnamen zu GPS-Angaben
 - Änderungsprotokoll für alles, was von Hand eingegeben wird. Bildnummern stehen bisher nur in der Hauptdatenbank. Das Protokoll muss deshalb zu jeder Nummer auch Fingerabdruck und Pfad festhalten, damit sich die Zuordnung wiederherstellen lässt.
 - Zusammengehörige Dateien wie Bild und Video eines Live Photos erkennen
 - Anleitung und Dienstdateien für den Raspberry Pi. Dort sollen Lauf und Dienst eigene Benutzer bekommen, und der Bildprozess läuft ohne Netzzugang.

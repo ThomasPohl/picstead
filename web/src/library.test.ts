@@ -14,7 +14,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.spyOn(api, "year").mockResolvedValue({
     run: 1,
-    photos: [["a", "2027-08-01", "ffffff", 0, 4, 3]],
+    photos: [["a", "2027-08-01", "ffffff", 0, 4, 3, null]],
     packs: { "2027-08": Array.from({ length: 60 }, (_, number) => `v${number}`) },
   });
   vi.spyOn(api, "pack").mockImplementation(async () => packOf(3, 0));
@@ -31,7 +31,7 @@ test("a pack is split into its tiles", () => {
 });
 
 test("the year comes first, then its tiles", async () => {
-  const library = new Library(1, listener);
+  const library = new Library(1, api, listener);
   library.want([key(0)]);
   await vi.runAllTimersAsync();
   expect(library.photo("2027-08", 0)?.[0]).toBe("a");
@@ -46,7 +46,7 @@ test("tiles that are no longer needed are cancelled", async () => {
     signals.push(signal);
     return new Promise(() => {});
   });
-  const library = new Library(1, listener);
+  const library = new Library(1, api, listener);
   library.want([key(0)]);
   await vi.runAllTimersAsync();
   library.want([key(9)]);
@@ -55,7 +55,7 @@ test("tiles that are no longer needed are cancelled", async () => {
 
 test("memory for tiles is limited", async () => {
   const revoke = vi.spyOn(URL, "revokeObjectURL");
-  const library = new Library(1, listener);
+  const library = new Library(1, api, listener);
   for (let number = 0; number < 50; number++) {
     library.want([key(number)]);
     await vi.runAllTimersAsync();
@@ -67,7 +67,7 @@ test("memory for tiles is limited", async () => {
 
 test("a newer index is reported once", async () => {
   vi.mocked(api.pack).mockRejectedValue(new ApiError(409));
-  const library = new Library(1, listener);
+  const library = new Library(1, api, listener);
   library.want([key(0), key(1), key(2)]);
   await vi.runAllTimersAsync();
   expect(listener.outdated).toHaveBeenCalledTimes(1);
@@ -75,7 +75,7 @@ test("a newer index is reported once", async () => {
 
 test("network problems are retried", async () => {
   vi.mocked(api.pack).mockRejectedValueOnce(new ApiError(0));
-  const library = new Library(1, listener);
+  const library = new Library(1, api, listener);
   library.want([key(0)]);
   await vi.runAllTimersAsync();
   expect(library.tile("2027-08", 0)).toBeDefined();
@@ -84,7 +84,7 @@ test("network problems are retried", async () => {
 
 test("an ended session leads to the sign-in", async () => {
   vi.mocked(api.year).mockRejectedValue(new ApiError(401));
-  const library = new Library(1, listener);
+  const library = new Library(1, api, listener);
   library.want([key(0)]);
   await vi.runAllTimersAsync();
   expect(listener.failed).toHaveBeenCalledTimes(1);

@@ -12,6 +12,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from picstead.database import open_database, transaction
+from picstead.text import folder_text
 
 DATABASE = "library.db"
 SNAPSHOTS = "published"
@@ -95,6 +96,20 @@ MIGRATIONS = (
     ALTER TABLE timeline ADD COLUMN height INTEGER;
     CREATE INDEX timeline_id ON timeline (id)
     """,
+    """
+    -- Towns with at least one photo. The number is the one of GeoNames.
+    CREATE TABLE place (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        country TEXT NOT NULL,
+        search TEXT NOT NULL
+    );
+    -- NULL: not looked up yet, 0: no town nearby.
+    ALTER TABLE file ADD COLUMN place INTEGER;
+    ALTER TABLE timeline ADD COLUMN place INTEGER;
+    -- Folder names, prepared for the search like place.search.
+    ALTER TABLE timeline ADD COLUMN folders TEXT NOT NULL DEFAULT ''
+    """,
 )
 
 
@@ -104,11 +119,14 @@ def open_library(folder: Path) -> sqlite3.Connection:
 
 def publish(connection: sqlite3.Connection, folder: Path, run_id: int) -> None:
     """Copy the database and make the copy the current snapshot."""
+    connection.create_function("folder_text", 1, folder_text, deterministic=True)
     with transaction(connection):
         connection.execute("DELETE FROM timeline")
         connection.execute(
-            """INSERT INTO timeline (area, taken_at, id, sha256, media, color, width, height)
-            SELECT area, taken_at, id, file.sha256, media, color, width, height
+            """INSERT INTO timeline (area, taken_at, id, sha256, media, color, width, height,
+                place, folders)
+            SELECT area, taken_at, id, file.sha256, media, color, width, height,
+                place, folder_text(path)
             FROM photo JOIN file USING (area, path) WHERE missing_since IS NULL"""
         )
     snapshots = folder / SNAPSHOTS
@@ -144,7 +162,7 @@ def _replace(source: Path, target: Path) -> None:
 
 @contextmanager
 def open_snapshot(folder: Path) -> Iterator[sqlite3.Connection | None]:
-    """Open the current snapshot read-only, or yield None before the first run."""
+    """Open the current snapshot read-only, or yield None if there is none for this version."""
     connection = _connect_snapshot(folder / SNAPSHOTS)
     try:
         yield connection
@@ -164,5 +182,8 @@ def _connect_snapshot(snapshots: Path) -> sqlite3.Connection | None:
         uri=True,
         check_same_thread=False,  # FastAPI may finish a request in another thread
     )
+    if connection.execute("PRAGMA user_version").fetchone()[0] != len(MIGRATIONS):
+        connection.close()  # Picstead was updated. The next run publishes a snapshot that fits.
+        return None
     connection.row_factory = sqlite3.Row
     return connection
