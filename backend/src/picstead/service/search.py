@@ -36,6 +36,8 @@ _MONTH_YEAR = re.compile(r"\b(\d{1,2})[./]((?:19|20)\d\d)\b")
 _DAY_NAME = re.compile(r"\b(\d{1,2})\.\s*([a-z]{3,})")
 
 Condition = tuple[str, list[Any]]
+# West, south, east and north in degrees
+Box = tuple[float, float, float, float]
 
 
 @dataclass(frozen=True)
@@ -46,6 +48,7 @@ class Filters:
     camera: str | None = None
     media: Literal["image", "video"] | None = None
     unknown: Literal["place", "date"] | None = None
+    box: Box | None = None
 
     def conditions(self) -> list[Condition]:
         found: list[Condition] = []
@@ -59,6 +62,11 @@ class Filters:
             found.append(("coalesce(timeline.place, 0) = 0", []))
         if self.unknown == "date":
             found.append(("taken_at = ?", [UNDATED]))
+        if self.box:
+            west, south, east, north = self.box
+            sql = """timeline.id IN (SELECT photo.id FROM photo JOIN file USING (area, path)
+                WHERE longitude BETWEEN ? AND ? AND latitude BETWEEN ? AND ?)"""
+            found.append((sql, [west, east, south, north]))
         return found
 
 
@@ -82,6 +90,25 @@ def find(
         values,
     ).fetchall()
     return (rows[0]["total"] if rows else 0), rows
+
+
+def positions(snapshot: sqlite3.Connection, areas: Sequence[str]) -> list[list[Any]]:
+    """Where photos were taken, as [longitude, latitude, number of photos, newest photo].
+
+    Photos within about a kilometer are one entry, so that the answer stays small.
+    """
+    marks = ", ".join("?" * len(areas))
+    rows = snapshot.execute(
+        # SQLite takes the photo from the row with the maximum.
+        f"""SELECT avg(longitude), avg(latitude), count(*), visible.id, max(visible.taken_at)
+        FROM visible JOIN photo ON photo.id = visible.id
+        JOIN file ON file.area = photo.area AND file.path = photo.path
+        WHERE visible.area IN ({marks}) AND latitude IS NOT NULL
+            AND visible.color IS NOT NULL
+        GROUP BY round(longitude * 100), round(latitude * 100)""",  # noqa: S608
+        areas,
+    )
+    return [[round(row[0], 4), round(row[1], 4), row[2], row[3]] for row in rows]
 
 
 def places(snapshot: sqlite3.Connection, areas: Sequence[str]) -> list[str]:

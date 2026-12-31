@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ApiError, type Criteria, type Overview, type SearchResult, UNDATED, api } from "./api";
 import { count, errorText, number } from "./format";
 import { useLibrary } from "./library-hook";
+import { mapAddress } from "./map-page";
 import { EMPTY, arrange, criteriaOf, parameters, searchAddress } from "./search";
 import { Timeline } from "./timeline";
 
@@ -86,6 +87,14 @@ export function Search({ overview, onOutdated, onError }: Props) {
           onChange={change}
         />
       </form>
+      {criteria.box && (
+        <p class="part">
+          <span>Nur Bilder aus dem Kartenausschnitt</span>
+          <button type="button" onClick={() => change({ box: "" })}>
+            Aufheben
+          </button>
+        </p>
+      )}
       <p role="status" class={problem ? "warning" : "dim"}>
         {problem || (found && wanted ? summary(found.result) : "")}
       </p>
@@ -242,6 +251,14 @@ function Suggestions({ overview, places, onPick, onUndated }: SuggestionsProps) 
         names={undated ? ["Favoriten", "Ohne Datum"] : ["Favoriten"]}
         onPick={(name) => (name === "Ohne Datum" ? onUndated() : onPick(name))}
       />
+      {places.length > 0 && (
+        <section class="chips">
+          <h2>Karte</h2>
+          <a class="button" href={mapAddress()}>
+            Auf der Karte zeigen
+          </a>
+        </section>
+      )}
       <Chips title="Orte" names={places} onPick={onPick} />
       <Chips title="Jahre" names={years} onPick={onPick} />
       <p class="dim">

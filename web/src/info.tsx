@@ -1,6 +1,7 @@
 import { Fragment } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { type Info, type Photo, api } from "./api";
+import { mapAddress } from "./map-page";
 import { fileSize, number, playTime, takenAt } from "./format";
 
 const SOURCES: Record<string, string> = {
@@ -46,6 +47,7 @@ export function InfoSheet({ photo, onClose }: { photo: Photo; onClose: () => voi
 
 function Details({ info }: { info: Info }) {
   const claim = (field: string) => info.claims.find((item) => item.field === field)?.value;
+  const position = claim("position")?.split(",").map(Number);
   const taken = info.claims
     .filter(({ field }) => field === "taken_at")
     .sort((a, b) => ORDER.indexOf(a.source) - ORDER.indexOf(b.source));
@@ -83,6 +85,17 @@ function Details({ info }: { info: Info }) {
             <Fragment key={name}>
               <dt>{name}</dt>
               <dd>{value}</dd>
+              {name === "Koordinaten" && position && (
+                <dd>
+                  {/* Replaces the entry of the photo, so that "back" leads to the timeline. */}
+                  <button
+                    type="button"
+                    onClick={() => location.replace(mapAddress(position[1], position[0]))}
+                  >
+                    Auf der Karte zeigen
+                  </button>
+                </dd>
+              )}
             </Fragment>
           ),
       )}

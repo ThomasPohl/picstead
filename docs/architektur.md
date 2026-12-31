@@ -126,6 +126,14 @@ Der Lauf fasst Bilder desselben Moments zusammen, zum Beispiel eine Serie. Die Z
 - **Korrekturen gehören zu Bildern, nicht zu Stapeln.** `cover` wählt das Titelbild, `split` beginnt bei einem Bild einen neuen Stapel. Auflösen heißt, bei jedem Bild zu trennen. So bleiben Korrekturen gültig, wenn ein späterer Lauf andere Bilder findet.
 - Ohne Auswahl ist das älteste Bild das Titelbild.
 
+## Karte
+
+Die Karte braucht keinen Kartendienst. Niemand außerhalb erfährt also, wo Fotos entstanden sind oder welche Gegend jemand ansieht. Dafür zeigt sie nur Grenzen, größere Seen und Orte, keine Straßen.
+
+- `/api/positions` nennt die Aufnahmeorte, zusammengefasst auf etwa einen Kilometer. Die Suche nimmt mit `box=` einen Kartenausschnitt an.
+- `map.ts` rechnet, `map-drawing.ts` zeichnet auf eine Leinwand. Die Fotos darüber sind normale Schaltflächen. Liegen sie zu dicht, fasst die App sie zusammen.
+- `web/src/data/map.json` erzeugt `backend/tools/build_map.py` aus Natural Earth.
+
 ## An diesem Tag
 
 `/api/memories?today=` nennt für jedes frühere Jahr ein Bild vom selben Kalendertag, Favoriten zuerst. Das Datum schickt die App, weil ihre Zeitzone zählt. Bilder ohne Datum bleiben außen vor.

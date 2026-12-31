@@ -6,6 +6,7 @@ import { dateTime, deviceName, errorText, mediaSummary, runSummary } from "./for
 import { Edits } from "./edits";
 import { EditsContext } from "./edits-hook";
 import { useLibrary } from "./library-hook";
+import { MapPage, isMap } from "./map-page";
 import { Memories, useMemories } from "./memories";
 import { criteriaOf, searchAddress } from "./search";
 import { Search } from "./search-page";
@@ -165,6 +166,8 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
     <EditsContext.Provider value={edits}>
       {page === CLEANUP ? (
         <CleanupPage state={run} onChanged={onRefresh} onError={onError} />
+      ) : isMap(page) ? (
+        <MapPage state={run} onError={onError} />
       ) : stack !== null ? (
         <StackPage
           key={stack}
