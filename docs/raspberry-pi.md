@@ -1,0 +1,205 @@
+# Picstead auf einem Raspberry Pi
+
+Diese Anleitung richtet den Dienst und den nächtlichen Lauf auf einem Raspberry Pi 4 oder neuer ein. Sie passt auch für andere Linux-Geräte mit systemd. Picstead liest die Fotos nur und verändert sie nicht.
+
+> Installation und Dienste sind unter Ubuntu 24.04 mit künstlichen Bildern getestet, auf einem Raspberry Pi und mit einer echten Netzwerkfreigabe noch nicht.
+
+## Voraussetzungen
+
+- Raspberry Pi OS mit **64 Bit**, ab Version „Bookworm“. `getconf LONG_BIT` muss 64 ausgeben.
+- [uv](https://docs.astral.sh/uv/getting-started/installation/) und git
+- Node.js ab Version 22, nur zum Bauen der Web-App. Ist es auf dem Pi nicht vorhanden, geht es auch [ohne](#ohne-nodejs-auf-dem-pi).
+- Eine SSD für `/var/lib/picstead`. Dort entstehen Datenbank und Vorschaubilder, geschätzt 0,4 MB je Foto. Für einen Versuch mit wenigen Fotos genügt die SD-Karte.
+
+Die SSD am besten vor der Installation unter `/var/lib/picstead` einbinden, zum Beispiel über `/etc/fstab`.
+
+## 1. Installieren
+
+Als normaler Benutzer, nicht mit `sudo`:
+
+```sh
+git clone ADRESSE_DIESES_REPOSITORYS picstead
+cd picstead
+deploy/install.sh
+```
+
+Das Skript baut Picstead ohne besondere Rechte. Danach fragt es mit `sudo` nach dem Passwort und legt Folgendes an:
+
+| Ort | Inhalt |
+| --- | --- |
+| `/opt/picstead` | Programm und Web-App |
+| `/etc/picstead/config.toml` | Konfiguration, zuerst eine Kopie des Beispiels |
+| `/var/lib/picstead` | Konten, Index und Vorschaubilder |
+| `/etc/systemd/system/picstead*` | Dienst, nächtlicher Lauf und Zeitplan |
+| `/usr/local/bin/picstead` | Kurzer Befehl für Konten und Läufe |
+
+Es startet noch nichts.
+
+### Ohne Node.js auf dem Pi
+
+Die Web-App auf einem anderen Rechner bauen, den Ordner `web/dist` auf den Pi kopieren und dort `deploy/install.sh --keep-web` aufrufen. Auf beiden Geräten muss derselbe Stand des Repositorys liegen.
+
+## 2. Fotos anbinden
+
+Picstead erwartet die Fotos unter `/mnt/fotos`.
+
+### Netzwerkfreigabe
+
+Auf dem Datenspeicher ein eigenes Konto anlegen, das die Fotos **nur lesen** darf. Auf dem Pi:
+
+```sh
+sudo apt install cifs-utils
+sudo install -m 0600 /dev/null /etc/picstead/smb-credentials
+sudoedit /etc/picstead/smb-credentials
+```
+
+Die Datei bekommt zwei Zeilen:
+
+```text
+username=KONTO
+password=PASSWORT
+```
+
+Dann die Vorlage kopieren und in der Zeile `What=` die eigene Freigabe eintragen:
+
+```sh
+sudo cp deploy/mnt-fotos.mount /etc/systemd/system/
+sudoedit /etc/systemd/system/mnt-fotos.mount
+sudo systemctl daemon-reload
+```
+
+Die Freigabe ist nur während eines Laufs verbunden. So lässt sie sich prüfen:
+
+```sh
+sudo systemctl start mnt-fotos.mount && sudo ls /mnt/fotos
+sudo systemctl stop mnt-fotos.mount
+```
+
+### Platte am Pi
+
+Die Platte über `/etc/fstab` unter `/mnt/fotos` einbinden. Der Benutzer `picstead-run` muss die Fotos lesen dürfen.
+
+## 3. Konfigurieren
+
+```sh
+sudoedit /etc/picstead/config.toml
+```
+
+Unter `[[areas]]` für jeden Bereich Ordner und Mitglieder eintragen. Die übrigen Werte passen schon zu dieser Installation. Danach die Konten anlegen, mit denselben Namen wie unter `members`:
+
+```sh
+picstead user add anna
+```
+
+## 4. Klein anfangen
+
+Für den ersten Versuch als `path` einen einzelnen Ordner mit einigen Hundert Fotos eintragen.
+
+```sh
+picstead run
+journalctl -u picstead-run
+```
+
+Das Protokoll nennt je Bereich die Dauer und unter `read` die Zahl der gelesenen Fotos. Daraus lässt sich hochrechnen, wie lange die ganze Sammlung braucht. Ein Lauf hört nach vier Stunden auf und macht in der nächsten Nacht dort weiter.
+
+Stellt man `path` später auf den übergeordneten Ordner um, ändern sich alle Pfade. Picstead erkennt die Fotos am Inhalt wieder. Fehlen dabei zu viele auf einmal, hält der Lauf an und verlangt `picstead run --accept-missing`.
+
+## 5. Starten
+
+```sh
+sudo systemctl enable --now picstead.service picstead-run.timer
+curl http://127.0.0.1:8420/api/health
+```
+
+Der Lauf beginnt jede Nacht um 1:30 Uhr. Eine andere Zeit lässt sich mit `sudo systemctl edit picstead-run.timer` festlegen:
+
+```ini
+[Timer]
+OnCalendar=
+OnCalendar=*-*-* 03:00:00
+```
+
+## 6. HTTPS mit Caddy
+
+Der Dienst antwortet nur auf dem Pi selbst. Für Handy und PC braucht er einen Proxy mit HTTPS, sonst funktioniert die Anmeldung nicht. [deploy/Caddyfile.example](../deploy/Caddyfile.example) ist eine Vorlage für Caddy. Sie lässt nur Heimnetz und VPN zu.
+
+Wer keine Ports öffnen möchte, holt das Zertifikat über DNS. Dazu braucht Caddy eine [Erweiterung für den eigenen DNS-Anbieter](https://caddyserver.com/docs/automatic-https#dns-challenge). Der Name der App steht mit dem Zertifikat in einem öffentlichen Verzeichnis und sollte deshalb nichts Privates verraten.
+
+## Arbeitsspeicher begrenzen
+
+Die Dienstdateien begrenzen den Arbeitsspeicher, damit andere Programme auf dem Pi weiterlaufen. Raspberry Pi OS schaltet diese Funktion des Kernels meist ab. Das zeigt dieser Befehl, in der Ausgabe muss `memory` vorkommen:
+
+```sh
+cat /sys/fs/cgroup/cgroup.controllers
+```
+
+Fehlt es, in `/boot/firmware/cmdline.txt` am Ende der einzigen Zeile ` cgroup_enable=memory cgroup_memory=1` ergänzen und neu starten. Picstead läuft auch ohne diese Änderung, dann aber ohne Grenze.
+
+## Aktualisieren
+
+```sh
+git pull
+deploy/install.sh
+picstead run
+```
+
+Konfiguration, Konten und Index bleiben erhalten. Nach manchen Updates zeigt die App erst wieder Bilder, wenn ein Lauf fertig ist.
+
+## Sichern
+
+Vorschaubilder lassen sich neu erzeugen, Konten, Konfiguration und Bildnummern nicht.
+
+```sh
+sudo systemctl stop picstead
+sudo sh -c 'umask 077; tar -czf /root/picstead-sicherung.tar.gz -C / \
+  etc/picstead var/lib/picstead/service var/lib/picstead/library/published'
+sudo systemctl start picstead
+```
+
+Die Datei enthält auch das Passwort der Freigabe. Sie gehört an einen geschützten Ort auf einem anderen Gerät.
+
+Zum Wiederherstellen Picstead installieren, die Sicherung entpacken und den neuesten Stand als Hauptdatenbank einsetzen:
+
+```sh
+sudo systemctl stop picstead
+sudo tar -xzf /root/picstead-sicherung.tar.gz -C /
+sudo sh -c 'cd /var/lib/picstead/library &&
+  cp "$(ls published/library-*.db | tail -n 1)" library.db &&
+  chown -R picstead-run:picstead . &&
+  chown -R picstead-service:picstead ../service'
+picstead run
+sudo systemctl start picstead
+```
+
+## Wenn etwas nicht klappt
+
+| Anzeichen | Nächster Schritt |
+| --- | --- |
+| Der Lauf startet nicht | `systemctl status picstead-run mnt-fotos.mount`. Meist ist die Freigabe nicht erreichbar. |
+| Der Lauf meldet einen Fehler | `journalctl -u picstead-run -n 50` |
+| Viele Fotos fehlen auf einmal | Prüfen, ob der Ordner vollständig verbunden ist. Wurden sie wirklich entfernt: `picstead run --accept-missing` |
+| Die App ist nicht erreichbar | `systemctl status picstead` und `journalctl -u picstead -n 50` |
+| Die Anmeldung klappt, danach erscheint sie wieder | Die Seite wurde ohne HTTPS geöffnet. |
+
+## Was die Dienste dürfen
+
+| | Dienst | Nächtlicher Lauf |
+| --- | --- | --- |
+| Benutzer | `picstead-service` | `picstead-run` |
+| Fotos | kein Zugriff | nur lesen |
+| Index und Vorschaubilder | nur lesen | lesen und schreiben |
+| Konten und Anmeldungen | lesen und schreiben | kein Zugriff |
+| Passwort der Freigabe | kein Zugriff | kein Zugriff |
+| Netz | nur auf dem Pi selbst | keines |
+
+Die Bildprogramme laufen im nächtlichen Lauf und haben damit ebenfalls kein Netz. Die Freigabe verbindet das System, nicht der Lauf.
+
+## Entfernen
+
+```sh
+sudo systemctl disable --now picstead.service picstead-run.timer
+sudo rm -r /opt/picstead /usr/local/bin/picstead /etc/systemd/system/picstead*
+sudo systemctl daemon-reload
+```
+
+Konfiguration und Daten bleiben in `/etc/picstead` und `/var/lib/picstead`, bis man sie selbst löscht.

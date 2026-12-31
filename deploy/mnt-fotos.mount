@@ -1,0 +1,14 @@
+# Beispiel für eine Netzwerkfreigabe (SMB). Anpassen und als
+# /etc/systemd/system/mnt-fotos.mount ablegen. Der Dateiname muss zum Pfad passen.
+[Unit]
+Description=Picstead: Freigabe mit den Fotos
+# Nach dem Lauf trennt das System die Verbindung wieder.
+StopWhenUnneeded=yes
+
+[Mount]
+What=//nas.example.org/fotos
+Where=/mnt/fotos
+Type=cifs
+# Nur lesen, und nur der nächtliche Lauf sieht die Dateien. Die Zugangsdaten liest nur root.
+Options=ro,nosuid,nodev,noexec,credentials=/etc/picstead/smb-credentials,uid=picstead-run,gid=picstead,file_mode=0400,dir_mode=0500
+TimeoutSec=60

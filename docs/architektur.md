@@ -18,6 +18,7 @@ Web-App ◀──HTTPS-Proxy──▶ Dienst ◀──nur lesen── veröffent
 | `backend/src/picstead/testdata.py` | Erzeugt den Testordner |
 | `backend/src/picstead/previews.py` | Ablage der Vorschaubilder |
 | `web` | Web-App |
+| `deploy` | Installation und Dienstdateien für Linux, siehe [raspberry-pi.md](raspberry-pi.md) |
 
 ## Regeln, auf die sich der Code verlässt
 
@@ -80,4 +81,3 @@ Die Ortsdaten belegen beim Nachschlagen einige hundert MB Arbeitsspeicher. Der L
 - Standbilder für Videos. Videos und nicht lesbare Bilder erscheinen als graue Kachel mit Symbol.
 - Änderungsprotokoll für alles, was von Hand eingegeben wird. Bildnummern stehen bisher nur in der Hauptdatenbank. Das Protokoll muss deshalb zu jeder Nummer auch Fingerabdruck und Pfad festhalten, damit sich die Zuordnung wiederherstellen lässt.
 - Zusammengehörige Dateien wie Bild und Video eines Live Photos erkennen
-- Anleitung und Dienstdateien für den Raspberry Pi. Dort sollen Lauf und Dienst eigene Benutzer bekommen, und der Bildprozess läuft ohne Netzzugang.

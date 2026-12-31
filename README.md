@@ -26,6 +26,8 @@ Für Tempomessungen lassen sich mehr und größere Bilder erzeugen, zum Beispiel
 
 ## Einrichten
 
+Für einen Raspberry Pi und andere Linux-Geräte gibt es eine [Schritt-für-Schritt-Anleitung](docs/raspberry-pi.md) mit Installationsskript und Dienstdateien. Von Hand geht es so:
+
 [config.example.toml](config.example.toml) kopieren, anpassen und außerhalb des Repositorys ablegen. Domain, Pfade, Konten und Zugangsdaten gehören nie ins Repository.
 
 Der Dienst ist nur auf dem eigenen Gerät erreichbar. Für andere Geräte im Heimnetz braucht er einen Proxy mit HTTPS davor, zum Beispiel [Caddy](https://caddyserver.com/).

@@ -51,6 +51,24 @@ jobs:
       - run: uv run --no-sync picstead testdata /tmp/test --count 5 --size 320 --no-heic
       - run: uv run --no-sync picstead --config /tmp/test/config.toml run
 
+  # Installs on a real system with systemd, as docs/raspberry-pi.md describes it.
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: shellcheck deploy/install.sh deploy/picstead deploy/test.sh
+      - run: deploy/install.sh
+      - run: deploy/test.sh
+      - run: journalctl --no-pager -u picstead -u picstead-run
+        if: failure()
+
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 10

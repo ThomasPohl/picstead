@@ -78,6 +78,7 @@ def _run(
     with ImageWorker(config.image_timeout_seconds) as worker:
         for area in config.areas:
             counts: Counter[str] = Counter()
+            started = time.monotonic()
             try:
                 _index_area(
                     connection, config, area, worker, previews, counts, deadline, accept_missing
@@ -90,7 +91,8 @@ def _run(
                 state = "failed"
                 log.error("Area %s: %s", area.id, error)
                 report[area.id] = {**counts, "error": type(error).__name__}
-            log.info("Area %s: %s", area.id, dict(counts))
+            seconds = time.monotonic() - started
+            log.info("Area %s after %.0f s: %s", area.id, seconds, dict(counts))
 
     places.look_up(connection)
     connection.execute(

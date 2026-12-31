@@ -1,0 +1,30 @@
+#!/bin/sh
+# Führt jeden Befehl unter dem Benutzer aus, dem die Daten gehören.
+set -eu
+options=/run/picstead-run.env
+
+case "${1:-}" in
+user)
+	exec sudo -u picstead-service /opt/picstead/venv/bin/picstead \
+		--config /etc/picstead/config.toml "$@"
+	;;
+run)
+	shift
+	if [ "$(systemctl is-active picstead-run.service)" = activating ]; then
+		echo "Es läuft schon ein Lauf. Zusehen: journalctl -fu picstead-run" >&2
+		exit 1
+	fi
+	# Die Optionen gelten nur für diesen einen Lauf.
+	trap 'sudo rm -f "$options"' EXIT
+	trap 'exit 130' INT TERM
+	printf 'OPTIONS=%s\n' "$*" | sudo tee "$options" >/dev/null
+	echo "Der Lauf arbeitet im Hintergrund weiter, auch nach Strg+C."
+	echo "Zusehen: journalctl -fu picstead-run"
+	sudo systemctl start picstead-run.service
+	;;
+*)
+	echo "Aufruf: picstead user list|add|password|remove [NAME]" >&2
+	echo "        picstead run [--max-minutes N] [--accept-missing]" >&2
+	exit 2
+	;;
+esac

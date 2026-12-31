@@ -1,0 +1,47 @@
+[Unit]
+Description=Picstead: Dienst für die Web-App
+RequiresMountsFor=/var/lib/picstead
+After=network.target
+
+[Service]
+User=picstead-service
+Group=picstead
+UMask=0077
+Environment=PICSTEAD_CONFIG=/etc/picstead/config.toml
+ExecStart=/opt/picstead/venv/bin/picstead serve
+Restart=on-failure
+RestartSec=5
+MemoryMax=512M
+
+# Schreibt nur Konten und Anmeldungen, spricht nur mit dem Proxy auf diesem Gerät.
+StateDirectory=picstead/service
+StateDirectoryMode=0700
+InaccessiblePaths=-/mnt/fotos
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+CapabilityBoundingSet=
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+ProtectSystem=strict
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+
+[Install]
+WantedBy=multi-user.target
