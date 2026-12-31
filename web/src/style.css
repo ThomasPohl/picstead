@@ -624,12 +624,16 @@ input[type="radio"] {
   background: rgb(0 0 0 / 60%);
 }
 
-.bar .choices {
+.choices {
   display: flex;
-  width: 100%;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
   gap: 8px;
+}
+
+.bar .choices {
+  width: 100%;
+  justify-content: center;
 }
 
 .bar .choices button {
@@ -863,4 +867,10 @@ main.map > header {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 2px;
 }

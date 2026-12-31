@@ -3,7 +3,6 @@ import { ApiError, type Position, api } from "./api";
 import mapUrl from "./data/map.json?url";
 import { useEdits } from "./edits-hook";
 import { count, errorText, number } from "./format";
-import { PACK_SIZE, unpack } from "./library";
 import {
   type Point,
   type Spot,
@@ -17,13 +16,13 @@ import {
 } from "./map";
 import { type World, drawWorld, prepare } from "./map-drawing";
 import { EMPTY, searchAddress } from "./search";
+import { useTiles } from "./tiles-hook";
 import type { Size } from "./zoom";
 
 const PAGE = "#karte";
 const MARKER = 60;
 /** Movements below this many pixels are still a tap. */
 const TAP = 8;
-const TILE_DELAY = 150;
 
 /** Without a position, the map shows all photos. */
 export function mapAddress(longitude?: number, latitude?: number): string {
@@ -301,41 +300,4 @@ function useDark(): boolean {
     return () => query.removeEventListener("change", update);
   }, []);
   return dark;
-}
-
-/** Tiles of the photos on the screen. Loaded ones stay until the page closes. */
-function useTiles(run: string | undefined, wanted: string[]): Map<string, string> {
-  const [tiles, setTiles] = useState(new Map<string, string>());
-  const known = useRef(new Map<string, string>());
-  const missing = wanted.filter((id) => !known.current.has(id)).slice(0, PACK_SIZE);
-  const key = missing.join(",");
-  useEffect(() => {
-    if (!run || !key) return;
-    const controller = new AbortController();
-    const timer = setTimeout(async () => {
-      const ids = key.split(",");
-      try {
-        const pack = unpack(await api.tiles(run, ids, controller.signal));
-        if (controller.signal.aborted) return;
-        ids.forEach((id, index) => {
-          const tile = pack[index];
-          known.current.set(id, tile ? URL.createObjectURL(tile) : "");
-        });
-        setTiles(new Map(known.current));
-      } catch {
-        // The markers also work without pictures.
-      }
-    }, TILE_DELAY);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [run, key]);
-  useEffect(
-    () => () => {
-      for (const url of known.current.values()) if (url) URL.revokeObjectURL(url);
-    },
-    [],
-  );
-  return tiles;
 }

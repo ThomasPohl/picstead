@@ -1,6 +1,7 @@
 import { type RefObject, createPortal } from "preact/compat";
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "preact/hooks";
 import type { Overview } from "./api";
+import { useBackToClose } from "./back-hook";
 import { useEdits } from "./edits-hook";
 import { monthName, photoName, playTime } from "./format";
 import {
@@ -205,23 +206,7 @@ function useOpenPhoto(library: Library) {
   const [open, setOpen] = useState<Position | null>(null);
   const isOpen = open !== null;
 
-  useEffect(() => {
-    if (!isOpen) return;
-    history.pushState({ viewer: true }, "");
-    let gone = false;
-    const back = () => {
-      gone = true;
-      setOpen(null);
-    };
-    window.addEventListener("popstate", back);
-    const app = document.getElementById("app");
-    if (app) app.inert = true;
-    return () => {
-      window.removeEventListener("popstate", back);
-      if (app) app.inert = false;
-      if (!gone) history.back();
-    };
-  }, [isOpen]);
+  useBackToClose(isOpen, () => setOpen(null));
 
   // A newer index may count differently, so the position would show another photo.
   useEffect(() => () => setOpen(null), [library]);

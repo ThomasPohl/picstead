@@ -8,6 +8,7 @@ import { EditsContext } from "./edits-hook";
 import { useLibrary } from "./library-hook";
 import { MapPage, isMap } from "./map-page";
 import { Memories, useMemories } from "./memories";
+import { ReviewPage, reviewOf } from "./review-page";
 import { criteriaOf, searchAddress } from "./search";
 import { Search } from "./search-page";
 import { StackPage, stackOf } from "./stack-page";
@@ -161,11 +162,20 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
 
   const memories = useMemories(run, onError);
   const stack = stackOf(page);
+  const review = reviewOf(page);
   if (page === ACCOUNT) return <Account overview={overview} onError={onError} />;
   return (
     <EditsContext.Provider value={edits}>
       {page === CLEANUP ? (
         <CleanupPage state={run} onChanged={onRefresh} onError={onError} />
+      ) : review ? (
+        <ReviewPage
+          key={review}
+          kind={review}
+          state={run}
+          onChanged={onRefresh}
+          onError={onError}
+        />
       ) : isMap(page) ? (
         <MapPage state={run} onError={onError} />
       ) : stack !== null ? (

@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { type Cleanup, type Copy, api } from "./api";
-import { count, takenAt } from "./format";
+import { count, number, takenAt } from "./format";
 import { type Edits } from "./edits";
 import { useEdits } from "./edits-hook";
 import { PACK_SIZE, unpack } from "./library";
+import { REVIEWS, reviewAddress } from "./review-page";
 
 interface Props {
   /** Changes with every new index and every change of the trash */
@@ -117,6 +118,19 @@ export function CleanupPage({ state, onChanged, onError }: Props) {
           </fieldset>
         );
       })}
+
+      <h2>Aussortieren</h2>
+      <p class="dim">
+        Vorschläge, die du einzeln durchsiehst. Von selbst passiert nichts.
+      </p>
+      <p class="choices">
+        {REVIEWS.map(([kind, title]) => (
+          <a key={kind} class="button" href={reviewAddress(kind)}>
+            {title}
+            {data && ` (${number.format(data.review[kind])})`}
+          </a>
+        ))}
+      </p>
 
       <h2>Papierkorb</h2>
       {data && data.trash.total === 0 && <p class="dim">Der Papierkorb ist leer.</p>}

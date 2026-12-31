@@ -7,9 +7,9 @@ import { Heart, Info, Rotate, Stack } from "./icons";
 import { InfoSheet } from "./info";
 import { type Layout, type Position, neighbor } from "./layout";
 import type { Library } from "./library";
-import { Slide, needsOriginal, sizeOf } from "./slide";
+import { Slide, needsOriginal, screenSize, sizeOf } from "./slide";
 import { type StackTools, stackAddress } from "./stack-page";
-import { type Size, fit } from "./zoom";
+import { fit } from "./zoom";
 
 const SLIDE_GAP = 16;
 const DURATION = 220;
@@ -323,10 +323,6 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem, 
       )}
     </div>
   );
-}
-
-function screenSize(): Size {
-  return { width: window.innerWidth, height: window.innerHeight };
 }
 
 function offsetOf(layout: Layout, { month }: Position): number {

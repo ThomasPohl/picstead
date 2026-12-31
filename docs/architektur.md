@@ -113,9 +113,16 @@ Die App zeigt eine Änderung sofort und nimmt sie zurück, wenn sie sich nicht s
 `/api/cleanup` nennt Bilder, die im selben Bereich mehrfach mit genau demselben Inhalt liegen. Vorgeschlagen wird, einen Favoriten zu behalten, sonst die Kopie in einem Ereignisordner, danach die in einem Jahres- oder Monatsordner.
 
 - **Der Papierkorb ist nur eine Markierung.** Der Dienst blendet markierte Bilder überall aus. Die Datei bleibt an ihrem Ort, bis es ein Backup und das Verschieben durch den nächtlichen Lauf gibt.
-- **Die letzte Kopie bleibt sichtbar.** Der Dienst lehnt es ab, sie in den Papierkorb zu legen.
+- **Die letzte Kopie bleibt sichtbar.** Der Dienst lehnt es ab, sie in den Papierkorb zu legen. Nur beim Aussortieren geht das, weil dort jemand das einzelne Bild ansieht und die App `last_copy` mitschickt.
 - **Abfragen nach Bildern nutzen die Sicht `visible`**, nicht die Tabelle `timeline`. Nur so bleibt der Papierkorb ausgeblendet.
 - Der Stand, den die App vergleicht, besteht aus der Nummer des Laufs und der letzten Änderung an Papierkorb oder Stapeln. Ändert er sich, lädt die App neu.
+
+## Aussortieren
+
+`/api/review/screenshots` und `/api/review/blurry` nennen Bilder, die jemand einzeln durchsehen kann. Entschieden wird immer von Hand. Favoriten und Bilder mit der Entscheidung „Behalten“ erscheinen dort nicht mehr.
+
+- **Screenshots** erkennt der Dienst am Dateinamen. Dazu kommen PNG-Dateien ohne Kameraangabe im Format eines Handybildschirms.
+- **Unschärfe** misst der nächtliche Lauf an den Vorschaubildern, höchstens 20 Minuten pro Nacht. Er vergleicht feine mit groben Details in den am besten gezeichneten Stellen, damit ein unscharfer Hintergrund nicht stört. Die Grenze ist vorsichtig gewählt: Verwackelte Bilder rutschen oft durch, dafür erscheinen kaum scharfe.
 
 ## Stapel
 

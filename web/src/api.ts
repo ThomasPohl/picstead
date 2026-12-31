@@ -78,8 +78,11 @@ export interface Edit {
   rotation: number;
 }
 
-/** "cover" and "split" correct stacks, see backend/service/stacks.py. */
-export type EditField = keyof Edit | "trash" | "cover" | "split";
+/**
+ * "keep" ends suggestions to sort out a photo. "cover" and "split" correct stacks, see
+ * backend/service/stacks.py.
+ */
+export type EditField = keyof Edit | "trash" | "cover" | "split" | "keep";
 
 export interface Change {
   /** 32 random hexadecimal digits */
@@ -87,6 +90,8 @@ export interface Change {
   photo: string;
   field: EditField;
   value: number;
+  /** Needed to hide a photo without another copy */
+  last_copy?: boolean;
 }
 
 /** Everything known about a photo */
@@ -127,7 +132,11 @@ export interface Cleanup {
   /** In each group, the copy worth keeping comes first. */
   duplicates: { total: number; groups: Copy[][] };
   trash: { total: number; photos: Copy[] };
+  /** Number of suggestions */
+  review: Record<ReviewKind, number>;
 }
+
+export type ReviewKind = "screenshots" | "blurry";
 
 export interface Device {
   id: string;
@@ -231,6 +240,8 @@ export const api = {
       return 0;
     }
   },
+  review: async (kind: ReviewKind): Promise<SearchResult> =>
+    (await request("GET", `review/${kind}`)).json(),
   cleanup: async (): Promise<Cleanup> => (await request("GET", "cleanup")).json(),
   devices: async (): Promise<Device[]> => (await request("GET", "devices")).json(),
   revoke: async (id: string): Promise<void> => {

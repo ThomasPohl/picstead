@@ -21,6 +21,7 @@ from picstead.service import (
     duplicates,
     memories,
     originals,
+    review,
     search,
     stacks,
     timeline,
@@ -63,6 +64,8 @@ class Change(BaseModel):
     photo: str = Field(max_length=64)
     field: changes.Field
     value: int
+    # The person knows that no other copy remains visible.
+    last_copy: bool = False
 
 
 def create_app(config: Config) -> FastAPI:
@@ -328,7 +331,15 @@ def create_app(config: Config) -> FastAPI:
             "run": current_state(snapshot),
             "duplicates": duplicates.find(snapshot, ids),
             "trash": duplicates.trash(snapshot, ids),
+            "review": review.counts(snapshot, ids),
         }
+
+    @app.get("/api/review/{kind}")
+    def suggested(kind: review.Kind, current: SignedIn, snapshot: Library) -> dict[str, Any]:
+        """Photos that somebody may want to sort out."""
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        return {"run": current_state(snapshot), **review.find(snapshot, area_ids(current), kind)}
 
     trashing = threading.Lock()
 
@@ -347,7 +358,7 @@ def create_app(config: Config) -> FastAPI:
         to_trash = body.field == "trash" and body.value == 1
         # Two people could each choose another copy at the same moment.
         with trashing:
-            if to_trash and not duplicates.has_visible_copy(snapshot, photo):
+            if to_trash and not body.last_copy and not duplicates.has_visible_copy(snapshot, photo):
                 raise HTTPException(409, "This is the last copy")
             changes.add(
                 log, id=body.id, user=current.user, photo=photo, field=body.field, value=body.value

@@ -13,7 +13,7 @@ from pathlib import PurePosixPath
 from typing import Any
 
 MAX_GROUPS = 50
-MAX_TRASH = 100
+MAX_TRASH = 500
 
 _EVENT_FOLDER = re.compile(r"(^|/)\d{8}_[^/]+/")
 _DATED_FOLDER = re.compile(r"(^|/)\d{4}(-\d\d)?/")
@@ -63,7 +63,7 @@ def trash(snapshot: sqlite3.Connection, areas: Sequence[str]) -> dict[str, Any]:
 
 
 def has_visible_copy(snapshot: sqlite3.Connection, photo: sqlite3.Row) -> bool:
-    """Whether another copy would remain. The last one must never end up in the trash."""
+    """Whether another copy would remain."""
     row = snapshot.execute(
         "SELECT 1 FROM visible WHERE area = ? AND sha256 = ? AND id != ?",
         (photo["area"], photo["sha256"], photo["id"]),

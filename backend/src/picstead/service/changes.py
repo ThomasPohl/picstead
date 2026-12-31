@@ -17,13 +17,15 @@ DATABASE = "changes.db"
 
 # "cover" and "split" are explained in stacks.py.
 # Rotation is clockwise in degrees, in addition to the one stored in the photo.
-Field = Literal["favorite", "rotation", "trash", "cover", "split"]
+Field = Literal["favorite", "rotation", "trash", "cover", "split", "keep"]
 ALLOWED: dict[Field, tuple[int, ...]] = {
     "favorite": (0, 1),
     "rotation": (0, 90, 180, 270),
     "trash": (0, 1),
     "cover": (1,),
     "split": (0, 1),
+    # Not suggested for sorting out anymore, see review.py
+    "keep": (0, 1),
 }
 
 MIGRATIONS = (

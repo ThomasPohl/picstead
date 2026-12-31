@@ -142,6 +142,10 @@ MIGRATIONS = (
     -- Orders photos without a date.
     ALTER TABLE timeline ADD COLUMN path TEXT NOT NULL DEFAULT ''
     """,
+    """
+    -- See nightly/sharpness.py. NULL: not measured yet, or too small.
+    ALTER TABLE file ADD COLUMN sharpness REAL
+    """,
 )
 
 
