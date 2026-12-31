@@ -1,16 +1,41 @@
-import { ApiError, type Overview, type YearCount } from "./api";
+import { ApiError, type Overview, type Photo } from "./api";
 
-const number = new Intl.NumberFormat("de-DE");
+export const number = new Intl.NumberFormat("de-DE");
 
 export function count(value: number, one: string, many: string): string {
   return `${number.format(value)} ${value === 1 ? one : many}`;
 }
 
-export function yearSummary({ images, videos }: YearCount): string {
+export function mediaSummary({ images, videos }: { images: number; videos: number }): string {
   const parts = [];
   if (images || !videos) parts.push(count(images, "Bild", "Bilder"));
   if (videos) parts.push(count(videos, "Video", "Videos"));
   return parts.join(", ");
+}
+
+/** "2027-08" becomes "August 2027" */
+export function monthName(month: string): string {
+  const [year, number] = month.split("-").map(Number);
+  // Noon on the 15th is the same month in every time zone.
+  const date = new Date(year ?? 0, (number ?? 1) - 1, 15, 12);
+  return date.toLocaleDateString("de-DE", { month: "long", year: "numeric" });
+}
+
+/** Only as precise as the source, which may be as short as "2027-08". */
+export function photoDate([, takenAt]: Photo): string {
+  if (takenAt.length < 10) return monthName(takenAt);
+  if (takenAt.length > 10) {
+    const time = new Date(takenAt);
+    return time.toLocaleString("de-DE", { dateStyle: "long", timeStyle: "short" });
+  }
+  return new Date(`${takenAt}T12:00:00`).toLocaleDateString("de-DE", { dateStyle: "long" });
+}
+
+/** Description for screen readers */
+export function photoName(photo: Photo): string {
+  const [, , color, isVideo] = photo;
+  const kind = isVideo ? "Video" : color ? "Bild" : "Nicht lesbares Bild";
+  return `${kind}, ${photoDate(photo)}`;
 }
 
 export function dateTime(iso: string): string {
@@ -18,7 +43,7 @@ export function dateTime(iso: string): string {
 }
 
 export function runSummary(run: Overview["run"]): string {
-  if (!run) return "Noch kein Lauf. Neue Bilder erscheinen nach dem ersten Lauf.";
+  if (!run) return "Noch kein Index. Die Bilder erscheinen nach dem nächsten Lauf.";
   const when = dateTime(run.finished_at);
   switch (run.state) {
     case "ok":

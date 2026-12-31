@@ -1,0 +1,53 @@
+[Unit]
+Description=Picstead: neue Bilder einlesen
+# Ohne die Fotos beginnt der Lauf nicht. Eine Freigabe ist nur so lange verbunden, wie er dauert.
+RequiresMountsFor=/var/lib/picstead /mnt/fotos
+
+[Service]
+Type=oneshot
+User=picstead-run
+Group=picstead
+# Die Gruppe darf lesen: So kommt der Dienst an Index und Vorschaubilder.
+UMask=0027
+Environment=PICSTEAD_CONFIG=/etc/picstead/config.toml
+# Legt nur der Befehl "picstead run" an, siehe deploy/picstead.
+EnvironmentFile=-/run/picstead-run.env
+ExecStart=/opt/picstead/venv/bin/picstead run --max-minutes 240 $OPTIONS
+
+# Andere Dienste auf dem Gerät gehen vor.
+CPUWeight=20
+IOWeight=20
+IOSchedulingClass=idle
+MemoryHigh=1G
+MemoryMax=1536M
+# Wird der Speicher knapp, trifft es den Bildprozess. Der Lauf macht mit dem nächsten Bild weiter.
+OOMPolicy=continue
+
+# Kein Netz: Bilder sind fremde Eingaben, und eine Freigabe verbindet das System selbst.
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+# Schreibt nur Index und Vorschaubilder. Alles andere ist schreibgeschützt, auch die Fotos.
+ProtectSystem=strict
+StateDirectory=picstead/library
+StateDirectoryMode=0750
+
+CapabilityBoundingSet=
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged

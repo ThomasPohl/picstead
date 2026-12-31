@@ -10,9 +10,14 @@ Picstead steht unter Apache-2.0. Das Repository enthält keinen fremden Code, di
 | Starlette, Uvicorn | BSD-3-Clause | Ja |
 | Pillow | MIT-CMU | Ja |
 | pi-heif | BSD-3-Clause, enthält libheif und libde265 unter LGPL-3.0 | Ja, als austauschbare, getrennt installierte Bibliothek |
+| geonamescache | MIT, enthält Daten von GeoNames unter CC BY 4.0 | Ja, mit Namensnennung |
 | Preact | MIT | Ja |
 
 Wer Picstead später als fertiges Paket mit allen Bibliotheken weitergibt, muss die Bedingungen der LGPL erfüllen und die Lizenztexte beilegen.
+
+## Ortsdaten
+
+Die Orte stammen von [GeoNames](https://www.geonames.org/) unter [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de). Die Lizenz verlangt eine Namensnennung, sie steht in der App auf der Seite „Konto“. Die deutschen Orts- und Ländernamen in `names_de.json` stammen aus [Natural Earth](https://www.naturalearthdata.com/) und sind gemeinfrei.
 
 ## HEIC
 

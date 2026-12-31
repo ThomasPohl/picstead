@@ -1,6 +1,15 @@
-import { useCallback, useEffect, useState } from "preact/hooks";
+import type { RefObject } from "preact";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { ApiError, api, type Device, type Overview } from "./api";
-import { dateTime, deviceName, errorText, runSummary, yearSummary } from "./format";
+import { dateTime, deviceName, errorText, mediaSummary, runSummary } from "./format";
+import { useLibrary } from "./library-hook";
+import { queryOf, searchAddress } from "./search";
+import { Search } from "./search-page";
+import { Timeline } from "./timeline";
+
+/** After this time in the background, the app looks for new photos. */
+const REFRESH_AFTER = 5 * 60 * 1000;
+const ACCOUNT = "#konto";
 
 type State =
   | { view: "loading" }
@@ -27,6 +36,19 @@ export function App() {
 
   useEffect(() => void load(), [load]);
 
+  /** Looks for a new index without disturbing anyone if that fails. */
+  const refresh = useCallback(async () => {
+    try {
+      const overview = await api.overview();
+      setState((old) => {
+        const same = old.view === "ready" && old.overview.run?.id === overview.run?.id;
+        return same ? old : { view: "ready", overview };
+      });
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) fail(error);
+    }
+  }, [fail]);
+
   switch (state.view) {
     case "loading":
       return <main aria-busy="true" />;
@@ -42,7 +64,7 @@ export function App() {
         </main>
       );
     case "ready":
-      return <Home overview={state.overview} onError={fail} />;
+      return <Home overview={state.overview} onRefresh={refresh} onError={fail} />;
   }
 }
 
@@ -88,26 +110,110 @@ function SignIn({ onDone }: { onDone: () => Promise<void> }) {
   );
 }
 
-function Home({ overview, onError }: { overview: Overview; onError: (error: unknown) => void }) {
+interface HomeProps {
+  overview: Overview;
+  onRefresh: () => Promise<void>;
+  onError: (error: unknown) => void;
+}
+
+function Home({ overview, onRefresh, onError }: HomeProps) {
+  const [page, setPage] = useState(location.hash);
+  const position = useRef(0);
+
+  useEffect(() => {
+    history.scrollRestoration = "manual"; // the timeline restores its position itself
+    const update = () => setPage(location.hash);
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
+
+  useEffect(() => {
+    let hidden = 0;
+    const update = () => {
+      if (document.hidden) hidden = Date.now();
+      else if (hidden && Date.now() - hidden > REFRESH_AFTER) void onRefresh();
+    };
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, [onRefresh]);
+
+  if (page === ACCOUNT) return <Account overview={overview} onError={onError} />;
+  if (queryOf(page) !== null) {
+    return <Search overview={overview} onOutdated={onRefresh} onError={onError} />;
+  }
+  return (
+    <Photos overview={overview} position={position} onOutdated={onRefresh} onError={onError} />
+  );
+}
+
+interface PhotosProps {
+  overview: Overview;
+  position: RefObject<number | null>;
+  onOutdated: () => Promise<void>;
+  onError: (error: unknown) => void;
+}
+
+function Photos({ overview, position, onOutdated, onError }: PhotosProps) {
+  const { months, run } = overview;
+  const library = useLibrary(run?.id, api, onOutdated, onError);
+
+  return (
+    <main class="photos">
+      <header>
+        <h1>Fotos</h1>
+        <nav>
+          <a class="button" href={searchAddress()}>
+            Suche
+          </a>
+          <a class="button" href={ACCOUNT}>
+            Konto
+          </a>
+        </nav>
+      </header>
+      {run?.state === "failed" && <p class="warning">{runSummary(run)}</p>}
+      {months.length === 0 && (
+        <p class="dim">{run ? "Noch keine Bilder." : runSummary(run)}</p>
+      )}
+      {months.length > 0 && library && (
+        <Timeline months={months} library={library} position={position} onProblem={onOutdated} />
+      )}
+    </main>
+  );
+}
+
+function Account({ overview, onError }: Pick<HomeProps, "overview" | "onError">) {
+  useLayoutEffect(() => window.scrollTo(0, 0), []);
   return (
     <main>
-      <h1>Fotos</h1>
+      <header>
+        <h1>Konto</h1>
+        <a class="button" href="#">
+          Fotos
+        </a>
+      </header>
       <p class={overview.run?.state === "failed" ? "warning" : "dim"}>{runSummary(overview.run)}</p>
-      {overview.areas.map((area) => (
-        <section key={area.id}>
-          <h2>{area.name}</h2>
-          {area.years.length === 0 && <p class="dim">Noch keine Bilder.</p>}
-          <ul>
-            {area.years.map((year) => (
-              <li key={year.year}>
-                <b>{year.year}</b>
-                <span class="dim">{yearSummary(year)}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+      <section>
+        <h2>Bereiche</h2>
+        <ul>
+          {overview.areas.map((area) => (
+            <li key={area.id}>
+              <b>{area.name}</b>
+              <span class="dim">{mediaSummary(area)}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
       <Devices user={overview.user} onError={onError} />
+      <p class="dim source">
+        Ortsdaten:{" "}
+        <a href="https://www.geonames.org/" rel="noreferrer">
+          GeoNames
+        </a>
+        ,{" "}
+        <a href="https://creativecommons.org/licenses/by/4.0/deed.de" rel="noreferrer">
+          CC BY 4.0
+        </a>
+      </p>
     </main>
   );
 }

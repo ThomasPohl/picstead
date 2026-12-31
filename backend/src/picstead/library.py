@@ -11,7 +11,8 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from picstead.database import open_database
+from picstead.database import open_database, transaction
+from picstead.text import folder_text
 
 DATABASE = "library.db"
 SNAPSHOTS = "published"
@@ -72,6 +73,43 @@ MIGRATIONS = (
         report TEXT
     )
     """,
+    """
+    -- Average color, shown until the tile is loaded. Set exactly if there are previews.
+    ALTER TABLE file ADD COLUMN color TEXT;
+    CREATE INDEX file_content ON file (sha256);
+
+    -- All visible photos in display order. Rebuilt by every run, so that the
+    -- service can answer from one table without sorting.
+    CREATE TABLE timeline (
+        area TEXT NOT NULL,
+        taken_at TEXT NOT NULL,
+        id TEXT NOT NULL,
+        sha256 TEXT NOT NULL,
+        media TEXT NOT NULL,
+        color TEXT,
+        PRIMARY KEY (area, taken_at, id)
+    ) WITHOUT ROWID
+    """,
+    """
+    -- The size lets the app reserve the right frame before a photo is loaded.
+    ALTER TABLE timeline ADD COLUMN width INTEGER;
+    ALTER TABLE timeline ADD COLUMN height INTEGER;
+    CREATE INDEX timeline_id ON timeline (id)
+    """,
+    """
+    -- Towns with at least one photo. The number is the one of GeoNames.
+    CREATE TABLE place (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        country TEXT NOT NULL,
+        search TEXT NOT NULL
+    );
+    -- NULL: not looked up yet, 0: no town nearby.
+    ALTER TABLE file ADD COLUMN place INTEGER;
+    ALTER TABLE timeline ADD COLUMN place INTEGER;
+    -- Folder names, prepared for the search like place.search.
+    ALTER TABLE timeline ADD COLUMN folders TEXT NOT NULL DEFAULT ''
+    """,
 )
 
 
@@ -81,6 +119,16 @@ def open_library(folder: Path) -> sqlite3.Connection:
 
 def publish(connection: sqlite3.Connection, folder: Path, run_id: int) -> None:
     """Copy the database and make the copy the current snapshot."""
+    connection.create_function("folder_text", 1, folder_text, deterministic=True)
+    with transaction(connection):
+        connection.execute("DELETE FROM timeline")
+        connection.execute(
+            """INSERT INTO timeline (area, taken_at, id, sha256, media, color, width, height,
+                place, folders)
+            SELECT area, taken_at, id, file.sha256, media, color, width, height,
+                place, folder_text(path)
+            FROM photo JOIN file USING (area, path) WHERE missing_since IS NULL"""
+        )
     snapshots = folder / SNAPSHOTS
     snapshots.mkdir(parents=True, exist_ok=True)
     name = f"library-{run_id:08d}.db"
@@ -114,7 +162,7 @@ def _replace(source: Path, target: Path) -> None:
 
 @contextmanager
 def open_snapshot(folder: Path) -> Iterator[sqlite3.Connection | None]:
-    """Open the current snapshot read-only, or yield None before the first run."""
+    """Open the current snapshot read-only, or yield None if there is none for this version."""
     connection = _connect_snapshot(folder / SNAPSHOTS)
     try:
         yield connection
@@ -129,6 +177,13 @@ def _connect_snapshot(snapshots: Path) -> sqlite3.Connection | None:
     except FileNotFoundError:
         return None
     target = snapshots / json.loads(pointer)["snapshot"]
-    connection = sqlite3.connect(f"{target.as_uri()}?mode=ro&immutable=1", uri=True)
+    connection = sqlite3.connect(
+        f"{target.as_uri()}?mode=ro&immutable=1",
+        uri=True,
+        check_same_thread=False,  # FastAPI may finish a request in another thread
+    )
+    if connection.execute("PRAGMA user_version").fetchone()[0] != len(MIGRATIONS):
+        connection.close()  # Picstead was updated. The next run publishes a snapshot that fits.
+        return None
     connection.row_factory = sqlite3.Row
     return connection

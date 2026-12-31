@@ -27,3 +27,4 @@ dist/
 *.mov
 *.mp4
 *.avi
+!/backend/tests/data/*

@@ -17,11 +17,12 @@ from pathlib import Path, PurePosixPath
 from picstead.config import Area, Config
 from picstead.database import transaction
 from picstead.library import open_library, publish
-from picstead.nightly import analyzer, dates
+from picstead.nightly import analyzer, dates, places
 from picstead.nightly.analyzer import Facts
 from picstead.nightly.identity import Known, match
 from picstead.nightly.scan import Found, fingerprint, list_area
 from picstead.nightly.worker import ImageWorker
+from picstead.previews import PreviewStore
 
 log = logging.getLogger(__name__)
 
@@ -71,13 +72,17 @@ def _run(
         "INSERT INTO run (started_at, state) VALUES (?, 'running')", (_now(),)
     ).lastrowid
     assert run_id is not None  # noqa: S101
+    previews = PreviewStore(config.library_dir)
     state = "ok"
     report: dict[str, dict[str, int | str]] = {}
     with ImageWorker(config.image_timeout_seconds) as worker:
         for area in config.areas:
             counts: Counter[str] = Counter()
+            started = time.monotonic()
             try:
-                _index_area(connection, config, area, worker, counts, deadline, accept_missing)
+                _index_area(
+                    connection, config, area, worker, previews, counts, deadline, accept_missing
+                )
                 if counts["waiting"] and state == "ok":
                     state = "partial"
                 report[area.id] = dict(counts)
@@ -86,13 +91,19 @@ def _run(
                 state = "failed"
                 log.error("Area %s: %s", area.id, error)
                 report[area.id] = {**counts, "error": type(error).__name__}
-            log.info("Area %s: %s", area.id, dict(counts))
+            seconds = time.monotonic() - started
+            log.info("Area %s after %.0f s: %s", area.id, seconds, dict(counts))
 
+    places.look_up(connection)
     connection.execute(
         "UPDATE run SET finished_at = ?, state = ?, report = ? WHERE id = ?",
         (_now(), state, json.dumps(report), run_id),
     )
     publish(connection, config.library_dir, run_id)
+    if state == "ok":
+        needed = {row["sha256"] for row in connection.execute("SELECT sha256 FROM file")}
+        removed = previews.remove_except(needed)
+        log.info("Removed %s previews of deleted photos", removed)
     return state
 
 
@@ -101,6 +112,7 @@ def _index_area(
     config: Config,
     area: Area,
     worker: ImageWorker,
+    previews: PreviewStore,
     counts: Counter[str],
     deadline: float | None,
     accept_missing: bool,
@@ -110,9 +122,9 @@ def _index_area(
     counts["unusable"] = listing.unusable
     known = {
         row["path"]: (row["size"], row["mtime_ns"], row["analyzer"])
-        for row in connection.execute(
-            "SELECT path, size, mtime_ns, analyzer FROM file WHERE area = ?", (area.id,)
-        )
+        for row in connection.execute("SELECT * FROM file WHERE area = ?", (area.id,))
+        # Lost previews are drawn again.
+        if row["color"] is None or previews.exists(row["sha256"])
     }
     undecided: set[str] = set()
     now_ns = time.time_ns()
@@ -122,7 +134,7 @@ def _index_area(
         out_of_time = deadline is not None and time.monotonic() >= deadline
         uploading = 0 <= now_ns - item.mtime_ns < config.settle_seconds * 1_000_000_000
         # Each file is saved at once, so an interrupted run continues where it stopped.
-        if out_of_time or uploading or not _read_file(connection, area, item, worker):
+        if out_of_time or uploading or not _read_file(connection, area, item, worker, previews):
             undecided.add(item.path)
         else:
             counts["read"] += 1
@@ -133,13 +145,19 @@ def _index_area(
 
 
 def _read_file(
-    connection: sqlite3.Connection, area: Area, item: Found, worker: ImageWorker
+    connection: sqlite3.Connection,
+    area: Area,
+    item: Found,
+    worker: ImageWorker,
+    previews: PreviewStore,
 ) -> bool:
     """Read one file and store what it says. False if it has to wait for the next run."""
     path = area.path / item.path
     try:
         sha256 = fingerprint(path)
-        facts = worker.analyze(path) if item.media == "image" else Facts()
+        facts = _known_facts(connection, sha256, previews)
+        if facts is None:
+            facts = worker.analyze(path) if item.media == "image" else Facts()
         after = path.stat()
     except OSError as error:
         log.warning("Cannot read %s: %s", path, error.strerror)
@@ -148,8 +166,35 @@ def _read_file(
         return False  # still being written
     if facts.error:
         log.warning("Damaged image %s: %s", path, facts.error)
+    if facts.images:
+        # Before the database entry, so that an entry with a color always has previews.
+        previews.save(sha256, facts.images)
     _store(connection, area, item, sha256, facts)
     return True
+
+
+def _known_facts(
+    connection: sqlite3.Connection, sha256: str, previews: PreviewStore
+) -> Facts | None:
+    """Facts about the same content at another path. Makes moved folders cheap."""
+    row = connection.execute(
+        "SELECT * FROM file WHERE sha256 = ? AND analyzer = ? AND color IS NOT NULL LIMIT 1",
+        (sha256, analyzer.VERSION),
+    ).fetchone()
+    if row is None or not previews.exists(sha256):
+        return None
+    claims = connection.execute(
+        "SELECT * FROM claim WHERE area = ? AND path = ? AND source IN ('exif', 'gps')",
+        (row["area"], row["path"]),
+    )
+    return Facts(
+        width=row["width"],
+        height=row["height"],
+        claims={(claim["field"], claim["source"]): claim["value"] for claim in claims},
+        latitude=row["latitude"],
+        longitude=row["longitude"],
+        color=row["color"],
+    )
 
 
 def _store(
@@ -169,8 +214,8 @@ def _store(
         connection.execute("DELETE FROM file WHERE area = ? AND path = ?", (area.id, item.path))
         connection.execute(
             """INSERT INTO file (area, path, size, mtime_ns, sha256, analyzer, media, width,
-                height, taken_at, taken_source, latitude, longitude, camera, error)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                height, taken_at, taken_source, latitude, longitude, camera, error, color)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 area.id,
                 item.path,
@@ -187,6 +232,7 @@ def _store(
                 facts.longitude,
                 claims.get(("camera", "exif")),
                 facts.error,
+                facts.color,
             ),
         )
         connection.executemany(

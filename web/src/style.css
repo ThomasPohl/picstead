@@ -106,7 +106,7 @@ button {
   cursor: pointer;
 }
 
-button:disabled {
+button:disabled:not(.cell) {
   opacity: 0.5;
 }
 
@@ -124,4 +124,306 @@ button.primary {
 :focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+nav {
+  display: flex;
+  gap: 8px;
+}
+
+header h1 {
+  margin: 0;
+}
+
+a.button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 22px;
+  background: var(--soft);
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+button.round {
+  width: 44px;
+  padding: 0;
+  font-size: 22px;
+}
+
+main.photos {
+  max-width: none;
+  padding-inline: 0;
+}
+
+main.photos > header,
+main.photos > p,
+main.photos > form,
+.chips,
+.zoom {
+  padding-inline: 16px;
+}
+
+.zoom {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+form[role="search"] {
+  margin: 8px 0;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.chips h2 {
+  width: 100%;
+  margin: 0;
+}
+
+.source {
+  margin-top: 28px;
+  font-size: 14px;
+}
+
+.source a {
+  color: inherit;
+}
+
+.timeline {
+  position: relative;
+  /* Two fingers change the grid, not the page. */
+  touch-action: pan-y;
+  overflow-anchor: none;
+}
+
+.timeline section {
+  position: absolute;
+  inset-inline: 0;
+}
+
+.timeline h2 {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  /* Must match HEADER in layout.ts */
+  height: 48px;
+  margin: 0;
+  padding: 0 16px;
+  background: var(--background);
+}
+
+.grid {
+  display: grid;
+  /* Must match GAP in layout.ts */
+  gap: 2px;
+}
+
+.cell {
+  position: relative;
+  aspect-ratio: 1;
+  min-height: 0;
+  padding: 0;
+  border-radius: 0;
+  background: var(--soft);
+}
+
+.cell img {
+  position: absolute;
+  inset: 0; /* a button would center it otherwise */
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+}
+
+.cell span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--dim);
+  font-size: 24px;
+}
+
+.scrubber {
+  position: fixed;
+  z-index: 2;
+  top: max(56px, env(safe-area-inset-top));
+  right: 0;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  width: 44px;
+  pointer-events: none;
+}
+
+/* Below the search field, so that its button for clearing stays free. */
+.search .scrubber {
+  top: calc(200px + env(safe-area-inset-top));
+}
+
+.knob {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  /* Must match KNOB in scrubber.tsx */
+  height: 52px;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.knob i {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 44px;
+  border-radius: 14px 0 0 14px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-style: normal;
+}
+
+.knob b,
+.scrubber .year {
+  position: absolute;
+  right: 56px;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+
+.knob b {
+  z-index: 1;
+  padding: 8px 14px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.scrubber .year {
+  padding: 1px 9px;
+  transform: translateY(-50%);
+  border: 1px solid var(--line);
+  background: var(--background);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cell:focus-visible {
+  z-index: 1;
+  outline-offset: -3px;
+}
+
+.viewer {
+  --shade: 1;
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  overflow: hidden;
+  background: rgb(0 0 0 / var(--shade));
+  color: #fff;
+  color-scheme: dark;
+  outline: none;
+}
+
+.track,
+.slide {
+  position: absolute;
+  inset: 0;
+}
+
+.track {
+  /* All gestures are handled by gestures.ts. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.slide {
+  right: auto;
+  display: grid;
+  width: 100%;
+  place-items: center;
+}
+
+.frame {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.frame img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.frame img.loading {
+  opacity: 0;
+}
+
+.bar {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: max(8px, env(safe-area-inset-top)) 12px 8px;
+  background: rgb(0 0 0 / 60%);
+}
+
+.bar p {
+  margin: 0;
+}
+
+.bar small {
+  display: block;
+}
+
+.viewer button {
+  background: rgb(60 60 60 / 80%);
+}
+
+.viewer.bare .bar,
+.viewer.bare .side {
+  visibility: hidden;
+}
+
+.side {
+  position: absolute;
+  top: calc(50% - 22px);
+  display: none;
+}
+
+.previous {
+  left: 12px;
+}
+
+.next {
+  right: 12px;
+}
+
+@media (hover: hover) {
+  .side {
+    display: block;
+  }
 }

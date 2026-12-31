@@ -1,6 +1,13 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { ApiError, api } from "./api";
-import { deviceName, errorText, runSummary, yearSummary } from "./format";
+import {
+  deviceName,
+  errorText,
+  mediaSummary,
+  monthName,
+  photoName,
+  runSummary,
+} from "./format";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -33,18 +40,25 @@ test("an unreachable service is not reported as a wrong password", async () => {
 });
 
 test("counts read naturally", () => {
-  expect(yearSummary({ year: "2027", images: 1, videos: 0 })).toBe("1 Bild");
-  expect(yearSummary({ year: "2027", images: 1200, videos: 2 })).toBe("1.200 Bilder, 2 Videos");
-  expect(yearSummary({ year: "2027", images: 0, videos: 1 })).toBe("1 Video");
+  expect(mediaSummary({ images: 1, videos: 0 })).toBe("1 Bild");
+  expect(mediaSummary({ images: 1200, videos: 2 })).toBe("1.200 Bilder, 2 Videos");
+  expect(mediaSummary({ images: 0, videos: 1 })).toBe("1 Video");
 });
 
 test("the state of the index is visible", () => {
-  expect(runSummary(null)).toContain("Noch kein Lauf");
+  expect(runSummary(null)).toContain("Noch kein Index");
   const finished_at = "2027-08-18T01:10:00+00:00";
-  expect(runSummary({ finished_at, state: "failed" })).toContain("Problem");
+  expect(runSummary({ id: 1, finished_at, state: "failed" })).toContain("Problem");
 });
 
 test("devices get a readable name", () => {
   expect(deviceName("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)")).toBe("iPhone");
   expect(deviceName("<script>")).toBe("Unbekanntes Gerät");
+});
+
+test("photos are described for screen readers", () => {
+  expect(monthName("2027-03")).toBe("März 2027");
+  expect(photoName(["a", "2027-08-03", "ffffff", 0, 4, 3, null])).toBe("Bild, 3. August 2027");
+  expect(photoName(["a", "2027-08-03T23:59:00", "ffffff", 0, 4, 3, null])).toContain("23:59");
+  expect(photoName(["a", "2027-08", null, 1, null, null, null])).toBe("Video, August 2027");
 });

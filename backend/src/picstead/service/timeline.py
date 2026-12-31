@@ -1,0 +1,126 @@
+"""Answers of the timeline: months, the photos of a year, and packs of tiles.
+
+A pack holds up to 100 tiles of one month, so the app needs one request instead
+of a hundred. Its version is a hash of its content. The app may therefore keep a
+pack forever, and a new night only invalidates the months that changed.
+"""
+
+import hashlib
+import sqlite3
+import struct
+from collections.abc import Sequence
+from itertools import groupby
+from typing import Any
+
+from picstead.previews import PreviewStore
+
+PACK_SIZE = 100
+
+
+def compact(photos: Sequence[sqlite3.Row]) -> list[list[Any]]:
+    """The form in which the app receives photos. Must match `Photo` in api.ts."""
+    return [
+        [
+            row["id"],
+            row["taken_at"],
+            row["color"],
+            int(row["media"] == "video"),
+            row["width"],
+            row["height"],
+            row["place_name"],
+        ]
+        for row in photos
+    ]
+
+
+def months(snapshot: sqlite3.Connection, areas: Sequence[str]) -> list[tuple[str, int]]:
+    rows = snapshot.execute(
+        f"""SELECT substr(taken_at, 1, 7) AS month, count(*) FROM timeline
+        WHERE area IN ({_marks(areas)}) GROUP BY month ORDER BY month DESC""",  # noqa: S608
+        areas,
+    )
+    return [(row[0], row[1]) for row in rows]
+
+
+def year(snapshot: sqlite3.Connection, areas: Sequence[str], value: str) -> dict[str, Any]:
+    """Photos as compact rows [id, time, color, is video, width, height, place], newest first."""
+    photos = _photos(snapshot, areas, value)
+    return {
+        "photos": compact(photos),
+        "packs": {
+            month: [_version(pack) for pack in _batches(list(rows))]
+            for month, rows in groupby(photos, key=lambda row: str(row["taken_at"])[:7])
+        },
+    }
+
+
+def pack(
+    snapshot: sqlite3.Connection,
+    previews: PreviewStore,
+    areas: Sequence[str],
+    month: str,
+    number: int,
+    version: str,
+) -> bytes | None:
+    """Tiles in the order of the year, each after its length. None if outdated.
+
+    Without the check, a new snapshot could put a tile next to the wrong photo.
+    """
+    batches = _batches(_photos(snapshot, areas, month))
+    if number >= len(batches) or _version(batches[number]) != version:
+        return None
+    return _pack(previews, batches[number])
+
+
+def tiles(
+    snapshot: sqlite3.Connection, previews: PreviewStore, areas: Sequence[str], ids: Sequence[str]
+) -> bytes:
+    """A pack with any photos, for search results. Unknown and foreign ones stay empty."""
+    rows = snapshot.execute(
+        f"""SELECT id, sha256, color FROM timeline
+        WHERE id IN ({_marks(ids)}) AND area IN ({_marks(areas)})""",  # noqa: S608
+        (*ids, *areas),
+    )
+    found = {row["id"]: row for row in rows}
+    return _pack(previews, [found.get(photo) for photo in ids])
+
+
+def _pack(previews: PreviewStore, photos: Sequence[sqlite3.Row | None]) -> bytes:
+    tiles = (previews.tile(row["sha256"]) if row and row["color"] else b"" for row in photos)
+    return b"".join(struct.pack(">I", len(tile)) + tile for tile in tiles)
+
+
+def content_of(snapshot: sqlite3.Connection, areas: Sequence[str], photo: str) -> str | None:
+    """Fingerprint of a photo with previews. None if it is unknown or in a foreign area."""
+    row = snapshot.execute(
+        f"""SELECT sha256 FROM timeline
+        WHERE id = ? AND color IS NOT NULL AND area IN ({_marks(areas)})""",  # noqa: S608
+        (photo, *areas),
+    ).fetchone()
+    return str(row["sha256"]) if row else None
+
+
+def _photos(snapshot: sqlite3.Connection, areas: Sequence[str], period: str) -> list[sqlite3.Row]:
+    # "~" sorts after every character of a date, so this finds all times in the period.
+    return snapshot.execute(
+        f"""SELECT timeline.*, place.name AS place_name
+        FROM timeline LEFT JOIN place ON place.id = timeline.place
+        WHERE area IN ({_marks(areas)}) AND taken_at BETWEEN ? AND ?
+        ORDER BY taken_at DESC, id DESC""",  # noqa: S608
+        (*areas, period, f"{period}~"),
+    ).fetchall()
+
+
+def _batches(photos: list[sqlite3.Row]) -> list[list[sqlite3.Row]]:
+    return [photos[start : start + PACK_SIZE] for start in range(0, len(photos), PACK_SIZE)]
+
+
+def _version(photos: list[sqlite3.Row]) -> str:
+    digest = hashlib.sha256()
+    for row in photos:
+        digest.update(f"{row['id']} {row['sha256']} {row['color']}\n".encode())
+    return digest.hexdigest()[:20]
+
+
+def _marks(values: Sequence[str]) -> str:
+    return ", ".join("?" * len(values))
