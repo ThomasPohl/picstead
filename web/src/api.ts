@@ -1,16 +1,23 @@
 /** Typed access to the Picstead service. */
 
-export interface YearCount {
-  year: string;
-  images: number;
-  videos: number;
-}
-
 export interface Overview {
   user: string;
-  areas: { id: string; name: string; years: YearCount[] }[];
+  areas: { id: string; name: string; images: number; videos: number }[];
+  /** Months such as "2027-08" with their number of photos, newest first */
+  months: [month: string, count: number][];
   /** null until the first nightly run has finished */
-  run: { finished_at: string; state: "ok" | "partial" | "failed" } | null;
+  run: { id: number; finished_at: string; state: "ok" | "partial" | "failed" } | null;
+}
+
+/** Color is null if there is no preview: videos and damaged photos. */
+export type Photo = [id: string, takenAt: string, color: string | null, isVideo: 0 | 1];
+
+export interface Year {
+  run: number;
+  /** Newest first */
+  photos: Photo[];
+  /** Versions of the tile packs by month */
+  packs: Record<string, string[]>;
 }
 
 export interface Device {
@@ -31,7 +38,11 @@ export class ApiError extends Error {
   }
 }
 
-async function request(method: string, path: string, body?: unknown): Promise<Response> {
+async function request(
+  method: string,
+  path: string,
+  { body, signal }: { body?: unknown; signal?: AbortSignal } = {},
+): Promise<Response> {
   let response: Response;
   try {
     response = await fetch(`/api/${path}`, {
@@ -39,6 +50,7 @@ async function request(method: string, path: string, body?: unknown): Promise<Re
       // The service refuses changes without this header, see backend/service/app.py.
       headers: { "X-Picstead": "1", ...(body ? { "Content-Type": "application/json" } : {}) },
       ...(body ? { body: JSON.stringify(body) } : {}),
+      ...(signal ? { signal } : {}),
     });
   } catch {
     throw new ApiError(0);
@@ -51,12 +63,21 @@ async function request(method: string, path: string, body?: unknown): Promise<Re
 
 export const api = {
   signIn: async (name: string, password: string): Promise<void> => {
-    await request("POST", "session", { name, password });
+    await request("POST", "session", { body: { name, password } });
   },
   signOut: async (): Promise<void> => {
     await request("DELETE", "session");
   },
   overview: async (): Promise<Overview> => (await request("GET", "overview")).json(),
+  year: async (year: string, signal: AbortSignal): Promise<Year> =>
+    (await request("GET", `years/${year}`, { signal })).json(),
+  pack: async (
+    month: string,
+    number: number,
+    version: string,
+    signal: AbortSignal,
+  ): Promise<ArrayBuffer> =>
+    (await request("GET", `packs/${month}/${number}/${version}`, { signal })).arrayBuffer(),
   devices: async (): Promise<Device[]> => (await request("GET", "devices")).json(),
   revoke: async (id: string): Promise<void> => {
     await request("DELETE", `devices/${encodeURIComponent(id)}`);

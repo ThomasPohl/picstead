@@ -1,6 +1,7 @@
 import os
 import shutil
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path, PurePosixPath
 
@@ -11,6 +12,7 @@ from picstead.library import SNAPSHOTS, open_snapshot
 from picstead.nightly.dates import from_file_name, from_folder
 from picstead.nightly.run import RunError, _only_run, run
 from picstead.nightly.scan import list_area
+from picstead.nightly.worker import ImageWorker
 
 from .conftest import Library
 
@@ -51,7 +53,9 @@ def test_finds_what_the_manifest_promises(library: Library) -> None:
     assert any(path.endswith(".HEIC") for path in found)
     for path, entry in expected.items():
         row = found[path]
-        assert (row["error"] is not None) == (entry["case"] == "damaged"), path
+        damaged = entry["case"] in ("damaged", "truncated")
+        assert (row["error"] is not None) == damaged, path
+        assert (row["color"] is not None) == (row["media"] == "image" and not damaged), path
         if entry["taken_at"]:
             assert (row["taken_at"], row["taken_source"]) == (entry["taken_at"], entry["source"])
         if entry["width"]:
@@ -184,3 +188,42 @@ def test_dates_in_file_names(name: str, expected: str | None) -> None:
 )
 def test_dates_in_folders(path: str, expected: str | None) -> None:
     assert from_folder(PurePosixPath(path)) == expected
+
+
+def test_previews_follow_the_photos(library: Library, monkeypatch: pytest.MonkeyPatch) -> None:
+    run(library.config)
+    previews = library.config.library_dir / "previews"
+    before = {path.name for path in previews.rglob("*.jpg")}
+    assert before
+
+    # Moved photos are recognized by content and need no decoding.
+    def refuse(*_: object) -> None:
+        raise AssertionError("decoded again")
+
+    event = library.photos / EVENT
+    for damaged in ("kaputt.jpg", "leer.jpg", "abgeschnitten.jpg"):
+        (event / damaged).unlink()
+    event.rename(library.photos / "gemeinsam/2027/20270802_Neu")
+    with monkeypatch.context() as patch:
+        patch.setattr(ImageWorker, "analyze", refuse)
+        assert run(library.config) == "ok"
+    assert {path.name for path in previews.rglob("*.jpg")} == before
+
+    # Lost previews come back, those of deleted photos go.
+    shutil.rmtree(previews)
+    (library.photos / "gemeinsam/2027/2027-07/IMG-20270711-WA0003.jpg").unlink()
+    run(library.config)
+    after = {path.name for path in previews.rglob("*.jpg")}
+    assert after < before
+    assert len(before - after) == 2
+
+
+def test_snapshot_can_change_threads(library: Library) -> None:
+    """The service opens it in one thread and may use and close it in others."""
+    run(library.config)
+    with ThreadPoolExecutor(1) as pool:
+        opened = open_snapshot(library.config.library_dir)
+        snapshot = pool.submit(opened.__enter__).result()
+        assert snapshot is not None
+        assert snapshot.execute("SELECT count(*) FROM timeline").fetchone()[0] > 0
+        opened.__exit__(None, None, None)

@@ -5,14 +5,15 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import asynccontextmanager
 from typing import Annotated, Any
 
-from fastapi import Depends, FastAPI, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, HTTPException, Path, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from picstead.config import Config, normalize_user
 from picstead.library import open_snapshot
-from picstead.service import accounts
+from picstead.previews import PreviewStore
+from picstead.service import accounts, timeline
 from picstead.service.accounts import Session
 from picstead.service.throttle import Throttle
 
@@ -45,6 +46,7 @@ def create_app(config: Config) -> FastAPI:
 
     app = FastAPI(title="Picstead", lifespan=lifespan, openapi_url=None)
     throttle = Throttle()
+    previews = PreviewStore(config.library_dir)
 
     @app.middleware("http")
     async def protect(
@@ -57,7 +59,7 @@ def create_app(config: Config) -> FastAPI:
             response = await call_next(request)
         response.headers.update(_SECURITY_HEADERS)
         if request.url.path.startswith("/api/"):
-            response.headers["Cache-Control"] = "no-store"
+            response.headers.setdefault("Cache-Control", "no-store")
         return response
 
     def database() -> Iterator[sqlite3.Connection]:
@@ -113,7 +115,7 @@ def create_app(config: Config) -> FastAPI:
     @app.delete("/api/session", status_code=204)
     def sign_out(current: SignedIn, connection: Database) -> Response:
         accounts.end_session(connection, current.user, current.id)
-        response = Response(status_code=204)
+        response = Response(status_code=204, headers={"Clear-Site-Data": '"cache"'})
         response.delete_cookie(
             COOKIE, secure=config.secure_cookies, httponly=True, samesite="strict"
         )
@@ -131,33 +133,75 @@ def create_app(config: Config) -> FastAPI:
         if not accounts.end_session(connection, current.user, device_id):
             raise HTTPException(404, "Unknown device")
 
-    @app.get("/api/overview")
-    def overview(current: SignedIn) -> dict[str, Any]:
-        """What the signed-in user may see: areas, photos per year, age of the index."""
-        areas: list[dict[str, Any]] = [
-            {"id": area.id, "name": area.name, "years": []}
-            for area in config.areas_for(current.user)
-        ]
+    def library() -> Iterator[sqlite3.Connection | None]:
         with open_snapshot(config.library_dir) as snapshot:
-            if snapshot is None:
-                return {"user": current.user, "areas": areas, "run": None}
-            for area in areas:
-                area["years"] = [
-                    dict(row)
-                    for row in snapshot.execute(
-                        """SELECT substr(taken_at, 1, 4) AS year,
-                            sum(media = 'image') AS images,
-                            sum(media = 'video') AS videos
-                        FROM photo JOIN file USING (area, path)
-                        WHERE area = ? AND missing_since IS NULL
-                        GROUP BY year ORDER BY year DESC""",
-                        (area["id"],),
-                    )
-                ]
-            run = snapshot.execute(
-                "SELECT finished_at, state FROM run ORDER BY id DESC LIMIT 1"
-            ).fetchone()
-        return {"user": current.user, "areas": areas, "run": dict(run)}
+            yield snapshot
+
+    Library = Annotated[sqlite3.Connection | None, Depends(library)]
+
+    def area_ids(current: Session) -> list[str]:
+        """The only areas a request may touch. Every query on photos must use this."""
+        return [area.id for area in config.areas_for(current.user)]
+
+    @app.get("/api/overview")
+    def overview(current: SignedIn, snapshot: Library) -> dict[str, Any]:
+        """Everything needed to lay out the timeline before any photo is known."""
+        ids = area_ids(current)
+        run: dict[str, Any] | None = None
+        counts: dict[tuple[str, str], int] = {}
+        if snapshot is not None:
+            run = dict(
+                snapshot.execute(
+                    "SELECT id, finished_at, state FROM run ORDER BY id DESC LIMIT 1"
+                ).fetchone()
+            )
+            rows = snapshot.execute(
+                "SELECT area, media, count(*) AS n FROM timeline GROUP BY area, media"
+            )
+            counts = {(row["area"], row["media"]): row["n"] for row in rows}
+        return {
+            "user": current.user,
+            "areas": [
+                {
+                    "id": area.id,
+                    "name": area.name,
+                    "images": counts.get((area.id, "image"), 0),
+                    "videos": counts.get((area.id, "video"), 0),
+                }
+                for area in config.areas_for(current.user)
+            ],
+            "months": timeline.months(snapshot, ids) if snapshot is not None else [],
+            "run": run,
+        }
+
+    @app.get("/api/years/{year}")
+    def year(
+        year: Annotated[str, Path(pattern=r"^\d{4}$")], current: SignedIn, snapshot: Library
+    ) -> dict[str, Any]:
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        run = snapshot.execute("SELECT max(id) FROM run").fetchone()[0]
+        return {"run": run, **timeline.year(snapshot, area_ids(current), year)}
+
+    @app.get("/api/packs/{month}/{number}/{version}")
+    def pack(
+        month: Annotated[str, Path(pattern=r"^\d{4}-\d\d$")],
+        number: Annotated[int, Path(ge=0)],
+        version: Annotated[str, Path(max_length=64)],
+        current: SignedIn,
+        snapshot: Library,
+    ) -> Response:
+        content = snapshot and timeline.pack(
+            snapshot, previews, area_ids(current), month, number, version
+        )
+        if content is None:
+            raise HTTPException(409, "The index has changed")
+        # The cookie differs per account, so a shared browser never mixes up the caches.
+        headers = {
+            "Cache-Control": "private, max-age=31536000, immutable",
+            "Vary": "Cookie",
+        }
+        return Response(content, media_type="application/octet-stream", headers=headers)
 
     if config.web_dir is not None:
         app.mount("/", StaticFiles(directory=config.web_dir, html=True))

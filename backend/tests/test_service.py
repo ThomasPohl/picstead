@@ -4,8 +4,10 @@ from dataclasses import replace
 import pytest
 from fastapi.testclient import TestClient
 
+from picstead.library import open_library
 from picstead.nightly.run import run
-from picstead.service import accounts
+from picstead.previews import PreviewStore
+from picstead.service import accounts, timeline
 from picstead.service.app import COOKIE, create_app
 from picstead.service.throttle import Throttle
 
@@ -31,7 +33,8 @@ def sign_in(client: TestClient, name: str, password: str = PASSWORD) -> int:
 
 
 def test_everything_needs_a_sign_in(client: TestClient) -> None:
-    for path in ("/api/overview", "/api/devices"):
+    paths = ("/api/overview", "/api/devices", "/api/years/2027", "/api/packs/2027-08/0/x")
+    for path in paths:
         assert client.get(path).status_code == 401
     assert client.get("/api/health").status_code == 200
     assert client.get("/openapi.json").status_code == 404
@@ -46,14 +49,86 @@ def test_users_only_see_their_areas(client: TestClient, library: Library) -> Non
     assert [area["id"] for area in overview["areas"]] == ["gemeinsam"]
     assert overview["run"]["state"] == "ok"
 
+    assert "2027-08" in dict(overview["months"])
+
     assert sign_in(client, "anna") == 204
-    areas = {area["id"]: area for area in client.get("/api/overview").json()["areas"]}
-    assert areas["privat-anna"]["years"] == [{"year": "2027", "images": 2, "videos": 0}]
-    images = sum(year["images"] for year in areas["gemeinsam"]["years"])
-    videos = sum(year["videos"] for year in areas["gemeinsam"]["years"])
+    overview = client.get("/api/overview").json()
+    shared, private = overview["areas"]
+    assert (private["id"], private["images"], private["videos"]) == ("privat-anna", 2, 0)
     skipped = ("other", "ignored")
-    shared = [e for e in library.manifest() if e["path"].startswith("gemeinsam/")]
-    assert images + videos == sum(entry["case"] not in skipped for entry in shared)
+    entries = [e for e in library.manifest() if e["case"] not in skipped]
+    assert shared["images"] + shared["videos"] + 2 == len(entries)
+    assert sum(count for _, count in overview["months"]) == len(entries)
+
+
+def unpack(data: bytes) -> list[bytes]:
+    tiles = []
+    while data:
+        length = int.from_bytes(data[:4], "big")
+        tiles.append(data[4 : 4 + length])
+        data = data[4 + length :]
+    return tiles
+
+
+def test_packs_match_the_year(client: TestClient, library: Library) -> None:
+    run(library.config)
+    sign_in(client, "anna")
+    year = client.get("/api/years/2027").json()
+    times = [photo[1] for photo in year["photos"]]
+    assert times == sorted(times, reverse=True)
+
+    august = [photo for photo in year["photos"] if photo[1].startswith("2027-08")]
+    (version,) = year["packs"]["2027-08"]
+    answer = client.get(f"/api/packs/2027-08/0/{version}")
+    assert "immutable" in answer.headers["cache-control"]
+    assert answer.headers["vary"] == "Cookie"
+    tiles = unpack(answer.content)
+    assert len(tiles) == len(august)
+    for (_, _, color, video), tile in zip(august, tiles, strict=True):
+        assert bool(color) == tile.startswith(b"\xff\xd8")
+        assert not (video and tile)
+    assert any(tiles)
+
+
+def test_packs_never_contain_foreign_photos(client: TestClient, library: Library) -> None:
+    run(library.config)
+    sign_in(client, "anna")
+    private = client.get("/api/years/2027").json()
+    sign_in(client, "ben")
+    shared = client.get("/api/years/2027").json()
+    assert len(shared["photos"]) == len(private["photos"]) - 2
+    # Even with the right address, Ben does not get the pack that includes private photos.
+    (version,) = private["packs"]["2027-08"]
+    assert client.get(f"/api/packs/2027-08/0/{version}").status_code == 409
+
+
+def test_outdated_packs_are_refused(client: TestClient, library: Library) -> None:
+    run(library.config)
+    sign_in(client, "ben")
+    before = client.get("/api/years/2027").json()
+    (library.photos / "gemeinsam/Eingang/IMG_kopie.JPG").unlink()
+    run(library.config)
+    after = client.get("/api/years/2027").json()
+    assert after["run"] == before["run"] + 1
+    assert after["packs"]["2027-07"] == before["packs"]["2027-07"]  # untouched month stays cached
+    (old,) = before["packs"]["2027-08"]
+    assert client.get(f"/api/packs/2027-08/0/{old}").status_code == 409
+
+
+def test_long_months_are_split(library: Library) -> None:
+    connection = open_library(library.config.library_dir)
+    connection.executemany(
+        "INSERT INTO timeline VALUES ('a', '2027-08-01T00:00:00', ?, 'x', 'image', NULL)",
+        [(f"{number:04}",) for number in range(250)],
+    )
+    packs = timeline.year(connection, ["a"], "2027")["packs"]
+    store = PreviewStore(library.config.library_dir)
+    sizes = [
+        len(timeline.pack(connection, store, ["a"], "2027-08", number, version) or b"") // 4
+        for number, version in enumerate(packs["2027-08"])
+    ]
+    connection.close()
+    assert sizes == [100, 100, 50]
 
 
 def test_wrong_password_and_unknown_user_look_the_same(client: TestClient) -> None:

@@ -1,4 +1,4 @@
-import { ApiError, type Overview, type YearCount } from "./api";
+import { ApiError, type Overview, type Photo } from "./api";
 
 const number = new Intl.NumberFormat("de-DE");
 
@@ -6,11 +6,27 @@ export function count(value: number, one: string, many: string): string {
   return `${number.format(value)} ${value === 1 ? one : many}`;
 }
 
-export function yearSummary({ images, videos }: YearCount): string {
+export function mediaSummary({ images, videos }: { images: number; videos: number }): string {
   const parts = [];
   if (images || !videos) parts.push(count(images, "Bild", "Bilder"));
   if (videos) parts.push(count(videos, "Video", "Videos"));
   return parts.join(", ");
+}
+
+/** "2027-08" becomes "August 2027" */
+export function monthName(month: string): string {
+  const [year, number] = month.split("-").map(Number);
+  // Noon on the 15th is the same month in every time zone.
+  const date = new Date(year ?? 0, (number ?? 1) - 1, 15, 12);
+  return date.toLocaleDateString("de-DE", { month: "long", year: "numeric" });
+}
+
+/** Description for screen readers. The time may be as short as "2027-08". */
+export function photoName([, takenAt, color, isVideo]: Photo): string {
+  const kind = isVideo ? "Video" : color ? "Bild" : "Nicht lesbares Bild";
+  if (takenAt.length < 10) return `${kind}, ${monthName(takenAt)}`;
+  const day = new Date(`${takenAt.slice(0, 10)}T12:00:00`);
+  return `${kind}, ${day.toLocaleDateString("de-DE", { dateStyle: "long" })}`;
 }
 
 export function dateTime(iso: string): string {

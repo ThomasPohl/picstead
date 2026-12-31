@@ -1,5 +1,6 @@
-"""Reads facts out of a single image. Runs only inside the image worker process."""
+"""Reads a single image and draws its previews. Runs only in the image worker process."""
 
+import io
 import math
 import warnings
 from dataclasses import dataclass, field
@@ -8,13 +9,19 @@ from pathlib import Path
 from typing import Any
 
 import pi_heif
-from PIL import ExifTags, Image
+from PIL import ExifTags, Image, ImageCms, ImageOps
+
+from picstead.previews import Images
 
 # Increase when the analysis finds more than before. The next run then re-reads all files.
-VERSION = 1
+VERSION = 2
 
 _MAX_TEXT = 200
-_MAX_PIXELS = 250_000_000
+# Needs up to 3 bytes of memory per pixel. Large panoramas have about 65 million.
+_MAX_PIXELS = 150_000_000
+TILE_EDGE = 320
+# Exactly half of a 12 megapixel photo, which JPEG decoders can produce directly.
+PREVIEW_EDGE = 2016
 
 pi_heif.register_heif_opener()
 Image.MAX_IMAGE_PIXELS = _MAX_PIXELS
@@ -31,6 +38,8 @@ class Facts:
     latitude: float | None = None
     longitude: float | None = None
     error: str | None = None
+    color: str | None = None  # average as rrggbb
+    images: Images | None = None
 
 
 def analyze(path: Path) -> Facts:
@@ -40,7 +49,13 @@ def analyze(path: Path) -> Facts:
             warnings.simplefilter("ignore")
             warnings.simplefilter("error", Image.DecompressionBombWarning)
             with Image.open(path) as image:
-                return _read(image)
+                facts = _read(image)
+                try:
+                    facts.images, facts.color = _draw(image)
+                except Exception as error:
+                    # The picture is damaged, but its metadata may still be useful.
+                    facts.error = type(error).__name__
+                return facts
     except Exception as error:
         # A damaged image must never stop the run, whatever the library raises.
         return Facts(error=type(error).__name__)
@@ -70,6 +85,50 @@ def _read(image: Image.Image) -> Facts:
         facts.latitude, facts.longitude = place
         facts.claims["position", "gps"] = f"{place[0]:.6f},{place[1]:.6f}"
     return facts
+
+
+def _draw(image: Image.Image) -> tuple[Images, str]:
+    """Shrink first and do everything else on the small copy. That saves most of the time."""
+    profile = image.info.get("icc_profile")
+    upright = image.format == "HEIF"
+    if image.mode == "P":
+        image = image.convert("RGBA")  # palettes cannot be scaled smoothly
+    # For JPEG this also makes the decoder skip detail that nobody would see.
+    image.thumbnail((PREVIEW_EDGE, PREVIEW_EDGE), Image.Resampling.LANCZOS, reducing_gap=1)
+    small = image if upright else ImageOps.exif_transpose(image)
+    small = _to_srgb(small, profile)
+
+    tile = ImageOps.fit(small, (TILE_EDGE, TILE_EDGE), Image.Resampling.LANCZOS)
+    color = bytes(tile.resize((1, 1), Image.Resampling.BOX).tobytes()).hex()
+    return Images(_jpeg(tile, 75), _jpeg(small, 82)), color
+
+
+def _to_srgb(image: Image.Image, profile: bytes | None) -> Image.Image:
+    """Phones store wide colors. Without conversion they would look pale."""
+    if image.mode in ("RGBA", "LA", "PA") or "transparency" in image.info:
+        layer = image.convert("RGBA")
+        image = Image.new("RGB", layer.size, "white")
+        image.paste(layer, mask=layer.getchannel("A"))
+    elif profile and image.mode in ("RGB", "CMYK"):
+        try:
+            source = ImageCms.ImageCmsProfile(io.BytesIO(profile))
+            converted = ImageCms.profileToProfile(
+                image, source, ImageCms.createProfile("sRGB"), outputMode="RGB"
+            )
+        except (ImageCms.PyCMSError, OSError, ValueError):
+            converted = None  # broken profile: plain colors are better than no picture
+        if converted is not None:
+            return converted
+    return image.convert("RGB")
+
+
+def _jpeg(image: Image.Image, quality: int) -> bytes:
+    # A new image has no metadata, so previews never contain a position.
+    clean = Image.new("RGB", image.size)
+    clean.paste(image)
+    buffer = io.BytesIO()
+    clean.save(buffer, "JPEG", quality=quality, optimize=True)
+    return buffer.getvalue()
 
 
 def _text(value: Any) -> str | None:
