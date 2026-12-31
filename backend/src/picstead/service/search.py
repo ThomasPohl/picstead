@@ -49,6 +49,7 @@ class Filters:
     media: Literal["image", "video"] | None = None
     unknown: Literal["place", "date"] | None = None
     box: Box | None = None
+    album: str | None = None
 
     def conditions(self) -> list[Condition]:
         found: list[Condition] = []
@@ -62,6 +63,8 @@ class Filters:
             found.append(("coalesce(timeline.place, 0) = 0", []))
         if self.unknown == "date":
             found.append(("taken_at = ?", [UNDATED]))
+        if self.album:
+            found.append(("timeline.album = ?", [self.album]))
         if self.box:
             west, south, east, north = self.box
             sql = """timeline.id IN (SELECT photo.id FROM photo JOIN file USING (area, path)

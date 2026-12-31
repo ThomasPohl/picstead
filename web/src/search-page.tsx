@@ -1,5 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { ApiError, type Criteria, type Overview, type SearchResult, UNDATED, api } from "./api";
+import { ALBUMS } from "./albums-page";
+import {
+  type Album,
+  ApiError,
+  type Criteria,
+  type Overview,
+  type SearchResult,
+  UNDATED,
+  api,
+} from "./api";
 import { count, errorText, number } from "./format";
 import { useLibrary } from "./library-hook";
 import { mapAddress } from "./map-page";
@@ -8,6 +17,11 @@ import { Timeline } from "./timeline";
 
 /** Waits for a pause while typing. */
 const TYPING_DELAY = 250;
+
+interface Found {
+  wanted: string;
+  result: SearchResult & { album?: Album | null };
+}
 
 interface Props {
   overview: Overview;
@@ -18,12 +32,14 @@ interface Props {
 export function Search({ overview, onOutdated, onError }: Props) {
   const [criteria, setCriteria] = useState(() => criteriaOf(location.hash) ?? EMPTY);
   const change = (values: Partial<Criteria>) => setCriteria((old) => ({ ...old, ...values }));
-  const [found, setFound] = useState<{ wanted: string; result: SearchResult } | null>(null);
+  const [found, setFound] = useState<Found | null>(null);
   const [problem, setProblem] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const wanted = parameters(criteria);
   const suggestions = useSuggestions(overview.run?.id, onError);
   const run = overview.run?.id;
+  const album = found?.result.album;
+  const hint = criteria.album ? "In diesem Album suchen" : "Ort, Datum oder Ereignis";
 
   // Typing opens the keyboard, but only where the page does not show results already.
   useEffect(() => {
@@ -57,9 +73,9 @@ export function Search({ overview, onOutdated, onError }: Props) {
   return (
     <main class="photos search">
       <header>
-        <h1>Suche</h1>
-        <a class="button" href="#">
-          Fotos
+        <h1>{criteria.album ? (album?.name ?? "Album") : "Suche"}</h1>
+        <a class="button" href={criteria.album ? ALBUMS : "#"}>
+          {criteria.album ? "Alben" : "Fotos"}
         </a>
       </header>
       <form
@@ -73,19 +89,21 @@ export function Search({ overview, onOutdated, onError }: Props) {
           ref={input}
           type="search"
           enterkeyhint="search"
-          aria-label="Ort, Datum oder Ereignis"
-          placeholder="Ort, Datum oder Ereignis"
+          aria-label={hint}
+          placeholder={hint}
           autocomplete="off"
           maxLength={100}
           value={criteria.q}
           onInput={(event) => change({ q: event.currentTarget.value })}
         />
-        <Filters
-          criteria={criteria}
-          overview={overview}
-          cameras={suggestions?.cameras ?? []}
-          onChange={change}
-        />
+        {!criteria.album && (
+          <Filters
+            criteria={criteria}
+            overview={overview}
+            cameras={suggestions?.cameras ?? []}
+            onChange={change}
+          />
+        )}
       </form>
       {criteria.box && (
         <p class="part">
@@ -96,7 +114,7 @@ export function Search({ overview, onOutdated, onError }: Props) {
         </p>
       )}
       <p role="status" class={problem ? "warning" : "dim"}>
-        {problem || (found && wanted ? summary(found.result) : "")}
+        {problem || (found && wanted ? summary(found.result, wanted === `album=${criteria.album}`) : "")}
       </p>
       {!wanted && suggestions && (
         <Suggestions
@@ -118,7 +136,10 @@ export function Search({ overview, onOutdated, onError }: Props) {
   );
 }
 
-function summary({ total, photos }: SearchResult): string {
+function summary({ total, photos }: SearchResult, wholeAlbum: boolean): string {
+  if (wholeAlbum) {
+    return total ? count(total, "Aufnahme", "Aufnahmen") : "Dieses Album gibt es nicht mehr.";
+  }
   if (!total) return "Nichts gefunden. Versuche es mit weniger Wörtern oder Filtern.";
   const all = count(total, "Treffer", "Treffer");
   if (total === photos.length) return all;

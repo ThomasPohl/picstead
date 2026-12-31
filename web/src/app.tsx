@@ -1,5 +1,6 @@
 import type { RefObject } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { ALBUMS, AlbumsPage } from "./albums-page";
 import { ApiError, api, type Device, type Overview } from "./api";
 import { CleanupPage } from "./cleanup";
 import { dateTime, deviceName, errorText, mediaSummary, runSummary } from "./format";
@@ -168,6 +169,8 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
     <EditsContext.Provider value={edits}>
       {page === CLEANUP ? (
         <CleanupPage state={run} onChanged={onRefresh} onError={onError} />
+      ) : page === ALBUMS ? (
+        <AlbumsPage overview={overview} onError={onError} />
       ) : review ? (
         <ReviewPage
           key={review}
@@ -187,7 +190,12 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
           onError={onError}
         />
       ) : criteriaOf(page) ? (
-        <Search overview={overview} onOutdated={onRefresh} onError={onError} />
+        <Search
+          key={criteriaOf(page)?.album}
+          overview={overview}
+          onOutdated={onRefresh}
+          onError={onError}
+        />
       ) : (
         <Photos
           overview={overview}
@@ -218,6 +226,9 @@ function Photos({ overview, position, memories, onOutdated, onError }: PhotosPro
       <header>
         <h1>Fotos</h1>
         <nav>
+          <a class="button" href={ALBUMS}>
+            Alben
+          </a>
           <a class="button" href={searchAddress()}>
             Suche
           </a>

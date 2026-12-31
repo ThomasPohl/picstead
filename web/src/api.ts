@@ -48,6 +48,8 @@ export interface Criteria {
   media: "" | "image" | "video";
   /** Photos without a known place or with only a guessed date */
   unknown: "" | "place" | "date";
+  /** Number of an album */
+  album: string;
   /** Part of the map: west, south, east and north in degrees */
   box: string;
 }
@@ -61,6 +63,19 @@ export interface SearchResult {
   total: number;
   /** Newest first */
   photos: Photo[];
+}
+
+/** A folder with a name */
+export interface Album {
+  id: string;
+  name: string;
+  area: string;
+  folder: string;
+  /** Only as precise as known, for example "2027-08" */
+  date: string | null;
+  photos: number;
+  /** The photo to show for it */
+  cover: string;
 }
 
 /** All photos of a stack */
@@ -108,6 +123,7 @@ export interface Info {
   country: string | null;
   /** Which of the claims about the time counts */
   takenSource: string | null;
+  album: { id: string; name: string } | null;
   claims: Claim[];
 }
 
@@ -217,12 +233,15 @@ export const api = {
   ): Promise<ArrayBuffer> =>
     (await request("GET", `packs/${month}/${number}/${version}`, { signal })).arrayBuffer(),
   /** `criteria` as the parameters of an address */
-  search: async (criteria: string, signal: AbortSignal): Promise<SearchResult> =>
+  search: async (criteria: string, signal: AbortSignal): Promise<SearchResult & { album?: Album | null }> =>
     (await request("GET", `search?${criteria}`, { signal })).json(),
   tiles: async (run: string, ids: string[], signal: AbortSignal): Promise<ArrayBuffer> =>
     (await request("GET", `tiles/${run}?ids=${ids.join(",")}`, { signal })).arrayBuffer(),
   positions: async (): Promise<{ run: string; positions: Position[] }> =>
     (await request("GET", "positions")).json(),
+  /** The latest first */
+  albums: async (): Promise<{ run: string; albums: Album[] }> =>
+    (await request("GET", "albums")).json(),
   /** Towns and cameras with photos, the most frequent ones first */
   suggestions: async (): Promise<{ places: string[]; cameras: string[] }> =>
     (await request("GET", "suggestions")).json(),

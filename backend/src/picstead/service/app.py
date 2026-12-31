@@ -17,6 +17,7 @@ from picstead.library import open_snapshot
 from picstead.previews import PreviewStore
 from picstead.service import (
     accounts,
+    albums,
     changes,
     duplicates,
     memories,
@@ -293,16 +294,31 @@ def create_app(config: Config) -> FastAPI:
         media: Literal["image", "video"] | None = None,
         unknown: Literal["place", "date"] | None = None,
         box: Annotated[str | None, Query(pattern=_BOX)] = None,
+        album: Annotated[str | None, Query(max_length=50)] = None,
     ) -> dict[str, Any]:
         if snapshot is None:
             raise HTTPException(404, "Nothing indexed yet")
         corners = tuple(float(part) for part in box.split(",")) if box else None
-        filters = search.Filters(area, camera, media, unknown, cast(search.Box | None, corners))
+        filters = search.Filters(
+            area, camera, media, unknown, cast(search.Box | None, corners), album
+        )
         total, photos = search.find(snapshot, area_ids(current), q, filters)
         return {
             "run": current_state(snapshot),
             "total": total,
             "photos": timeline.compact(photos),
+            "album": next(iter(albums.find(snapshot, area_ids(current), album)), None)
+            if album
+            else None,
+        }
+
+    @app.get("/api/albums")
+    def all_albums(current: SignedIn, snapshot: Library) -> dict[str, Any]:
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        return {
+            "run": current_state(snapshot),
+            "albums": albums.find(snapshot, area_ids(current)),
         }
 
     @app.get("/api/tiles/{run}")

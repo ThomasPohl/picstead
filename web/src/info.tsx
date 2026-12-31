@@ -2,6 +2,7 @@ import { Fragment } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { type Info, type Photo, api } from "./api";
 import { mapAddress } from "./map-page";
+import { EMPTY, searchAddress } from "./search";
 import { fileSize, number, playTime, takenAt } from "./format";
 
 const SOURCES: Record<string, string> = {
@@ -45,6 +46,16 @@ export function InfoSheet({ photo, onClose }: { photo: Photo; onClose: () => voi
   );
 }
 
+/** Replaces the entry of the photo, so that "back" leads to the timeline. */
+function AddressButton({ address, children }: { address: string; children: string }) {
+  if (location.hash === address) return null;
+  return (
+    <button type="button" onClick={() => location.replace(address)}>
+      {children}
+    </button>
+  );
+}
+
 function Details({ info }: { info: Info }) {
   const claim = (field: string) => info.claims.find((item) => item.field === field)?.value;
   const position = claim("position")?.split(",").map(Number);
@@ -58,6 +69,7 @@ function Details({ info }: { info: Info }) {
     fileSize(info.size),
   ];
   const rows: [string, string | null | undefined][] = [
+    ["Album", info.album?.name],
     ["Ort", place],
     ["Koordinaten", claim("position")?.replace(",", ", ")],
     ["Kamera", claim("camera")],
@@ -85,15 +97,18 @@ function Details({ info }: { info: Info }) {
             <Fragment key={name}>
               <dt>{name}</dt>
               <dd>{value}</dd>
+              {name === "Album" && info.album && (
+                <dd>
+                  <AddressButton address={searchAddress({ ...EMPTY, album: info.album.id })}>
+                    Album öffnen
+                  </AddressButton>
+                </dd>
+              )}
               {name === "Koordinaten" && position && (
                 <dd>
-                  {/* Replaces the entry of the photo, so that "back" leads to the timeline. */}
-                  <button
-                    type="button"
-                    onClick={() => location.replace(mapAddress(position[1], position[0]))}
-                  >
+                  <AddressButton address={mapAddress(position[1], position[0])}>
                     Auf der Karte zeigen
-                  </button>
+                  </AddressButton>
                 </dd>
               )}
             </Fragment>

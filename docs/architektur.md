@@ -96,6 +96,14 @@ Die Ortsdaten belegen beim Nachschlagen einige hundert MB Arbeitsspeicher. Der L
 - Bilder ohne GPS-Angabe sind über ihren Ordnernamen zu finden.
 - Dazu kommen Filter für Bereich, Kamera, Art und fehlende Angaben. „Ohne Datum“ findet Bilder, deren Aufnahmezeit unbekannt ist.
 
+## Alben
+
+Alben entstehen aus Ordnern, siehe `albums.py`. Aus `20270802_Urlaub_Hallstatt` wird das Album „Urlaub Hallstatt“ vom 2. August 2027.
+
+- Unterordner eines Ereignisses gehören zum Album. Sonst zählt der nächste Ordner mit einem Namen. Ordner für Jahre und Monate und solche von Kameras wie `DCIM` sind keine Alben.
+- Die Kennung entsteht aus Bereich und Ordner. Wird ein Ordner umbenannt, ist es ein neues Album.
+- Die App öffnet ein Album als Suche mit `album=`. Titelbild ist ein Favorit, sonst das erste Bild.
+
 ## Änderungen von Hand
 
 Favoriten, Drehungen und der Papierkorb stehen in `changes.db`, die nur der Dienst schreibt. Originale und Index bleiben unverändert.
@@ -159,4 +167,5 @@ Die Karte braucht keinen Kartendienst. Niemand außerhalb erfährt also, wo Foto
 - Papierkorb auf dem Datenspeicher, Leeren von Hand frühestens nach 30 Tagen
 - Zugeschnittene oder bearbeitete Kopien beim Aufräumen erkennen
 - Laufende Kopie des Änderungsprotokolls auf den Datenspeicher
+- Alben von Hand anlegen und Bilder auswählen
 - Zusammengehörige Dateien wie Bild und Video eines Live Photos erkennen

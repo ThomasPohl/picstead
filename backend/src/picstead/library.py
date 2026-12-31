@@ -11,6 +11,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+from picstead.albums import Album, album_of
 from picstead.database import open_database, transaction
 from picstead.text import folder_text
 
@@ -161,6 +162,18 @@ MIGRATIONS = (
     ) WITHOUT ROWID;
     CREATE INDEX version_original ON version (original)
     """,
+    """
+    -- Rebuilt by every run together with the timeline. See albums.py.
+    CREATE TABLE album (
+        id TEXT PRIMARY KEY,
+        area TEXT NOT NULL,
+        folder TEXT NOT NULL,
+        name TEXT NOT NULL,
+        date TEXT
+    ) WITHOUT ROWID;
+    ALTER TABLE timeline ADD COLUMN album TEXT;
+    CREATE INDEX timeline_album ON timeline (album)
+    """,
 )
 
 
@@ -171,15 +184,33 @@ def open_library(folder: Path) -> sqlite3.Connection:
 def publish(connection: sqlite3.Connection, folder: Path, run_id: int) -> None:
     """Copy the database and make the copy the current snapshot."""
     connection.create_function("folder_text", 1, folder_text, deterministic=True)
+    albums: dict[str, tuple[str, Album]] = {}
+
+    def album_id(area: str, path: str) -> str | None:
+        album = album_of(area, path)
+        if album:
+            albums[album.id] = (area, album)
+        return album.id if album else None
+
+    connection.create_function("album_id", 2, album_id, deterministic=True)
     with transaction(connection):
         connection.execute("DELETE FROM timeline")
+        connection.execute("DELETE FROM album")
         connection.execute(
             """INSERT INTO timeline (area, taken_at, id, sha256, media, color, width, height,
-                place, folders, camera, taken_source, duration, path)
+                place, folders, camera, taken_source, duration, path, album)
             SELECT area, coalesce(taken_at, ?), id, file.sha256, media, color, width, height,
-                place, folder_text(path), camera, taken_source, duration, path
+                place, folder_text(path), camera, taken_source, duration, path,
+                album_id(area, path)
             FROM photo JOIN file USING (area, path) WHERE missing_since IS NULL""",
             (UNDATED,),
+        )
+        connection.executemany(
+            "INSERT INTO album (id, area, folder, name, date) VALUES (?, ?, ?, ?, ?)",
+            [
+                (album.id, area, album.folder, album.name, album.date)
+                for area, album in albums.values()
+            ],
         )
     snapshots = folder / SNAPSHOTS
     snapshots.mkdir(parents=True, exist_ok=True)

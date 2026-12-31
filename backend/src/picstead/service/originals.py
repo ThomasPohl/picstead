@@ -87,6 +87,7 @@ def describe(
         "place": row["place_name"],
         "country": row["country"],
         "takenSource": row["taken_source"],
+        "album": row["album"] and {"id": row["album"], "name": row["album_name"]},
         "claims": [dict(claim) for claim in claims],
     }
 
@@ -95,10 +96,12 @@ def _row(snapshot: sqlite3.Connection, areas: Sequence[Area], photo: str) -> sql
     marks = ", ".join("?" * len(areas))
     row: sqlite3.Row | None = snapshot.execute(
         f"""SELECT timeline.*, file.path, file.size, file.playable,
-            place.name AS place_name, place.country
+            place.name AS place_name, place.country,
+            album.name AS album_name
         FROM timeline JOIN photo ON photo.id = timeline.id
         JOIN file ON file.area = photo.area AND file.path = photo.path
         LEFT JOIN place ON place.id = timeline.place
+        LEFT JOIN album ON album.id = timeline.album
         WHERE timeline.id = ? AND timeline.area IN ({marks})""",  # noqa: S608
         (photo, *(area.id for area in areas)),
     ).fetchone()
