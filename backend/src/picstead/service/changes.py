@@ -17,13 +17,17 @@ DATABASE = "changes.db"
 
 # "cover" and "split" are explained in stacks.py.
 # Rotation is clockwise in degrees, in addition to the one stored in the photo.
-Field = Literal["favorite", "rotation", "trash", "cover", "split"]
+Field = Literal["favorite", "rotation", "trash", "cover", "split", "keep", "distinct"]
 ALLOWED: dict[Field, tuple[int, ...]] = {
     "favorite": (0, 1),
     "rotation": (0, 90, 180, 270),
     "trash": (0, 1),
     "cover": (1,),
     "split": (0, 1),
+    # Not suggested for sorting out anymore, see review.py
+    "keep": (0, 1),
+    # Not suggested as another version of a photo anymore, see duplicates.py
+    "distinct": (0, 1),
 }
 
 MIGRATIONS = (
@@ -50,6 +54,38 @@ MIGRATIONS = (
         PRIMARY KEY (photo, field)
     ) WITHOUT ROWID;
     CREATE INDEX edit_value ON edit (field, value)
+    """,
+    """
+    -- Albums made by hand. This is the log, the other two tables follow from it.
+    CREATE TABLE album_change (
+        number INTEGER PRIMARY KEY AUTOINCREMENT,
+        -- One request may change many photos.
+        id TEXT NOT NULL,
+        made_at TEXT NOT NULL,
+        user TEXT NOT NULL,
+        album TEXT NOT NULL,
+        area TEXT NOT NULL,
+        action TEXT NOT NULL,
+        name TEXT,
+        photo TEXT,
+        path TEXT,
+        sha256 TEXT
+    );
+    CREATE INDEX album_change_id ON album_change (id);
+
+    CREATE TABLE own_album (
+        id TEXT PRIMARY KEY,
+        area TEXT NOT NULL,
+        name TEXT NOT NULL,
+        deleted INTEGER NOT NULL DEFAULT 0
+    ) WITHOUT ROWID;
+
+    CREATE TABLE own_album_photo (
+        album TEXT NOT NULL,
+        photo TEXT NOT NULL,
+        PRIMARY KEY (album, photo)
+    ) WITHOUT ROWID;
+    CREATE INDEX own_album_photo_photo ON own_album_photo (photo)
     """,
 )
 
@@ -92,6 +128,54 @@ def add(
             )
 
 
+def add_all(
+    connection: sqlite3.Connection,
+    *,
+    id: str,
+    user: str,
+    photos: Sequence[sqlite3.Row],
+    field: Field,
+    value: int,
+) -> None:
+    """The same change for many photos, either for all or for none."""
+    now = datetime.now(UTC).isoformat(timespec="seconds")
+    with transaction(connection):
+        if connection.execute(
+            "SELECT 1 FROM change WHERE id = ?", (f"{id}-{photos[0]['id']}",)
+        ).fetchone():
+            return
+        connection.executemany(
+            """INSERT INTO change (id, made_at, user, photo, area, path, sha256, field, value)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            [
+                (f"{id}-{photo['id']}", now, user, *_describe(photo), field, value)
+                for photo in photos
+            ],
+        )
+        connection.executemany(
+            "INSERT OR REPLACE INTO edit (photo, field, value) VALUES (?, ?, ?)",
+            [(photo["id"], field, value) for photo in photos],
+        )
+
+
+def _describe(photo: sqlite3.Row) -> tuple[str, str, str, str]:
+    return photo["id"], photo["area"], photo["path"], photo["sha256"]
+
+
+def find_photos(
+    snapshot: sqlite3.Connection, areas: Sequence[str], photos: Sequence[str]
+) -> list[sqlite3.Row]:
+    """Like find_photo for many. Unknown ones and those in foreign areas are missing."""
+    wanted = list(dict.fromkeys(photos))
+    return snapshot.execute(
+        f"""SELECT photo.id, photo.area, photo.path, timeline.sha256
+        FROM timeline JOIN photo ON photo.id = timeline.id
+        WHERE timeline.id IN ({", ".join("?" * len(wanted))})
+            AND timeline.area IN ({", ".join("?" * len(areas))})""",  # noqa: S608
+        (*wanted, *areas),
+    ).fetchall()
+
+
 def find_photo(
     snapshot: sqlite3.Connection, areas: Sequence[str], photo: str
 ) -> sqlite3.Row | None:
@@ -119,9 +203,9 @@ def attach(snapshot: sqlite3.Connection, folder: Path) -> None:
 
 
 def view_version(snapshot: sqlite3.Connection) -> int:
-    """Grows whenever a change by hand adds photos to the timeline or hides some."""
+    """Grows whenever a change by hand changes which photos a page shows."""
     row = snapshot.execute(
-        "SELECT max(number) FROM log.change WHERE field IN ('trash', 'cover', 'split')"
+        "SELECT max(number) FROM log.change WHERE field IN ('trash', 'cover', 'split', 'distinct')"
     ).fetchone()
     return int(row[0] or 0)
 

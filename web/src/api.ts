@@ -48,6 +48,8 @@ export interface Criteria {
   media: "" | "image" | "video";
   /** Photos without a known place or with only a guessed date */
   unknown: "" | "place" | "date";
+  /** Number of an album */
+  album: string;
   /** Part of the map: west, south, east and north in degrees */
   box: string;
 }
@@ -62,6 +64,34 @@ export interface SearchResult {
   /** Newest first */
   photos: Photo[];
 }
+
+/** A folder with a name */
+export interface Album {
+  id: string;
+  name: string;
+  area: string;
+  /** null for albums made by hand */
+  folder: string | null;
+  /** Only as precise as known, for example "2027-08" */
+  date: string | null;
+  photos: number;
+  /** The photo to show for it, or null if the album is empty */
+  cover: string | null;
+  /** Made by hand, so it can be changed */
+  own: boolean;
+}
+
+/** For an album made by hand. Its number are 32 random hexadecimal digits. */
+export interface AlbumChange {
+  id: string;
+  action: "create" | "rename" | "add" | "remove" | "delete" | "restore";
+  name?: string;
+  /** At most MOST_PHOTOS */
+  photos?: string[];
+}
+
+/** For one request that changes many photos */
+export const MOST_PHOTOS = 500;
 
 /** All photos of a stack */
 export interface StackResult {
@@ -78,8 +108,11 @@ export interface Edit {
   rotation: number;
 }
 
-/** "cover" and "split" correct stacks, see backend/service/stacks.py. */
-export type EditField = keyof Edit | "trash" | "cover" | "split";
+/**
+ * "distinct" says that a photo is no other version of a similar one. "keep" ends suggestions to sort out a photo. "cover" and "split" correct stacks, see
+ * backend/service/stacks.py.
+ */
+export type EditField = keyof Edit | "trash" | "cover" | "split" | "keep" | "distinct";
 
 export interface Change {
   /** 32 random hexadecimal digits */
@@ -87,6 +120,8 @@ export interface Change {
   photo: string;
   field: EditField;
   value: number;
+  /** Needed to hide a photo without another copy */
+  last_copy?: boolean;
 }
 
 /** Everything known about a photo */
@@ -103,6 +138,7 @@ export interface Info {
   country: string | null;
   /** Which of the claims about the time counts */
   takenSource: string | null;
+  albums: { id: string; name: string }[];
   claims: Claim[];
 }
 
@@ -120,14 +156,29 @@ export interface Copy {
   /** Empty for the top folder of the area */
   folder: string;
   name: string;
+  /** Only known for versions */
+  favorite?: boolean;
+}
+
+/** The same picture in another file, for example a smaller one */
+export interface Version extends Copy {
+  width: number;
+  height: number;
+  size: number;
 }
 
 export interface Cleanup {
   run: string;
   /** In each group, the copy worth keeping comes first. */
   duplicates: { total: number; groups: Copy[][] };
+  /** In each group, the best version comes first. */
+  versions: { total: number; groups: Version[][] };
   trash: { total: number; photos: Copy[] };
+  /** Number of suggestions */
+  review: Record<ReviewKind, number>;
 }
+
+export type ReviewKind = "screenshots" | "blurry";
 
 export interface Device {
   id: string;
@@ -197,12 +248,15 @@ export const api = {
   ): Promise<ArrayBuffer> =>
     (await request("GET", `packs/${month}/${number}/${version}`, { signal })).arrayBuffer(),
   /** `criteria` as the parameters of an address */
-  search: async (criteria: string, signal: AbortSignal): Promise<SearchResult> =>
+  search: async (criteria: string, signal: AbortSignal): Promise<SearchResult & { album?: Album | null }> =>
     (await request("GET", `search?${criteria}`, { signal })).json(),
   tiles: async (run: string, ids: string[], signal: AbortSignal): Promise<ArrayBuffer> =>
     (await request("GET", `tiles/${run}?ids=${ids.join(",")}`, { signal })).arrayBuffer(),
   positions: async (): Promise<{ run: string; positions: Position[] }> =>
     (await request("GET", "positions")).json(),
+  /** The latest first */
+  albums: async (): Promise<{ run: string; albums: Album[] }> =>
+    (await request("GET", "albums")).json(),
   /** Towns and cameras with photos, the most frequent ones first */
   suggestions: async (): Promise<{ places: string[]; cameras: string[] }> =>
     (await request("GET", "suggestions")).json(),
@@ -211,6 +265,13 @@ export const api = {
     (await request("GET", "edits")).json(),
   change: async (change: Change): Promise<void> => {
     await request("POST", "changes", { body: change });
+  },
+  /** The same change for many photos. Even the last copy may go to the trash. */
+  changeMany: async (change: Omit<Change, "photo"> & { photos: string[] }): Promise<void> => {
+    await request("POST", "changes/many", { body: change });
+  },
+  changeAlbum: async (album: string, change: AlbumChange): Promise<void> => {
+    await request("POST", `albums/${album}`, { body: change });
   },
   info: async ([id]: Photo): Promise<Info> =>
     (await request("GET", `photos/${encodeURIComponent(id)}/info`)).json(),
@@ -231,6 +292,8 @@ export const api = {
       return 0;
     }
   },
+  review: async (kind: ReviewKind): Promise<SearchResult> =>
+    (await request("GET", `review/${kind}`)).json(),
   cleanup: async (): Promise<Cleanup> => (await request("GET", "cleanup")).json(),
   devices: async (): Promise<Device[]> => (await request("GET", "devices")).json(),
   revoke: async (id: string): Promise<void> => {

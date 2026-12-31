@@ -1,6 +1,6 @@
 /** What people changed by hand. Shown at once, while the service still saves it. */
 
-import { ApiError, type Edit, type EditField, api } from "./api";
+import { type AlbumChange, ApiError, type Edit, type EditField, MOST_PHOTOS, api } from "./api";
 
 export const UNCHANGED: Edit = { favorite: 0, rotation: 0 };
 const ATTEMPTS = 3;
@@ -12,6 +12,8 @@ export class Edits {
   private pending = new Map<string, { value: number }>();
   private queue: Promise<void> = Promise.resolve();
   private saves = 0;
+  /** Grows with every change of an album */
+  albumVersion = 0;
   private listeners = new Set<() => void>();
 
   get(photo: string): Edit {
@@ -43,27 +45,81 @@ export class Edits {
   }
 
   /** Rejects if the change could not be saved. It is taken back in that case. */
-  change(photo: string, field: EditField, value: number): Promise<void> {
-    const key = `${photo} ${field}`;
+  change(photo: string, field: EditField, value: number, lastCopy = false): Promise<void> {
+    return this.apply([photo], field, value, (id) =>
+      api.change({ id, photo, field, value, ...(lastCopy ? { last_copy: true } : {}) }),
+    );
+  }
+
+  /** The same change for many photos. If it fails, some of them may have changed. */
+  async changeMany(photos: string[], field: EditField, value: number): Promise<void> {
+    await Promise.all(
+      chunks(photos).map((part) =>
+        this.apply(part, field, value, (id) => api.changeMany({ id, photos: part, field, value })),
+      ),
+    );
+  }
+
+  /** Changes an album made by hand. Pages that show albums load them again. */
+  async changeAlbum(
+    album: string,
+    action: AlbumChange["action"],
+    { name, photos = [] }: { name?: string; photos?: string[] } = {},
+  ): Promise<void> {
+    const parts = photos.length ? chunks(photos) : [[]];
+    try {
+      for (const [index, part] of parts.entries()) {
+        // Only the first part can create the album.
+        const step: Omit<AlbumChange, "id"> = {
+          action: index && action === "create" ? "add" : action,
+          ...(name !== undefined && !index ? { name } : {}),
+          ...(part.length ? { photos: part } : {}),
+        };
+        await this.enqueue((id) => api.changeAlbum(album, { id, ...step }));
+      }
+    } finally {
+      this.albumVersion++;
+      this.notify();
+    }
+  }
+
+  private apply(
+    photos: string[],
+    field: EditField,
+    value: number,
+    request: (id: string) => Promise<void>,
+  ): Promise<void> {
     const entry = { value };
-    this.pending.set(key, entry);
+    for (const photo of photos) this.pending.set(`${photo} ${field}`, entry);
     this.notify();
-    // One after the other, so that the service receives them in the right order.
-    const result = this.queue.then(async () => {
-      try {
-        await send(photo, field, value);
-        this.saves++;
-        if (field === "favorite" || field === "rotation") {
+    return this.enqueue(async (id) => {
+      await request(id);
+      this.saves++;
+      if (field === "favorite" || field === "rotation") {
+        for (const photo of photos) {
           this.saved.set(photo, { ...(this.saved.get(photo) ?? UNCHANGED), [field]: value });
         }
-      } finally {
-        // A later change of the same field may already wait.
-        if (this.pending.get(key) === entry) this.pending.delete(key);
-        this.notify();
       }
+    }).finally(() => {
+      for (const photo of photos) {
+        // A later change of the same field may already wait.
+        const key = `${photo} ${field}`;
+        if (this.pending.get(key) === entry) this.pending.delete(key);
+      }
+      this.notify();
     });
+  }
+
+  /** One after the other, so that the service receives them in the right order. */
+  private enqueue(request: (id: string) => Promise<void>): Promise<void> {
+    const result = this.queue.then(() => send(request));
     this.queue = result.catch(() => {});
     return result;
+  }
+
+  /** Resolves when all changes so far were sent, whether that worked or not. */
+  settled(): Promise<void> {
+    return this.queue;
   }
 
   private notify() {
@@ -71,13 +127,26 @@ export class Edits {
   }
 }
 
-async function send(photo: string, field: EditField, value: number): Promise<void> {
-  // The same number in every attempt: the service ignores what it already knows.
+function chunks(photos: string[]): string[][] {
+  const parts: string[][] = [];
+  for (let start = 0; start < photos.length; start += MOST_PHOTOS) {
+    parts.push(photos.slice(start, start + MOST_PHOTOS));
+  }
+  return parts;
+}
+
+/** 32 hexadecimal digits */
+export function randomId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
-  const id = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function send(request: (id: string) => Promise<void>): Promise<void> {
+  // The same number in every attempt: the service ignores what it already knows.
+  const id = randomId();
   for (let attempt = 1; ; attempt++) {
     try {
-      return await api.change({ id, photo, field, value });
+      return await request(id);
     } catch (error) {
       const temporary = error instanceof ApiError && (error.status === 0 || error.status >= 500);
       if (!temporary || attempt === ATTEMPTS) throw error;

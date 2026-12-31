@@ -161,6 +161,10 @@ export function needsOriginal(
   return scale > 1 && Math.max(width, height) * scale * window.devicePixelRatio > PREVIEW_EDGE;
 }
 
+export function screenSize(): Size {
+  return { width: window.innerWidth, height: window.innerHeight };
+}
+
 export function sizeOf(photo: Photo | undefined, rotation: number): Size {
   const known = photo?.[4] && photo[5] ? { width: photo[4], height: photo[5] } : UNKNOWN;
   return turnedSize(known, rotation);

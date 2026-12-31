@@ -96,6 +96,16 @@ Die Ortsdaten belegen beim Nachschlagen einige hundert MB Arbeitsspeicher. Der L
 - Bilder ohne GPS-Angabe sind über ihren Ordnernamen zu finden.
 - Dazu kommen Filter für Bereich, Kamera, Art und fehlende Angaben. „Ohne Datum“ findet Bilder, deren Aufnahmezeit unbekannt ist.
 
+## Alben
+
+Alben entstehen aus Ordnern, siehe `picstead/albums.py`. Aus `20270802_Urlaub_Hallstatt` wird das Album „Urlaub Hallstatt“ vom 2. August 2027.
+
+- Unterordner eines Ereignisses gehören zum Album. Sonst zählt der nächste Ordner mit einem Namen. Ordner für Jahre und Monate und solche von Kameras wie `DCIM` sind keine Alben.
+- Die Kennung entsteht aus Bereich und Ordner. Wird ein Ordner umbenannt, ist es ein neues Album.
+- Die App öffnet ein Album als Suche mit `album=`. Titelbild ist ein Favorit, sonst das erste Bild.
+- **Eigene Alben** stehen in `changes.db`: `album_change` ist das Protokoll, `own_album` und `own_album_photo` folgen daraus. Ein eigenes Album gehört zu dem Bereich seiner Bilder. Alle, die den Bereich sehen, können es ändern. Dateien bleiben, wo sie sind.
+- `/api/changes/many` ändert bis zu 500 ausgewählte Bilder auf einmal, entweder alle oder keines. Weil jemand die Bilder ausgewählt hat, darf dabei auch die letzte Kopie in den Papierkorb. Bei einem Stapel in der Zeitachse schickt die App für Album und Papierkorb alle seine Bilder.
+
 ## Änderungen von Hand
 
 Favoriten, Drehungen und der Papierkorb stehen in `changes.db`, die nur der Dienst schreibt. Originale und Index bleiben unverändert.
@@ -113,9 +123,25 @@ Die App zeigt eine Änderung sofort und nimmt sie zurück, wenn sie sich nicht s
 `/api/cleanup` nennt Bilder, die im selben Bereich mehrfach mit genau demselben Inhalt liegen. Vorgeschlagen wird, einen Favoriten zu behalten, sonst die Kopie in einem Ereignisordner, danach die in einem Jahres- oder Monatsordner.
 
 - **Der Papierkorb ist nur eine Markierung.** Der Dienst blendet markierte Bilder überall aus. Die Datei bleibt an ihrem Ort, bis es ein Backup und das Verschieben durch den nächtlichen Lauf gibt.
-- **Die letzte Kopie bleibt sichtbar.** Der Dienst lehnt es ab, sie in den Papierkorb zu legen.
+- **Die letzte Kopie bleibt sichtbar.** Der Dienst lehnt es ab, sie in den Papierkorb zu legen. Eine andere Fassung desselben Bilds zählt dabei als Kopie. Beim Aussortieren und bei ausgewählten Bildern geht das trotzdem, weil dort jemand das Bild selbst bestimmt.
 - **Abfragen nach Bildern nutzen die Sicht `visible`**, nicht die Tabelle `timeline`. Nur so bleibt der Papierkorb ausgeblendet.
 - Der Stand, den die App vergleicht, besteht aus der Nummer des Laufs und der letzten Änderung an Papierkorb oder Stapeln. Ändert er sich, lädt die App neu.
+
+## Andere Fassungen
+
+`nightly/versions.py` findet dasselbe Bild in verschiedenen Dateien, etwa verkleinert von einem Messenger oder aus HEIC umgewandelt. Verglichen wird nur innerhalb eines Bereichs.
+
+- **Kandidaten** haben fast dieselben 64 Bit wie bei den Stapeln und dasselbe Seitenverhältnis. Nennen beide eine Aufnahmezeit aus EXIF, muss sie gleich sein.
+- **Danach entscheidet das Bild selbst:** Die Kacheln dürfen sich an keiner Stelle deutlich unterscheiden. Eine Serie fällt deshalb heraus, weil sich Kamera oder Personen etwas bewegen. Die Grenze ist mit 117 freien Fotos erprobt. Fast einfarbige Bilder lassen sich so nicht beurteilen.
+- **Ergebnisse bleiben gespeichert** (`comparison`), damit der Lauf nur neue Bilder vergleicht, höchstens 10 Minuten pro Nacht.
+- Die App schlägt vor, die Fassung mit den meisten Bildpunkten zu behalten. `distinct` hält fest, dass jemand auch die anderen behalten will.
+
+## Aussortieren
+
+`/api/review/screenshots` und `/api/review/blurry` nennen Bilder, die jemand einzeln durchsehen kann. Entschieden wird immer von Hand. Favoriten und Bilder mit der Entscheidung „Behalten“ erscheinen dort nicht mehr.
+
+- **Screenshots** erkennt der Dienst am Dateinamen. Dazu kommen PNG-Dateien ohne Kameraangabe im Format eines Handybildschirms.
+- **Unschärfe** misst der nächtliche Lauf an den Vorschaubildern, höchstens 20 Minuten pro Nacht. Er vergleicht feine mit groben Details in den am besten gezeichneten Stellen, damit ein unscharfer Hintergrund nicht stört. Die Grenze ist vorsichtig gewählt: Verwackelte Bilder rutschen oft durch, dafür erscheinen kaum scharfe.
 
 ## Stapel
 
@@ -141,6 +167,6 @@ Die Karte braucht keinen Kartendienst. Niemand außerhalb erfährt also, wo Foto
 ## Was noch fehlt
 
 - Papierkorb auf dem Datenspeicher, Leeren von Hand frühestens nach 30 Tagen
-- Verkleinerte oder umgewandelte Kopien beim Aufräumen erkennen. Bisher zählen dort nur exakte Kopien.
+- Zugeschnittene oder bearbeitete Kopien beim Aufräumen erkennen
 - Laufende Kopie des Änderungsprotokolls auf den Datenspeicher
 - Zusammengehörige Dateien wie Bild und Video eines Live Photos erkennen

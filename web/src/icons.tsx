@@ -36,6 +36,32 @@ export function Stack() {
   );
 }
 
+export function Album() {
+  return (
+    <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true">
+      <g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+        <path d="M3 6.5h6l2 2.5h10v10.5H3Z" />
+        <path d="M12 11.5v5M9.5 14h5" stroke-linecap="round" />
+      </g>
+    </svg>
+  );
+}
+
+export function Trash() {
+  return (
+    <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true">
+      <path
+        d="M4 6.5h16M9 6V3.5h6V6M6 6.5l1 14h10l1-14M10 10.5v6M14 10.5v6"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+  );
+}
+
 export function Play() {
   return (
     <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true">

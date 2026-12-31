@@ -58,3 +58,28 @@ test("an old answer does not hide a saved change", async () => {
   expect(edits.get("a").favorite).toBe(1);
   expect(api.edits).toHaveBeenCalledTimes(2);
 });
+
+test("many photos are changed in as few requests as possible", async () => {
+  vi.spyOn(api, "changeMany").mockResolvedValue();
+  const edits = new Edits();
+  const photos = Array.from({ length: 501 }, (_, index) => `p${index}`);
+  const done = edits.changeMany(photos, "favorite", 1);
+  expect(edits.get("p500").favorite).toBe(1);
+  await done;
+  expect(edits.get("p0").favorite).toBe(1);
+  const calls = vi.mocked(api.changeMany).mock.calls.map(([change]) => change.photos.length);
+  expect(calls).toEqual([500, 1]);
+});
+
+test("a large album is created with the first photos and filled with the others", async () => {
+  vi.spyOn(api, "changeAlbum").mockResolvedValue();
+  const edits = new Edits();
+  const photos = Array.from({ length: 501 }, (_, index) => `p${index}`);
+  await edits.changeAlbum("a", "create", { name: "Zoo", photos });
+  const calls = vi.mocked(api.changeAlbum).mock.calls.map(([, change]) => change);
+  expect(calls.map(({ action, name }) => [action, name])).toEqual([
+    ["create", "Zoo"],
+    ["add", undefined],
+  ]);
+  expect(edits.albumVersion).toBe(1);
+});

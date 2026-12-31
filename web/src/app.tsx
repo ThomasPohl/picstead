@@ -1,5 +1,6 @@
 import type { RefObject } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { ALBUMS, AlbumsPage } from "./albums-page";
 import { ApiError, api, type Device, type Overview } from "./api";
 import { CleanupPage } from "./cleanup";
 import { dateTime, deviceName, errorText, mediaSummary, runSummary } from "./format";
@@ -8,6 +9,8 @@ import { EditsContext } from "./edits-hook";
 import { useLibrary } from "./library-hook";
 import { MapPage, isMap } from "./map-page";
 import { Memories, useMemories } from "./memories";
+import { Notices } from "./notify";
+import { ReviewPage, reviewOf } from "./review-page";
 import { criteriaOf, searchAddress } from "./search";
 import { Search } from "./search-page";
 import { StackPage, stackOf } from "./stack-page";
@@ -161,11 +164,23 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
 
   const memories = useMemories(run, onError);
   const stack = stackOf(page);
+  const review = reviewOf(page);
   if (page === ACCOUNT) return <Account overview={overview} onError={onError} />;
   return (
     <EditsContext.Provider value={edits}>
+      <Notices>
       {page === CLEANUP ? (
         <CleanupPage state={run} onChanged={onRefresh} onError={onError} />
+      ) : page === ALBUMS ? (
+        <AlbumsPage overview={overview} onError={onError} />
+      ) : review ? (
+        <ReviewPage
+          key={review}
+          kind={review}
+          state={run}
+          onChanged={onRefresh}
+          onError={onError}
+        />
       ) : isMap(page) ? (
         <MapPage state={run} onError={onError} />
       ) : stack !== null ? (
@@ -177,7 +192,12 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
           onError={onError}
         />
       ) : criteriaOf(page) ? (
-        <Search overview={overview} onOutdated={onRefresh} onError={onError} />
+        <Search
+          key={criteriaOf(page)?.album}
+          overview={overview}
+          onOutdated={onRefresh}
+          onError={onError}
+        />
       ) : (
         <Photos
           overview={overview}
@@ -187,6 +207,7 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
           onError={onError}
         />
       )}
+      </Notices>
     </EditsContext.Provider>
   );
 }
@@ -208,6 +229,9 @@ function Photos({ overview, position, memories, onOutdated, onError }: PhotosPro
       <header>
         <h1>Fotos</h1>
         <nav>
+          <a class="button" href={ALBUMS}>
+            Alben
+          </a>
           <a class="button" href={searchAddress()}>
             Suche
           </a>

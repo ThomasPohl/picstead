@@ -5,22 +5,24 @@ import threading
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import asynccontextmanager
 from datetime import date
-from typing import Annotated, Any, Literal, cast
+from typing import Annotated, Any, Literal, Self, cast
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from picstead.config import Config, normalize_user
 from picstead.library import open_snapshot
 from picstead.previews import PreviewStore
 from picstead.service import (
     accounts,
+    albums,
     changes,
     duplicates,
     memories,
     originals,
+    review,
     search,
     stacks,
     timeline,
@@ -35,6 +37,9 @@ GUARD_HEADER = "X-Picstead"
 # For addresses whose content never changes. The cookie differs per account, so a shared
 # browser never mixes up the caches.
 FOREVER = {"Cache-Control": "private, max-age=31536000, immutable", "Vary": "Cookie"}
+
+# In one request that changes many photos
+MAX_PHOTOS = 500
 
 _NUMBER = r"-?\d{1,3}(\.\d{1,6})?"
 _BOX = rf"^{_NUMBER}(,{_NUMBER}){{3}}$"
@@ -63,6 +68,38 @@ class Change(BaseModel):
     photo: str = Field(max_length=64)
     field: changes.Field
     value: int
+    # The person knows that no other copy remains visible.
+    last_copy: bool = False
+
+
+class Changes(BaseModel):
+    """The same change for many photos."""
+
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    photos: list[Annotated[str, Field(max_length=64)]] = Field(min_length=1, max_length=MAX_PHOTOS)
+    field: changes.Field
+    value: int
+
+
+class AlbumChange(BaseModel):
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    action: albums.Action
+    name: str | None = Field(None, max_length=100)
+    photos: list[Annotated[str, Field(max_length=64)]] = Field([], max_length=MAX_PHOTOS)
+
+    @field_validator("name")
+    @classmethod
+    def clean(cls, name: str | None) -> str | None:
+        text = "".join(char for char in name or "" if char.isprintable())
+        return " ".join(text.split()) or None
+
+    @model_validator(mode="after")
+    def complete(self) -> Self:
+        if (self.action in ("create", "rename")) != (self.name is not None):
+            raise ValueError("Only a new or renamed album needs a name")
+        if (self.action in ("create", "add", "remove")) != bool(self.photos):
+            raise ValueError("Photos do not fit to this action")
+        return self
 
 
 def create_app(config: Config) -> FastAPI:
@@ -290,16 +327,31 @@ def create_app(config: Config) -> FastAPI:
         media: Literal["image", "video"] | None = None,
         unknown: Literal["place", "date"] | None = None,
         box: Annotated[str | None, Query(pattern=_BOX)] = None,
+        album: Annotated[str | None, Query(max_length=50)] = None,
     ) -> dict[str, Any]:
         if snapshot is None:
             raise HTTPException(404, "Nothing indexed yet")
         corners = tuple(float(part) for part in box.split(",")) if box else None
-        filters = search.Filters(area, camera, media, unknown, cast(search.Box | None, corners))
+        filters = search.Filters(
+            area, camera, media, unknown, cast(search.Box | None, corners), album
+        )
         total, photos = search.find(snapshot, area_ids(current), q, filters)
         return {
             "run": current_state(snapshot),
             "total": total,
             "photos": timeline.compact(photos),
+            "album": next(iter(albums.find(snapshot, area_ids(current), album)), None)
+            if album
+            else None,
+        }
+
+    @app.get("/api/albums")
+    def all_albums(current: SignedIn, snapshot: Library) -> dict[str, Any]:
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        return {
+            "run": current_state(snapshot),
+            "albums": albums.find(snapshot, area_ids(current)),
         }
 
     @app.get("/api/tiles/{run}")
@@ -327,8 +379,17 @@ def create_app(config: Config) -> FastAPI:
         return {
             "run": current_state(snapshot),
             "duplicates": duplicates.find(snapshot, ids),
+            "versions": duplicates.versions(snapshot, ids),
             "trash": duplicates.trash(snapshot, ids),
+            "review": review.counts(snapshot, ids),
         }
+
+    @app.get("/api/review/{kind}")
+    def suggested(kind: review.Kind, current: SignedIn, snapshot: Library) -> dict[str, Any]:
+        """Photos that somebody may want to sort out."""
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        return {"run": current_state(snapshot), **review.find(snapshot, area_ids(current), kind)}
 
     trashing = threading.Lock()
 
@@ -347,11 +408,65 @@ def create_app(config: Config) -> FastAPI:
         to_trash = body.field == "trash" and body.value == 1
         # Two people could each choose another copy at the same moment.
         with trashing:
-            if to_trash and not duplicates.has_visible_copy(snapshot, photo):
+            if to_trash and not body.last_copy and not duplicates.has_visible_copy(snapshot, photo):
                 raise HTTPException(409, "This is the last copy")
             changes.add(
                 log, id=body.id, user=current.user, photo=photo, field=body.field, value=body.value
             )
+
+    @app.post("/api/changes/many", status_code=204)
+    def change_many(
+        body: Changes,
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> None:
+        """Somebody selected these photos, so even the last copy may go to the trash."""
+        if body.value not in changes.ALLOWED[body.field]:
+            raise HTTPException(422, "Value not allowed")
+        photos = known_photos(snapshot, current, body.photos)
+        with trashing:
+            changes.add_all(
+                log,
+                id=body.id,
+                user=current.user,
+                photos=photos,
+                field=body.field,
+                value=body.value,
+            )
+
+    @app.post("/api/albums/{album}", status_code=204)
+    def change_album(
+        album: Annotated[str, Path(pattern=r"^[0-9a-f]{32}$")],
+        body: AlbumChange,
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> None:
+        photos = known_photos(snapshot, current, body.photos) if body.photos else []
+        try:
+            albums.change(
+                log,
+                area_ids(current),
+                id=body.id,
+                user=current.user,
+                album=album,
+                action=body.action,
+                name=body.name,
+                photos=photos,
+            )
+        except LookupError as error:
+            raise HTTPException(404, "Unknown album") from error
+        except albums.AlbumError as error:
+            raise HTTPException(409, "Photos of another area") from error
+
+    def known_photos(
+        snapshot: sqlite3.Connection | None, current: Session, wanted: list[str]
+    ) -> list[sqlite3.Row]:
+        found = changes.find_photos(snapshot, area_ids(current), wanted) if snapshot else []
+        if len(found) != len(set(wanted)):
+            raise HTTPException(404, "Unknown photo")
+        return found
 
     @app.get("/api/photos/{photo}/preview")
     def preview(
