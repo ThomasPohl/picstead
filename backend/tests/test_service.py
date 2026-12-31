@@ -11,7 +11,7 @@ from PIL import Image
 from picstead.library import open_library
 from picstead.nightly.run import run
 from picstead.previews import PreviewStore
-from picstead.service import accounts, changes, timeline
+from picstead.service import accounts, changes, duplicates, timeline
 from picstead.service.app import COOKIE, create_app
 from picstead.service.throttle import Throttle
 
@@ -271,6 +271,18 @@ def test_duplicates_stay_in_their_area(client: TestClient, library: Library) -> 
     assert ["/nur einmal.png", "20250101_Neujahr/x (1).png"] in names()
     sign_in(client, "ben")
     assert not any(picture.name in name for group in names() for name in group)
+
+
+def test_sorted_copies_are_suggested() -> None:
+    paths = [
+        "Eingang/a.jpg",
+        "2027/2027-07/a (1).jpg",
+        "2027/2027-07/a.jpg",
+        "2027/20270701_See/a.jpg",
+    ]
+    rows = [{"path": path, "favorite": False} for path in paths]
+    ranked = sorted(rows, key=duplicates._preference)  # type: ignore[arg-type]
+    assert [row["path"] for row in ranked] == [paths[3], paths[2], paths[1], paths[0]]
 
 
 def test_only_known_changes_to_own_photos(client: TestClient, library: Library) -> None:

@@ -12,11 +12,11 @@ from itertools import groupby
 from pathlib import PurePosixPath
 from typing import Any
 
-from picstead.text import folder_text
-
 MAX_GROUPS = 50
 MAX_TRASH = 100
 
+_EVENT_FOLDER = re.compile(r"(^|/)\d{8}_[^/]+/")
+_DATED_FOLDER = re.compile(r"(^|/)\d{4}(-\d\d)?/")
 _COPY_NAME = re.compile(r"\(\d+\)|kopie|copy", re.IGNORECASE)
 
 
@@ -71,12 +71,17 @@ def has_visible_copy(snapshot: sqlite3.Connection, photo: sqlite3.Row) -> bool:
     return row is not None
 
 
-def _preference(row: sqlite3.Row) -> tuple[bool, bool, bool, int, str]:
-    """Favorites first, then event folders, then names unlike a copy, then short paths."""
+def _preference(row: sqlite3.Row) -> tuple[bool, bool, bool, bool, int, str]:
+    """Favorites first, then sorted folders, then names unlike a copy, then short paths."""
     path = str(row["path"])
-    name = PurePosixPath(path).name
-    looks_copied = _COPY_NAME.search(name) is not None
-    return not row["favorite"], not folder_text(path), looks_copied, len(path), path
+    return (
+        not row["favorite"],
+        not _EVENT_FOLDER.search(path),
+        not _DATED_FOLDER.search(path),
+        _COPY_NAME.search(PurePosixPath(path).name) is not None,
+        len(path),
+        path,
+    )
 
 
 def _describe(row: sqlite3.Row) -> dict[str, str]:

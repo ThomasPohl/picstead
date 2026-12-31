@@ -90,7 +90,7 @@ Die App zeigt eine Änderung sofort und nimmt sie zurück, wenn sie sich nicht s
 
 ## Duplikate und Papierkorb
 
-`/api/cleanup` nennt Bilder, die im selben Bereich mehrfach mit genau demselben Inhalt liegen. Vorgeschlagen wird, einen Favoriten zu behalten, sonst die Kopie in einem Ereignisordner.
+`/api/cleanup` nennt Bilder, die im selben Bereich mehrfach mit genau demselben Inhalt liegen. Vorgeschlagen wird, einen Favoriten zu behalten, sonst die Kopie in einem Ereignisordner, danach die in einem Jahres- oder Monatsordner.
 
 - **Der Papierkorb ist nur eine Markierung.** Der Dienst blendet markierte Bilder überall aus. Die Datei bleibt an ihrem Ort, bis es ein Backup und das Verschieben durch den nächtlichen Lauf gibt.
 - **Die letzte Kopie bleibt sichtbar.** Der Dienst lehnt es ab, sie in den Papierkorb zu legen.
