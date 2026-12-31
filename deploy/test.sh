@@ -26,8 +26,11 @@ sudo chown -R picstead-run:picstead /mnt/fotos
 sudo chmod -R ug=rX,o= /mnt/fotos
 sudo sed -i 's/^secure_cookies = true/secure_cookies = false/' /etc/picstead/config.toml
 sudo sed -i 's|^# log_copy = |log_copy = |' /etc/picstead/config.toml
+sudo sed -i '/^\[faces\]/,/^enabled/s/^enabled = false/enabled = true/' /etc/picstead/config.toml
 
+picstead faces
 picstead run
+sudo journalctl -u picstead-run | grep -q ' faces in ' || fail "Der Lauf hat keine Gesichter gesucht."
 printf 'test-passwort\ntest-passwort\n' | picstead user add anna 2>/dev/null
 sudo systemctl start picstead.service
 server=http://127.0.0.1:8420

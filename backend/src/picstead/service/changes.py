@@ -138,6 +138,45 @@ MIGRATIONS = (
     ) WITHOUT ROWID;
     CREATE INDEX photo_tag_key ON photo_tag (key)
     """,
+    """
+    -- Who is in a photo, see people.py. This is the log, the other table follows from it.
+    -- A face is a place in a photo, in parts of 10000 of its width and height.
+    CREATE TABLE face_change (
+        number INTEGER PRIMARY KEY AUTOINCREMENT,
+        -- One request may change many faces.
+        id TEXT NOT NULL,
+        made_at TEXT NOT NULL,
+        user TEXT NOT NULL,
+        photo TEXT NOT NULL,
+        area TEXT NOT NULL,
+        path TEXT NOT NULL,
+        sha256 TEXT NOT NULL,
+        x INTEGER NOT NULL,
+        y INTEGER NOT NULL,
+        width INTEGER NOT NULL,
+        height INTEGER NOT NULL,
+        -- Whether this is about all similar faces or only about this one
+        whole INTEGER NOT NULL,
+        -- 0: the entry of this face is gone again.
+        present INTEGER NOT NULL,
+        -- NULL: nobody with a name
+        name TEXT
+    );
+    CREATE INDEX face_change_id ON face_change (id);
+
+    CREATE TABLE face_label (
+        photo TEXT NOT NULL,
+        x INTEGER NOT NULL,
+        y INTEGER NOT NULL,
+        width INTEGER NOT NULL,
+        height INTEGER NOT NULL,
+        whole INTEGER NOT NULL,
+        name TEXT,
+        -- Of the entry in the log. The latest one counts.
+        number INTEGER NOT NULL,
+        PRIMARY KEY (photo, x, y, whole)
+    ) WITHOUT ROWID
+    """,
 )
 
 

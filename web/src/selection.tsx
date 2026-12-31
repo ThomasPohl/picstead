@@ -15,13 +15,15 @@ interface Props {
   album: Album | null | undefined;
   /** The tag that all photos on this page have */
   tag: string | undefined;
+  /** The person that all photos on this page show */
+  person: string | undefined;
   onDone: () => void;
   /** The timeline now has other photos. */
   onChanged: () => void;
 }
 
 /** What can be done with the selected photos */
-export function SelectionBar({ photos, album, tag, onDone, onChanged }: Props) {
+export function SelectionBar({ photos, album, tag, person, onDone, onChanged }: Props) {
   const edits = useEdits();
   const notify = useNotify();
   const [busy, setBusy] = useState(false);
@@ -88,6 +90,19 @@ export function SelectionBar({ photos, album, tag, onDone, onChanged }: Props) {
       const names = tags.map((name) => `„${name}“`).join(", ");
       return {
         text: `${pictures(all.length)} ${present ? "mit" : "ohne"} ${names}.`,
+        undo: async () => {
+          await undo();
+          edits.collectionsChanged();
+        },
+      };
+    });
+
+  const notThis = (name: string) =>
+    save(async () => {
+      const undo = await edits.changePeople({ person: name, photos: ids });
+      edits.collectionsChanged();
+      return {
+        text: `${pictures(ids.length)} ohne ${name}.`,
         undo: async () => {
           await undo();
           edits.collectionsChanged();
@@ -181,6 +196,11 @@ export function SelectionBar({ photos, album, tag, onDone, onChanged }: Props) {
           Schlagwort entfernen
         </button>
       )}
+      {person && (
+        <button type="button" disabled={unusable} onClick={() => notThis(person)}>
+          Nicht {person}
+        </button>
+      )}
       {tagging && (
         <TagDialog
           busy={busy}
@@ -257,11 +277,12 @@ interface NameFormProps {
   label: string;
   action: string;
   name?: string;
+  longest?: number;
   busy: boolean;
   onSubmit: (name: string) => void;
 }
 
-export function NameForm({ label, action, name = "", busy, onSubmit }: NameFormProps) {
+export function NameForm({ label, action, name = "", longest = 100, busy, onSubmit }: NameFormProps) {
   const [text, setText] = useState(name);
   const clean = text.trim();
   return (
@@ -276,7 +297,7 @@ export function NameForm({ label, action, name = "", busy, onSubmit }: NameFormP
         <input
           autocomplete="off"
           enterkeyhint="done"
-          maxLength={100}
+          maxLength={longest}
           value={text}
           onInput={(event) => setText(event.currentTarget.value)}
         />

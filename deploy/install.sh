@@ -38,7 +38,7 @@ trap 'rm -rf "$build"' EXIT
 (
 	cd backend
 	"$uv" build --quiet --wheel --out-dir "$build"
-	"$uv" export --quiet --locked --no-default-groups --no-emit-project \
+	"$uv" export --quiet --locked --no-default-groups --extra faces --no-emit-project \
 		--output-file "$build/requirements.txt"
 )
 chmod -R a+rX "$build"

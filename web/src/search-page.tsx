@@ -15,6 +15,7 @@ import { useLibrary } from "./library-hook";
 import { mapAddress } from "./map-page";
 import { EMPTY, arrange, criteriaOf, parameters, searchAddress } from "./search";
 import { AlbumTools } from "./selection";
+import { PEOPLE, PersonTools } from "./people-page";
 import { Timeline } from "./timeline";
 
 /** Waits for a pause while typing. */
@@ -42,7 +43,11 @@ export function Search({ overview, onOutdated, onError }: Props) {
   const suggestions = useSuggestions(`${overview.run?.id}/${collectionVersion}`, onError);
   const run = overview.run?.id;
   const album = found?.result.album;
-  const hint = criteria.album ? "In diesem Album suchen" : "Ort, Datum oder Ereignis";
+  const hint = criteria.album
+    ? "In diesem Album suchen"
+    : criteria.person
+      ? "In diesen Bildern suchen"
+      : "Ort, Datum oder Ereignis";
 
   // Typing opens the keyboard, but only where the page does not show results already.
   useEffect(() => {
@@ -76,7 +81,7 @@ export function Search({ overview, onOutdated, onError }: Props) {
   return (
     <main class="photos search">
       <header>
-        <h1>{criteria.album ? (album?.name ?? "Album") : "Suche"}</h1>
+        <h1>{criteria.album ? (album?.name ?? "Album") : criteria.person || "Suche"}</h1>
         <a class="button" href={criteria.album ? ALBUMS : "#"}>
           {criteria.album ? "Alben" : "Fotos"}
         </a>
@@ -117,6 +122,7 @@ export function Search({ overview, onOutdated, onError }: Props) {
           </button>
         </p>
       )}
+      {criteria.person && <PersonTools name={criteria.person} />}
       {album?.own && (
         <AlbumTools
           key={album.id}
@@ -133,6 +139,8 @@ export function Search({ overview, onOutdated, onError }: Props) {
           places={suggestions.places}
           tags={suggestions.tags}
           onTag={(tag) => change({ tag })}
+          people={suggestions.people}
+          onPerson={(person) => location.assign(searchAddress({ ...EMPTY, person }))}
           onPick={(q) => change({ q })}
           onUnknown={(unknown) => change({ unknown })}
         />
@@ -142,6 +150,7 @@ export function Search({ overview, onOutdated, onError }: Props) {
           key={`${found.result.run}/${found.wanted}`}
           result={found.result}
           tag={new URLSearchParams(found.wanted).get("tag") ?? undefined}
+          person={new URLSearchParams(found.wanted).get("person") ?? undefined}
           onOutdated={onOutdated}
           onError={onError}
         />
@@ -163,9 +172,10 @@ function summary({ total, photos }: SearchResult, wholeAlbum: boolean): string {
 interface ResultsProps extends Omit<Props, "overview"> {
   result: Found["result"];
   tag: string | undefined;
+  person: string | undefined;
 }
 
-function Results({ result, tag, onOutdated, onError }: ResultsProps) {
+function Results({ result, tag, person, onOutdated, onError }: ResultsProps) {
   const position = useRef(0);
   const { months, source } = useMemo(() => arrange(result), [result]);
   const library = useLibrary(result.run, source, onOutdated, onError);
@@ -178,6 +188,7 @@ function Results({ result, tag, onOutdated, onError }: ResultsProps) {
         onProblem={onOutdated}
         album={result.album}
         tag={tag}
+        person={person}
       />
     )
   );
@@ -273,6 +284,7 @@ interface SuggestionLists {
   places: string[];
   cameras: string[];
   tags: string[];
+  people: string[];
 }
 
 /** null while loading, so that nothing moves when the towns arrive */
@@ -281,7 +293,7 @@ function useSuggestions(state: string, onError: (error: unknown) => void) {
   useEffect(() => {
     api.suggestions().then(setLists, (error) => {
       if (error instanceof ApiError && error.status === 401) onError(error);
-      else setLists({ places: [], cameras: [], tags: [] }); // the page also works without them
+      else setLists({ places: [], cameras: [], tags: [], people: [] }); // the page also works without them
     });
   }, [state, onError]);
   return lists;
@@ -291,12 +303,14 @@ interface SuggestionsProps {
   overview: Overview;
   places: string[];
   tags: string[];
+  people: string[];
   onTag: (tag: string) => void;
+  onPerson: (name: string) => void;
   onPick: (query: string) => void;
   onUnknown: (unknown: Criteria["unknown"]) => void;
 }
 
-function Suggestions({ overview, places, tags, onTag, onPick, onUnknown }: SuggestionsProps) {
+function Suggestions({ overview, places, tags, people, onTag, onPerson, onPick, onUnknown }: SuggestionsProps) {
   const months = overview.months.map(([month]) => month);
   const dated = months.filter((month) => month !== UNDATED);
   const years = [...new Set(dated.map((month) => month.slice(0, 4)))];
@@ -311,6 +325,19 @@ function Suggestions({ overview, places, tags, onTag, onPick, onUnknown }: Sugge
           else onUnknown(name === "Ohne Datum" ? "date" : "conflict");
         }}
       />
+      {overview.faces && (
+        <section class="chips">
+          <h2>Personen</h2>
+          {people.slice(0, 12).map((name) => (
+            <button key={name} type="button" onClick={() => onPerson(name)}>
+              {name}
+            </button>
+          ))}
+          <a class="button" href={PEOPLE}>
+            Alle Personen
+          </a>
+        </section>
+      )}
       <Chips title="Schlagwörter" names={tags} onPick={onTag} />
       {places.length > 0 && (
         <section class="chips">
@@ -323,7 +350,7 @@ function Suggestions({ overview, places, tags, onTag, onPick, onUnknown }: Sugge
       <Chips title="Orte" names={places} onPick={onPick} />
       <Chips title="Jahre" names={years} onPick={onPick} />
       <p class="dim">
-        Die Suche versteht zum Beispiel „August 2027“, „24.12.“, „Winter“ Ordnernamen und Schlagwörter. Wörter
+        Die Suche versteht zum Beispiel „August 2027“, „24.12.“, „Winter“ Ordnernamen, Schlagwörter und Personen. Wörter
         lassen sich kombinieren.
       </p>
     </>

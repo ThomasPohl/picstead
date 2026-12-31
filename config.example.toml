@@ -27,6 +27,16 @@ settle_seconds = 120
 # Nach so vielen Sekunden gilt ein Bild als nicht lesbar.
 image_timeout_seconds = 60
 
+# Suche nach Personen. Die Merkmale der Gesichter bleiben auf diesem Gerät. Vor dem Einschalten
+# einmal "picstead faces" ausführen. Wieder auf false gesetzt, löscht der nächste Lauf sie.
+[faces]
+enabled = false
+# So viele Minuten sucht ein Lauf höchstens, den Rest holen die nächsten nach.
+minutes = 60
+# Ein anderes Modell im Format ONNX, siehe docs/architektur.md, Abschnitt "Personen".
+# recognizer = "/etc/picstead/modell.onnx"
+# same = 0.45
+
 # Jeder Bereich ist ein eigener Ordner. Nur die genannten Konten sehen seine Bilder.
 [[areas]]
 id = "gemeinsam"

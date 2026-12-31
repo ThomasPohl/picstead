@@ -5,7 +5,7 @@ import { PACK_SIZE, type Source } from "./library";
 
 const PAGE = "#suche";
 
-export const EMPTY: Criteria = { q: "", area: "", camera: "", media: "", unknown: "", box: "", album: "", tag: "" };
+export const EMPTY: Criteria = { q: "", area: "", camera: "", media: "", unknown: "", box: "", album: "", tag: "", person: "" };
 
 /** Only what has a value, in a fixed order. Empty if there is nothing to search for. */
 export function parameters(criteria: Criteria): string {
@@ -35,6 +35,7 @@ export function criteriaOf(hash: string): Criteria | null {
     box: found.get("box") ?? "",
     album: found.get("album") ?? "",
     tag: found.get("tag") ?? "",
+    person: found.get("person") ?? "",
     unknown: unknown === "place" || unknown === "date" || unknown === "conflict" ? unknown : "",
   };
 }

@@ -189,6 +189,26 @@ MIGRATIONS = (
     -- Whether the sources of the date contradict each other. See conflicts.py.
     ALTER TABLE timeline ADD COLUMN conflict INTEGER NOT NULL DEFAULT 0
     """,
+    """
+    -- Faces in photos, see nightly/faces.py. Places are parts of 10000 of width and height.
+    -- Each group belongs to one area. Its number is only valid until the next run.
+    CREATE TABLE face (
+        photo TEXT NOT NULL,
+        x INTEGER NOT NULL,
+        y INTEGER NOT NULL,
+        width INTEGER NOT NULL,
+        height INTEGER NOT NULL,
+        quality REAL NOT NULL,
+        number INTEGER NOT NULL,
+        PRIMARY KEY (photo, x, y)
+    ) WITHOUT ROWID;
+    CREATE TABLE similar_group (
+        number INTEGER NOT NULL,
+        other INTEGER NOT NULL,
+        similarity REAL NOT NULL,
+        PRIMARY KEY (number, other)
+    ) WITHOUT ROWID
+    """,
 )
 
 

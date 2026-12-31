@@ -7,8 +7,9 @@ import { mapAddress } from "./map-page";
 import { EMPTY, searchAddress } from "./search";
 import { useEdits } from "./edits-hook";
 import { useNotify } from "./notify";
+import { FaceTile, PersonDialog, usePeopleChange } from "./people-page";
 import { TagDialog, changeTags } from "./tag-dialog";
-import { errorText, fileSize, number, playTime, takenAt } from "./format";
+import { count, errorText, fileSize, number, playTime, takenAt } from "./format";
 
 const SOURCES: Record<string, string> = {
   hand: "Von Hand",
@@ -56,6 +57,60 @@ export function InfoSheet({ photo, onClose, onChanged }: Props) {
       {info === "failed" && <p>Die Angaben lassen sich gerade nicht laden.</p>}
       {info && info !== "failed" && <Details photo={photo} info={info} onChanged={onChanged} />}
     </section>
+  );
+}
+
+/** Shows who is in the photo and corrects names. The photo stays open. */
+function People({ photo, first }: { photo: Photo; first: Info["faces"] }) {
+  const [faces, setFaces] = useState(first);
+  const [asking, setAsking] = useState<Info["faces"][number] | null>(null);
+  const [known, setKnown] = useState<string[]>([]);
+  const { busy, change } = usePeopleChange();
+
+  function ask(face: Info["faces"][number]) {
+    setAsking(face);
+    // Without the list, a name can still be typed.
+    api.suggestions().then(({ people }) => setKnown(people), () => {});
+  }
+
+  async function name({ id, whole }: Info["faces"][number], name: string | null) {
+    const text = name ? `Das ist ${name}.` : "Dieses Gesicht hat keinen Namen.";
+    // "Nobody" only means this face, because the others are not in sight.
+    const all = whole && name !== null;
+    // Loading the page again would close the photo.
+    const reload = () => void api.info(photo).then((info) => setFaces(info.faces), () => {});
+    if (await change({ faces: [id], whole: all, name }, text, reload)) setAsking(null);
+  }
+
+  return (
+    <>
+      <dt>Personen</dt>
+      <dd class="persons">
+        {faces.map((face) => (
+          <button key={face.id} type="button" onClick={() => ask(face)}>
+            <FaceTile id={face.id} />
+            {face.name ?? "Name?"}
+          </button>
+        ))}
+      </dd>
+      {asking && (
+        <PersonDialog
+          title="Wer ist das?"
+          faces={[asking.id]}
+          first={[]}
+          known={known.filter((name) => name !== asking.name)}
+          hint={
+            asking.whole && asking.others
+              ? `Der Name gilt auch für ${count(asking.others, "andere Aufnahme", "andere Aufnahmen")} mit diesem Gesicht.`
+              : "Der Name gilt nur für dieses Bild."
+          }
+          nobody="Kein Name"
+          busy={busy}
+          onName={(chosen) => void name(asking, chosen)}
+          onClose={() => setAsking(null)}
+        />
+      )}
+    </>
   );
 }
 
@@ -187,6 +242,7 @@ function Details({ photo, info, onChanged }: DetailsProps) {
           />
         )}
       </dd>
+      {info.faces.length > 0 && <People photo={photo} first={info.faces} />}
       <Tags photo={photo} first={info.tags} />
       {info.albums.length > 0 && <dt>{info.albums.length > 1 ? "Alben" : "Album"}</dt>}
       {info.albums.map(({ id, name }) => (

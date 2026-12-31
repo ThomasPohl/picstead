@@ -172,6 +172,19 @@ sudo systemctl start picstead
 
 Das klappt auch nach einer Neuinstallation, sobald ein Lauf alle Fotos eingelesen hat: Picstead findet die Fotos über Pfad und Inhalt wieder. Der bisherige Stand bleibt als `changes-replaced-….db` im Ordner des Dienstes. Die Konten müssen nach einer Neuinstallation neu angelegt werden.
 
+## Personen finden
+
+Ausgeschaltet, bis man es selbst einschaltet. Der Lauf sucht dann in den Vorschaubildern nach Gesichtern und legt ähnliche zusammen. Namen vergibt man in der App unter „Suche“, „Alle Personen“. Bilder und Merkmale verlassen den Pi nicht.
+
+```sh
+picstead faces                       # lädt einmal die Modelle, etwa 40 MB
+sudoedit /etc/picstead/config.toml   # enabled = true im Abschnitt [faces]
+sudo systemctl restart picstead
+picstead run
+```
+
+Fehlt der Abschnitt `[faces]` noch, ihn aus `config.example.toml` übernehmen. Ein Lauf sucht höchstens eine Stunde, große Sammlungen brauchen mehrere Nächte. Mit `enabled = false` löscht der nächste Lauf alle Merkmale. Die vergebenen Namen bleiben und gelten wieder, wenn man die Suche erneut einschaltet.
+
 ## Sichern
 
 Vorschaubilder lassen sich neu erzeugen. Konten, Konfiguration, Bildnummern und alles von Hand Eingegebene, zum Beispiel Favoriten, dagegen nicht.

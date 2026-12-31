@@ -22,6 +22,7 @@ from picstead.service import (
     duplicates,
     memories,
     originals,
+    people,
     review,
     search,
     stacks,
@@ -100,6 +101,43 @@ class TagChange(BaseModel):
         if not (text := clean_name(tag)):
             raise ValueError("Empty")
         return text
+
+
+FaceId = Annotated[str, Field(pattern=r"^[0-9A-Za-z-]{1,64}-\d{1,5}-\d{1,5}$")]
+PersonName = Annotated[str, Field(max_length=people.MAX_LENGTH)]
+
+
+class PeopleChange(BaseModel):
+    """Exactly one of: name faces, rename a person, take a person off photos, or undo."""
+
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    faces: list[FaceId] = Field([], max_length=people.MAX_FACES)
+    # All similar faces get the name too.
+    whole: bool = False
+    # None says that this is nobody to remember.
+    name: PersonName | None = None
+    # The current name of a person
+    person: PersonName | None = None
+    # These photos do not show the person.
+    photos: list[Annotated[str, Field(max_length=64)]] = Field([], max_length=MAX_PHOTOS)
+    undo: str | None = Field(None, pattern=r"^[0-9a-f]{32}$")
+
+    @field_validator("name", "person")
+    @classmethod
+    def clean(cls, name: str | None) -> str | None:
+        if name is not None and not (name := clean_name(name)):
+            raise ValueError("Empty")
+        return name
+
+    @model_validator(mode="after")
+    def complete(self) -> Self:
+        if sum((bool(self.faces), self.person is not None, self.undo is not None)) != 1:
+            raise ValueError("Exactly one way is needed")
+        if self.person is not None and bool(self.photos) == bool(self.name):
+            raise ValueError("A person needs either a new name or photos")
+        if self.photos and self.person is None:
+            raise ValueError("Photos need a person")
+        return self
 
 
 class DateChange(BaseModel):
@@ -274,6 +312,7 @@ def create_app(config: Config) -> FastAPI:
         run = snapshot.execute("SELECT max(id) FROM run").fetchone()[0]
         return f"{run}-{changes.view_version(snapshot)}"
 
+    faces = people.Cache()
     newest_stacks: tuple[str, stacks.Stacks] = ("", stacks.Stacks())
 
     def current_stacks(snapshot: sqlite3.Connection) -> stacks.Stacks:
@@ -316,6 +355,7 @@ def create_app(config: Config) -> FastAPI:
             ],
             "months": timeline.months(snapshot, current_stacks(snapshot), ids) if snapshot else [],
             "run": run,
+            "faces": config.faces is not None,
             "logCopy": log_copy and {"at": log_copy.finished_at, "failed": log_copy.failed},
         }
 
@@ -369,6 +409,7 @@ def create_app(config: Config) -> FastAPI:
             "places": search.places(snapshot, ids) if snapshot else [],
             "cameras": search.cameras(snapshot, ids) if snapshot else [],
             "tags": tags.names(snapshot, ids) if snapshot else [],
+            "people": people.names(snapshot, faces.get(snapshot), ids) if snapshot else [],
         }
 
     @app.get("/api/search")
@@ -383,14 +424,19 @@ def create_app(config: Config) -> FastAPI:
         box: Annotated[str | None, Query(pattern=_BOX)] = None,
         album: Annotated[str | None, Query(max_length=50)] = None,
         tag: Annotated[str | None, Query(max_length=tags.MAX_LENGTH)] = None,
+        person: Annotated[str | None, Query(max_length=people.MAX_LENGTH)] = None,
     ) -> dict[str, Any]:
         if snapshot is None:
             raise HTTPException(404, "Nothing indexed yet")
         corners = tuple(float(part) for part in box.split(",")) if box else None
+        known, ids = faces.get(snapshot), area_ids(current)
+        showing = people.photos_of(known, ids, person) if person else None
         filters = search.Filters(
-            area, camera, media, unknown, cast(search.Box | None, corners), album, tag
+            area, camera, media, unknown, cast(search.Box | None, corners), album, tag, showing
         )
-        total, photos = search.find(snapshot, area_ids(current), q, filters)
+        total, photos = search.find(
+            snapshot, ids, q, filters, lambda word: people.photos_like(known, ids, word)
+        )
         return {
             "run": current_state(snapshot),
             "total": total,
@@ -489,6 +535,54 @@ def create_app(config: Config) -> FastAPI:
                 field=body.field,
                 value=body.value,
             )
+
+    @app.get("/api/people")
+    def all_people(current: SignedIn, snapshot: Library) -> dict[str, Any]:
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        return {
+            "enabled": config.faces is not None,
+            **people.overview(snapshot, faces.get(snapshot), area_ids(current)),
+        }
+
+    @app.post("/api/people", status_code=204)
+    def change_people(
+        body: PeopleChange,
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> None:
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        ids = area_ids(current)
+        if body.undo:
+            people.undo(log, ids, id=body.id, user=current.user, change=body.undo)
+            return
+        known = faces.get(snapshot)
+        if body.person is None:
+            wanted = [known.faces.get(face) for face in dict.fromkeys(body.faces)]
+            chosen = [face for face in wanted if face and face.area in ids]
+            if len(chosen) != len(wanted):
+                raise HTTPException(404, "Unknown face")
+            entries = people.name_faces(known, chosen, body.name, body.whole)
+        elif body.name:
+            entries = people.rename(known, ids, body.person, body.name)
+        else:
+            entries = people.not_this(known, ids, set(body.photos), body.person)
+        people.save(log, snapshot, id=body.id, user=current.user, entries=entries)
+
+    @app.get("/api/faces/{face}")
+    def face_tile(face: FaceId, current: SignedIn, snapshot: Library) -> Response:
+        found = snapshot and faces.get(snapshot).faces.get(face)
+        if not snapshot or not found or found.area not in area_ids(current):
+            raise HTTPException(404, "Unknown face")
+        sha256 = timeline.content_of(snapshot, [found.area], found.photo)
+        content = sha256 and previews.preview(sha256)
+        if not content:
+            raise HTTPException(404, "No preview")
+        # A face keeps its address only as long as it stays at the same place.
+        headers = {"Cache-Control": "private, max-age=86400", "Vary": "Cookie"}
+        return Response(people.tile(content, found), media_type="image/jpeg", headers=headers)
 
     @app.post("/api/tags")
     def change_tag(
@@ -642,9 +736,9 @@ def create_app(config: Config) -> FastAPI:
         photo: Annotated[str, Path(max_length=64)], current: SignedIn, snapshot: Library
     ) -> dict[str, Any]:
         found = snapshot and originals.describe(snapshot, config.areas_for(current.user), photo)
-        if not found:
+        if not found or snapshot is None:
             raise HTTPException(404, "Unknown photo")
-        return found
+        return {**found, "faces": people.in_photo(faces.get(snapshot), photo)}
 
     if config.web_dir is not None:
         app.mount("/", StaticFiles(directory=config.web_dir, html=True))

@@ -1,12 +1,13 @@
-"""Search by date, place, folder name and tag.
+"""Search by date, place, folder name, tag and person.
 
 Every word has to match, but a word may be several things at once: "Mai" is a
 month and the start of "Mainz", and "Sommer" is a season and part of "Sommerfest".
 """
 
+import json
 import re
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -52,6 +53,8 @@ class Filters:
     box: Box | None = None
     album: str | None = None
     tag: str | None = None
+    # Photos that show the wanted person
+    photos: Sequence[str] | None = None
 
     def conditions(self) -> list[Condition]:
         found: list[Condition] = []
@@ -70,6 +73,8 @@ class Filters:
         if self.tag:
             sql = "timeline.id IN (SELECT photo FROM log.photo_tag WHERE key = ?)"
             found.append((sql, [key_of(self.tag)]))
+        if self.photos is not None:
+            found.append(_among(self.photos))
         if self.album:
             sql = """(timeline.album = ? OR timeline.id IN (SELECT photo FROM log.own_album_photo
                 JOIN log.own_album ON own_album.id = album
@@ -88,9 +93,13 @@ def find(
     areas: Sequence[str],
     query: str,
     filters: Filters = Filters(),
+    people: Callable[[str], Sequence[str]] | None = None,
 ) -> tuple[int, list[sqlite3.Row]]:
-    """Number of matches and the newest of them. Without any condition, nothing is found."""
-    conditions = parse(query) + filters.conditions()
+    """Number of matches and the newest of them. Without any condition, nothing is found.
+
+    `people` names the photos of all people with a name that starts with a word.
+    """
+    conditions = parse(query, people) + filters.conditions()
     if not conditions:
         return 0, []
     marks = ", ".join("?" * len(areas))
@@ -147,7 +156,7 @@ def cameras(snapshot: sqlite3.Connection, areas: Sequence[str]) -> list[str]:
     return [row["camera"] for row in rows]
 
 
-def parse(query: str) -> list[Condition]:
+def parse(query: str, people: Callable[[str], Sequence[str]] | None = None) -> list[Condition]:
     """Translate a query to SQL conditions. Input only ever ends up in the values."""
     text = query[:MAX_LENGTH].casefold()
     for umlaut, letters in (("ä", "ae"), ("ö", "oe"), ("ü", "ue")):
@@ -175,7 +184,10 @@ def parse(query: str) -> list[Condition]:
     words = fold(text).split()
     useful = [word for word in words if word not in _IGNORED]
     # "Die" is also a town in France.
-    conditions += [_word(word) for word in useful or (words if not conditions else [])]
+    conditions += [
+        _word(word, people(word) if people else ())
+        for word in useful or (words if not conditions else [])
+    ]
     return conditions
 
 
@@ -202,7 +214,11 @@ def _months(word: str) -> tuple[int, ...]:
     return tuple(number for number, name in enumerate(_MONTHS, 1) if name.startswith(word))
 
 
-def _word(word: str) -> Condition:
+def _among(photos: Sequence[str]) -> Condition:
+    return "timeline.id IN (SELECT value FROM json_each(?))", [json.dumps(list(photos))]
+
+
+def _word(word: str, photos: Sequence[str]) -> Condition:
     sql = """instr(folders, ?) > 0
         OR timeline.place IN (SELECT id FROM place WHERE instr(search, ?) > 0)
         OR timeline.id IN (SELECT photo FROM log.photo_tag WHERE instr(search, ?) > 0)"""
@@ -213,6 +229,10 @@ def _word(word: str) -> Condition:
     if word in ("favorit", "favoriten"):
         sql += """ OR timeline.id IN
             (SELECT photo FROM log.edit WHERE field = 'favorite' AND value = 1)"""
+    if photos:
+        among, found = _among(photos)
+        sql += f" OR {among}"
+        values += found
     if months := _months(word):
         sql += f" OR substr(taken_at, 6, 2) IN ({', '.join('?' * len(months))})"
         values += [f"{month:02}" for month in months]

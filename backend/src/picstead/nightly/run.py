@@ -17,7 +17,17 @@ from pathlib import Path, PurePosixPath
 from picstead.config import Area, Config
 from picstead.database import transaction
 from picstead.library import open_library, publish
-from picstead.nightly import analyzer, dates, live, places, sharpness, stacks, versions, videos
+from picstead.nightly import (
+    analyzer,
+    dates,
+    faces,
+    live,
+    places,
+    sharpness,
+    stacks,
+    versions,
+    videos,
+)
 from picstead.nightly.analyzer import Facts
 from picstead.nightly.identity import Known, match
 from picstead.nightly.scan import Found, fingerprint, list_area
@@ -103,6 +113,7 @@ def _run(
     stacks.build(connection, previews)
     versions.find_all(connection, previews, deadline)
     sharpness.measure_all(connection, previews, deadline)
+    faces.update(connection, config, previews, deadline)
     connection.execute(
         "UPDATE run SET finished_at = ?, state = ?, report = ? WHERE id = ?",
         (_now(), state, json.dumps(report), run_id),

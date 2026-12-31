@@ -33,6 +33,20 @@ class Area:
 
 
 @dataclass(frozen=True)
+class Faces:
+    """Search for people. Without a recognizer of its own, the standard model is used."""
+
+    minutes: int = 60  # per run
+    recognizer: Path | None = None
+    # Least similarity of two faces of the same person, 0 for the default
+    same: float = 0.0
+    # Pixels go into the own model as (value - mean) / scale.
+    mean: float = 0.0
+    scale: float = 1.0
+    bgr: bool = False
+
+
+@dataclass(frozen=True)
 class Config:
     library_dir: Path
     service_dir: Path
@@ -44,6 +58,7 @@ class Config:
     log_copy_dir: Path | None = None
     settle_seconds: int = 120
     image_timeout_seconds: int = 60
+    faces: Faces | None = None
 
     def areas_for(self, user: str) -> tuple[Area, ...]:
         return tuple(area for area in self.areas if normalize_user(user) in area.members)
@@ -93,6 +108,7 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
     storage = _Table("storage", root.take("storage", dict))
     server = _Table("server", root.take("server", dict, {}))
     run = _Table("run", root.take("run", dict, {}))
+    faces = _Table("faces", root.take("faces", dict, {}))
     area_tables = root.take("areas", list)
     root.done()
 
@@ -112,12 +128,29 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
         log_copy_dir=path(log_copy) if log_copy else None,
         settle_seconds=run.take("settle_seconds", int, 120),
         image_timeout_seconds=run.take("image_timeout_seconds", int, 60),
+        faces=_parse_faces(faces, path),
         areas=tuple(_parse_area(_Table("areas", item), path) for item in area_tables),
     )
-    for table in (storage, server, run):
+    for table in (storage, server, run, faces):
         table.done()
     _check(config)
     return config
+
+
+def _parse_faces(table: _Table, path: Any) -> Faces | None:
+    enabled = table.take("enabled", bool, False)
+    recognizer = table.take("recognizer", str, "")
+    faces = Faces(
+        minutes=table.take("minutes", int, 60),
+        recognizer=path(recognizer) if recognizer else None,
+        same=table.take("same", float, 0.0),
+        mean=table.take("mean", float, 0.0),
+        scale=table.take("scale", float, 1.0),
+        bgr=table.take("bgr", bool, False),
+    )
+    if faces.minutes < 1 or not 0 <= faces.same < 1 or faces.scale <= 0:
+        raise ConfigError("Numbers in [faces] are out of range")
+    return faces if enabled else None
 
 
 def _parse_area(table: _Table, path: Any) -> Area:

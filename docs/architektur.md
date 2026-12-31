@@ -133,6 +133,29 @@ Ist `storage.log_copy` gesetzt, kopiert der Dienst die Datei höchstens einmal j
 - Die freie Suche findet Schlagwörter wie Orte, also auch mit den ersten Buchstaben. Der Filter `tag=` verlangt genau dieses eine.
 - Vorschläge nennen nur Schlagwörter aus Bereichen, die jemand sehen darf.
 
+## Personen
+
+Die Suche nach Personen ist ausgeschaltet, bis `[faces]` in der Konfiguration sie einschaltet. Der Code dafür wird vorher nicht geladen, seine Bibliotheken sind ein eigener Zusatz (`--extra faces`).
+
+- **Lauf:** `nightly/faces.py` sucht in den großen Vorschaubildern neuer Inhalte nach Gesichtern, höchstens `minutes` je Lauf. Danach gruppiert er je Bereich neu, damit ein privater Bereich nie in einen gemeinsamen wirkt.
+- **Merkmale** stehen nur in `faces.db`. Der Dienst öffnet die Datei nie, und sie gehört nicht zum veröffentlichten Stand. Dort stehen nur Rechtecke und Nummern der Gruppen. Beim Ausschalten löscht der nächste Lauf die Datei.
+- **Namen** gehören zu den Handangaben. Protokoll ist `face_change`, der aktuelle Stand `face_label`, siehe `service/people.py`. Ein Eintrag verweist auf eine Stelle in einem Bild und nicht auf Merkmale oder Gruppen, deshalb übersteht er ein anderes Modell.
+- Ein Name gilt für die ganze Gruppe oder nur für ein Gesicht. Der Eintrag für ein einzelnes Gesicht hat Vorrang. „Niemand“ ist ein leerer Name.
+- Eine Person ist, wie ein Schlagwort, nur ihr Name. Zwei Gruppen mit demselben Namen sind eine Person.
+
+### Ein anderes Modell
+
+Das Modell zum Vergleichen ist austauschbar. Es muss im Format ONNX vorliegen, ein ausgerichtetes Gesicht als `1 × 3 × 112 × 112` annehmen und eine Reihe von Zahlen liefern. So rechnen SFace, ArcFace und verwandte Modelle.
+
+| Einstellung in `[faces]` | Bedeutung |
+| --- | --- |
+| `recognizer` | Pfad der Datei, lesbar für den Lauf |
+| `same` | Ab dieser Ähnlichkeit (0 bis 1) gelten Gesichter als gleich. Jedes Modell braucht einen eigenen Wert. |
+| `mean`, `scale` | Das Modell erhält `(Farbwert - mean) / scale`. |
+| `bgr` | `true`, wenn es Blau vor Rot erwartet |
+
+Nach einem Wechsel verwirft der Lauf alle Merkmale und sucht neu. Die Namen bleiben.
+
 ## Datum von Hand
 
 `/api/dates` legt das Aufnahmedatum für bis zu 500 Bilder fest, siehe `service/taken.py`. Möglich sind ein eingegebenes Datum, die Angabe einer bestimmten Quelle, etwa des Ordnernamens, und die Rückkehr zur automatischen Wahl.

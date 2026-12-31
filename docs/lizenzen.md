@@ -11,6 +11,8 @@ Picstead steht unter Apache-2.0. Das Repository enthält keinen fremden Code, di
 | Pillow | MIT-CMU | Ja |
 | pi-heif | BSD-3-Clause, enthält libheif und libde265 unter LGPL-3.0 | Ja, als austauschbare, getrennt installierte Bibliothek |
 | geonamescache | MIT, enthält Daten von GeoNames unter CC BY 4.0 | Ja, mit Namensnennung |
+| ONNX Runtime, nur für Personen | MIT | Ja |
+| NumPy, nur für Personen | BSD-3-Clause, enthält OpenBLAS (BSD) und Laufzeitbibliotheken von GCC mit deren Ausnahme für fertige Programme | Ja |
 | Preact | MIT | Ja |
 
 Wer Picstead später als fertiges Paket mit allen Bibliotheken weitergibt, muss die Bedingungen der LGPL erfüllen und die Lizenztexte beilegen.
@@ -22,6 +24,17 @@ Die Orte stammen von [GeoNames](https://www.geonames.org/) unter [CC BY 4.0](htt
 ## Kartendaten
 
 Grenzen, Seen und Orte in `web/src/data/map.json` stammen ebenfalls aus Natural Earth und sind gemeinfrei.
+
+## Modelle für Gesichter
+
+`picstead faces` lädt zwei Modelle aus [OpenCV Zoo](https://github.com/opencv/opencv_zoo) und prüft ihre Prüfsummen. Sie liegen nicht im Repository.
+
+| Modell | Aufgabe | Lizenz |
+| --- | --- | --- |
+| YuNet | Gesichter finden | MIT |
+| SFace | Gesichter vergleichen | Apache-2.0 |
+
+Beide Lizenzen gelten für die Modelldateien selbst. Die Bilder, mit denen sie trainiert wurden, haben eigene Bedingungen. Die bekannten Modelle von InsightFace sind nur für nicht kommerzielle Forschung freigegeben, Picstead liefert und lädt sie deshalb nicht. Wer ein eigenes Modell einträgt, prüft dessen Lizenz selbst.
 
 ## HEIC
 

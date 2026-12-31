@@ -1,6 +1,6 @@
 /** What people changed by hand. Shown at once, while the service still saves it. */
 
-import { type AlbumChange, ApiError, type DateRequest, type Edit, type EditField, MOST_PHOTOS, type TakenSource, api } from "./api";
+import { type AlbumChange, ApiError, type DateRequest, type Edit, type EditField, MOST_PHOTOS, type PeopleRequest, type TakenSource, api } from "./api";
 
 export const UNCHANGED: Edit = { favorite: 0, rotation: 0 };
 const ATTEMPTS = 3;
@@ -94,6 +94,22 @@ export class Edits {
       });
     }
     return changed;
+  }
+
+  /** Returns how to take it back. As with tags, pages only notice after collectionsChanged. */
+  async changePeople(change: PeopleRequest): Promise<() => Promise<void>> {
+    const { photos = [] } = "photos" in change ? change : {};
+    const parts = photos.length ? chunks(photos).map((part) => ({ ...change, photos: part })) : [change];
+    const done: string[] = [];
+    const save = (body: PeopleRequest) =>
+      this.enqueue(async (id) => {
+        await api.changePeople({ id, ...body });
+        done.push(id);
+      });
+    for (const part of parts) await save(part);
+    return async () => {
+      for (const id of [...done].reverse()) await save({ undo: id });
+    };
   }
 
   collectionsChanged() {

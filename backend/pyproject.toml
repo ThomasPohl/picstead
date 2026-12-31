@@ -13,6 +13,13 @@ dependencies = [
     "geonamescache>=3.0",
 ]
 
+[project.optional-dependencies]
+# To find people, see docs/lizenzen.md
+faces = [
+    "numpy>=2.0",
+    "onnxruntime>=1.32",
+]
+
 [project.scripts]
 picstead = "picstead.cli:main"
 
@@ -20,6 +27,8 @@ picstead = "picstead.cli:main"
 dev = [
     "httpx2>=2.18",
     "mypy>=2.5",
+    "numpy>=2.0",
+    "onnxruntime>=1.32",
     "pytest>=9.2",
     "ruff>=0.17",
 ]
@@ -51,7 +60,7 @@ strict = true
 files = ["src", "tests"]
 
 [[tool.mypy.overrides]]
-module = ["geonamescache.*", "pi_heif.*", "pillow_heif.*"]
+module = ["geonamescache.*", "onnxruntime.*", "pi_heif.*", "pillow_heif.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

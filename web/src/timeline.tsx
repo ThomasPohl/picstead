@@ -51,9 +51,11 @@ interface Props {
   album?: Album | null | undefined;
   /** Only where all photos have this tag */
   tag?: string | undefined;
+  /** Only where all photos show this person */
+  person?: string | undefined;
 }
 
-export function Timeline({ months, library, position, onProblem, stack, album, tag }: Props) {
+export function Timeline({ months, library, position, onProblem, stack, album, tag, person }: Props) {
   const list = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [zoom, setZoom] = useState(storedZoom);
@@ -220,6 +222,7 @@ export function Timeline({ months, library, position, onProblem, stack, album, t
             photos={[...selected.values()]}
             album={album}
             tag={tag}
+            person={person}
             onDone={() => setSelected(null)}
             onChanged={onProblem}
           />,

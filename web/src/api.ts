@@ -5,6 +5,8 @@ export interface Overview {
   areas: { id: string; name: string; images: number; videos: number }[];
   /** Months such as "2027-08" with their number of photos, newest first */
   months: [month: string, count: number][];
+  /** Whether the nightly run looks for people */
+  faces: boolean;
   /** The copy of everything entered by hand. null if none is set up. */
   logCopy: { at: string | null; failed: boolean } | null;
   /**
@@ -56,6 +58,8 @@ export interface Criteria {
   album: string;
   /** Exactly this tag, in any case */
   tag: string;
+  /** Exactly this name, in any case */
+  person: string;
   /** Part of the map: west, south, east and north in degrees */
   box: string;
 }
@@ -95,6 +99,34 @@ export interface AlbumChange {
   /** At most MOST_PHOTOS */
   photos?: string[];
 }
+
+/** Similar faces without a name */
+export interface FaceGroup {
+  photos: number;
+  /** The best ones */
+  faces: string[];
+  /** Names of people that look similar */
+  similar: string[];
+}
+
+export interface PeopleResult {
+  enabled: boolean;
+  /** Those with the most photos first */
+  people: { name: string; photos: number; face: string }[];
+  /** Number of all groups */
+  total: number;
+  /** The largest ones */
+  groups: FaceGroup[];
+}
+
+export type PeopleRequest =
+  /** null for a name says that this is nobody to remember. */
+  | { faces: string[]; whole: boolean; name: string | null }
+  | { person: string; name: string }
+  /** These photos do not show the person. */
+  | { person: string; photos: string[] }
+  /** The number of an earlier request */
+  | { undo: string };
 
 /** What may name the date of a photo */
 export type TakenSource = "exif" | "video" | "filename" | "container" | "folder" | "file";
@@ -158,6 +190,15 @@ export interface Info {
   takenSource: string | null;
   albums: { id: string; name: string }[];
   tags: string[];
+  /** From left to right */
+  faces: {
+    id: string;
+    name: string | null;
+    /** A name should count for all similar faces. */
+    whole: boolean;
+    /** Number of other photos with similar faces */
+    others: number;
+  }[];
   claims: Claim[];
 }
 
@@ -240,6 +281,11 @@ async function request(
   return response;
 }
 
+/** A square picture of a face */
+export function faceUrl(id: string): string {
+  return `/api/faces/${encodeURIComponent(id)}`;
+}
+
 export function previewUrl([id]: Photo): string {
   return `/api/photos/${encodeURIComponent(id)}/preview`;
 }
@@ -282,7 +328,7 @@ export const api = {
   albums: async (): Promise<{ run: string; albums: Album[] }> =>
     (await request("GET", "albums")).json(),
   /** Towns and cameras with photos, the most frequent ones first, and all tags by name */
-  suggestions: async (): Promise<{ places: string[]; cameras: string[]; tags: string[] }> =>
+  suggestions: async (): Promise<{ places: string[]; cameras: string[]; tags: string[]; people: string[] }> =>
     (await request("GET", "suggestions")).json(),
   /** Only photos with changes and only values other than 0 */
   edits: async (): Promise<Record<string, Partial<Edit>>> =>
@@ -293,6 +339,10 @@ export const api = {
   /** The same change for many photos. Even the last copy may go to the trash. */
   changeMany: async (change: Omit<Change, "photo"> & { photos: string[] }): Promise<void> => {
     await request("POST", "changes/many", { body: change });
+  },
+  people: async (): Promise<PeopleResult> => (await request("GET", "people")).json(),
+  changePeople: async (change: { id: string } & PeopleRequest): Promise<void> => {
+    await request("POST", "people", { body: change });
   },
   /** Returns the photos that did not have the tag before, or did have it. */
   changeTag: async (change: {

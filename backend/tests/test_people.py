@@ -1,0 +1,294 @@
+import hashlib
+import random
+from collections.abc import Callable
+from contextlib import closing
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from picstead.config import Config, ConfigError, Faces, parse_config
+from picstead.nightly import faces
+from picstead.nightly.clusters import cluster, similar_groups
+from picstead.nightly.facemodel import Face, _similarity, overlap
+from picstead.nightly.run import run
+from picstead.service import accounts
+from picstead.service.app import create_app
+
+from .conftest import GUARD, PASSWORD, Library, sign_in
+
+ANNA, BEN, STRANGER = (220, 40, 40), (40, 40, 220), (40, 200, 40)
+_DIRECTIONS = {ANNA: 0, BEN: 1, STRANGER: 2}
+
+
+class ColorFinder:
+    """Takes a half of a picture in a certain color for the face of a person."""
+
+    def __init__(self, move: float = 0.0) -> None:
+        self.move = move
+
+    def find(self, image: Image.Image, min_size: float) -> list[Face]:
+        found = []
+        for side in (0, 1):
+            left = image.width // 2 * side
+            half = image.crop((left, 0, left + image.width // 2, image.height))
+            color = half.convert("RGB").resize((1, 1)).getpixel((0, 0))
+            assert isinstance(color, tuple)
+            for known, direction in _DIRECTIONS.items():
+                if max(abs(a - b) for a, b in zip(color, known, strict=True)) < 12:
+                    features = np.zeros(8, np.float32)
+                    features[direction] = 1
+                    box = (side / 2 + 0.1 + self.move, 0.2, 0.3, 0.6)
+                    found.append(Face(box, 0.9, 100 + image.width / 100, features))
+        return found
+
+
+def use(monkeypatch: pytest.MonkeyPatch, name: str = "a", move: float = 0.0) -> None:
+    def load(*_: object) -> tuple[str, float, Callable[[], ColorFinder]]:
+        return name, 0.5, lambda: ColorFinder(move)
+
+    monkeypatch.setattr(faces, "_load", load)
+
+
+def picture(path: Path, left: tuple[int, int, int], right: tuple[int, int, int]) -> None:
+    path.parent.mkdir(exist_ok=True)
+    image = Image.new("RGB", (400, 200), left)
+    image.paste(right, (200, 0, 400, 200))
+    # Different contents, so that these are no duplicates
+    image.putpixel((0, 0), tuple(hashlib.sha256(str(path).encode()).digest()[:3]))
+    image.save(path)
+
+
+@pytest.fixture
+def album(library: Library, monkeypatch: pytest.MonkeyPatch) -> Library:
+    use(monkeypatch)
+    shared = library.photos / "gemeinsam" / "Leute"
+    black = (0, 0, 0)
+    for number in range(4):
+        picture(shared / f"a{number}.png", ANNA, black)
+        picture(shared / f"b{number}.png", black, BEN)
+    picture(shared / "both.png", ANNA, BEN)
+    picture(shared / "once.png", STRANGER, black)
+    for number in range(3):
+        picture(library.photos / "privat-anna" / f"p{number}.png", ANNA, black)
+    config = replace(library.config, faces=Faces())
+    run(config)
+    return replace(library, config=config)
+
+
+def open_app(config: Config) -> TestClient:
+    with closing(accounts.open_accounts(config.service_dir)) as connection:
+        for user in ("anna", "ben"):
+            if user not in accounts.list_users(connection):
+                accounts.add_user(connection, user, PASSWORD)
+    return TestClient(create_app(config), base_url="https://testserver", headers=GUARD)
+
+
+def change(client: TestClient, **how: Any) -> str:
+    id = random.randbytes(16).hex()
+    answer = client.post("/api/people", json={"id": id, **how})
+    assert answer.status_code == 204, answer.text
+    return id
+
+
+def people(client: TestClient) -> dict[str, int]:
+    found = client.get("/api/people").json()["people"]
+    return {person["name"]: person["photos"] for person in found}
+
+
+def groups(client: TestClient) -> list[dict[str, Any]]:
+    found: list[dict[str, Any]] = client.get("/api/people").json()["groups"]
+    return found
+
+
+def showing(client: TestClient, **parameters: str) -> int:
+    return int(client.get("/api/search", params=parameters).json()["total"])
+
+
+def test_names_for_groups(album: Library) -> None:
+    with open_app(album.config) as client:
+        sign_in(client, "ben")
+        first, second = groups(client)
+        assert (first["photos"], second["photos"]) == (5, 5)
+        assert client.get(f"/api/faces/{first['faces'][0]}").headers["Content-Type"] == "image/jpeg"
+
+        change(client, faces=first["faces"][:2], whole=True, name=" Oma  Käthe")
+        assert people(client) == {"Oma Käthe": 5}
+        assert len(groups(client)) == 1
+        assert showing(client, person="oma käthe") == 5
+        assert showing(client, q="kaethe") == 5
+        assert showing(client, q="käthe", person="Ben") == 0
+        assert client.get("/api/suggestions").json()["people"] == ["Oma Käthe"]
+
+        hidden = change(client, faces=second["faces"], whole=True)
+        assert groups(client) == []
+        change(client, undo=hidden)
+        [again] = groups(client)
+        assert again["photos"] == 5
+
+        change(client, faces=again["faces"][:1], whole=True, name="Opa")
+        renamed = change(client, person="opa", name="Ben")
+        assert people(client) == {"Ben": 5, "Oma Käthe": 5}
+        # A second name for the group replaces the first one.
+        change(client, faces=second["faces"][-1:], whole=True, name="Uwe")
+        assert people(client) == {"Oma Käthe": 5, "Uwe": 5}
+        assert renamed
+
+
+def test_corrections_count_for_one_photo(album: Library) -> None:
+    with open_app(album.config) as client:
+        sign_in(client, "ben")
+        for group, name in zip(groups(client), ("Eins", "Zwei"), strict=True):
+            change(client, faces=group["faces"], whole=True, name=name)
+        photos = {
+            photo[0]: client.get(f"/api/photos/{photo[0]}/info").json()
+            for photo in client.get("/api/search", params={"person": "Eins"}).json()["photos"]
+        }
+        [(photo, info)] = [item for item in photos.items() if item[1]["name"] == "both.png"]
+        assert {face["name"] for face in info["faces"]} == {"Eins", "Zwei"}
+        assert not any(face["whole"] for face in info["faces"])
+
+        wrong = change(client, person="Eins", photos=[photo])
+        assert people(client) == {"Eins": 4, "Zwei": 5}
+        assert showing(client, person="Eins") == 4
+        [face] = [
+            face
+            for face in client.get(f"/api/photos/{photo}/info").json()["faces"]
+            if face["name"] is None
+        ]
+        change(client, faces=[face["id"]], name="Drei")
+        assert people(client) == {"Drei": 1, "Eins": 4, "Zwei": 5}
+        change(client, undo=wrong)
+        assert people(client) == {"Eins": 5, "Zwei": 5}
+
+
+def test_private_faces_stay_private(album: Library) -> None:
+    with open_app(album.config) as client:
+        sign_in(client, "anna")
+        assert sorted(group["photos"] for group in groups(client)) == [3, 5, 5]
+        [private] = [group for group in groups(client) if group["photos"] == 3]
+        change(client, faces=private["faces"], whole=True, name="Geheim")
+
+        sign_in(client, "ben")
+        assert people(client) == {}
+        assert showing(client, person="Geheim") == showing(client, q="geheim") == 0
+        face = private["faces"][0]
+        assert client.get(f"/api/faces/{face}").status_code == 404
+        body = {"id": random.randbytes(16).hex(), "faces": [face], "name": "X"}
+        assert client.post("/api/people", json=body).status_code == 404
+        # The name of somebody else's person changes nothing.
+        change(client, person="Geheim", name="X")
+        sign_in(client, "anna")
+        assert people(client) == {"Geheim": 3}
+
+
+def test_changes_are_checked(album: Library) -> None:
+    with open_app(album.config) as client:
+        sign_in(client, "ben")
+        face = groups(client)[0]["faces"][0]
+        wrong: list[dict[str, Any]] = [
+            {},
+            {"name": "X"},
+            {"faces": [face], "name": " "},
+            {"faces": [face], "person": "X", "name": "Y"},
+            {"person": "X"},
+            {"person": "X", "name": "Y", "photos": ["a"]},
+            {"faces": ["../../x-1-1"], "name": "X"},
+            {"faces": [face], "name": "X", "id": "short"},
+        ]
+        for body in wrong:
+            answer = client.post("/api/people", json={"id": "0" * 32, **body})
+            assert answer.status_code == 422, body
+
+
+def test_names_survive_another_model(album: Library, monkeypatch: pytest.MonkeyPatch) -> None:
+    config = album.config
+    with open_app(config) as client:
+        sign_in(client, "ben")
+        first, second = groups(client)
+        change(client, faces=first["faces"][:1], whole=True, name="Eins")
+        change(client, faces=second["faces"][:1], whole=True, name="Zwei")
+        use(monkeypatch, "b", move=0.03)
+        run(config)
+        assert people(client) == {"Eins": 5, "Zwei": 5}
+        # Although the entry belongs to a slightly different place
+        change(client, person="Eins", name="Drei")
+        assert people(client) == {"Drei": 5, "Zwei": 5}
+
+
+def test_switched_off(album: Library) -> None:
+    assert (album.config.library_dir / faces.DATABASE).exists()
+    config = replace(album.config, faces=None)
+    run(config)
+    assert not (album.config.library_dir / faces.DATABASE).exists()
+    with open_app(config) as client:
+        sign_in(client, "ben")
+        answer = client.get("/api/people").json()
+        assert answer == {"enabled": False, "people": [], "total": 0, "groups": []}
+
+
+def test_a_missing_model_does_not_stop_the_run(library: Library) -> None:
+    assert run(replace(library.config, faces=Faces())) == "ok"
+
+
+def test_only_the_expected_models_are_stored(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with pytest.raises(faces.ModelError):
+        faces.download(tmp_path, get=lambda _: b"something else")
+    assert list((tmp_path / faces.MODELS).iterdir()) == []
+    for name in ("_DETECTOR", "_RECOGNIZER"):
+        path = f"x/{name}.onnx"
+        monkeypatch.setattr(faces, name, (path, hashlib.sha256(name.encode()).hexdigest()))
+    assert faces.download(tmp_path, get=lambda url: Path(url).stem.encode()) == 2
+    assert faces.download(tmp_path, get=lambda _: b"") == 0
+
+
+def test_settings() -> None:
+    raw: dict[str, Any] = {
+        "storage": {"library": "l", "service": "s"},
+        "areas": [{"id": "a", "name": "A", "path": "p", "members": []}],
+    }
+    base = Path.cwd()
+    assert parse_config(raw, base).faces is None
+    assert parse_config({**raw, "faces": {"enabled": True}}, base).faces == Faces()
+    own = {"enabled": True, "recognizer": "m.onnx", "same": 0.4, "mean": 127.5, "scale": 127.5}
+    assert parse_config({**raw, "faces": own}, base).faces == Faces(
+        recognizer=base / "m.onnx", same=0.4, mean=127.5, scale=127.5
+    )
+    for wrong in ({"minutes": 0}, {"same": 1.5}, {"scale": 0.0}, {"model": "x"}):
+        with pytest.raises(ConfigError):
+            parse_config({**raw, "faces": wrong}, base)
+
+
+def test_groups_of_similar_faces() -> None:
+    rng = np.random.default_rng(1)
+
+    def unit(rows: Any) -> Any:
+        return (rows / np.linalg.norm(rows, axis=1, keepdims=True)).astype(np.float32)
+
+    centers = unit(rng.normal(size=(6, 128)))
+    true = np.repeat(np.arange(6), 50)
+    features = unit(centers[true] + 0.8 * unit(rng.normal(size=(300, 128))))
+    order = rng.permutation(300)
+    found = cluster(features[order], 0.45)
+    pairs = set(zip(found, true[order].tolist(), strict=True))
+    assert len(pairs) == len(set(found)) == 6
+    assert cluster(features[:0], 0.45) == []
+    assert cluster(features[:1], 0.45) == [0]
+
+    near = unit(np.stack([centers[0], centers[0] + 1.5 * centers[1], centers[2]]))
+    assert [pair[:2] for pair in similar_groups(near, [5, 7, 9], 0.3, 2)] == [(5, 7), (7, 5)]
+
+
+def test_faces_are_turned_upright() -> None:
+    source = np.array([[0, 0], [10, 0], [5, 5], [0, 10], [10, 10]], np.float32)
+    turned = np.stack([20 - 2 * source[:, 1], 30 + 2 * source[:, 0]], 1).astype(np.float32)
+    matrix = _similarity(source, turned)
+    assert np.allclose(matrix, [[0, -2, 20], [2, 0, 30]], atol=1e-4)
+    assert overlap((0, 0, 2, 2), (1, 0, 2, 2)) == pytest.approx(1 / 3)
+    assert overlap((0, 0, 1, 1), (2, 2, 1, 1)) == 0

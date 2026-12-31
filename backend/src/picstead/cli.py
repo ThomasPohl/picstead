@@ -1,4 +1,4 @@
-"""Command line: `picstead serve`, `run`, `user`, `restore` and `testdata`."""
+"""Command line: `picstead serve`, `run`, `faces`, `user`, `restore` and `testdata`."""
 
 import argparse
 import getpass
@@ -24,6 +24,8 @@ def _parser() -> argparse.ArgumentParser:
         "--accept-missing", action="store_true", help="continue although many photos are gone"
     )
 
+    commands.add_parser("faces", help="download the models that find people")
+
     user = commands.add_parser("user", help="manage accounts")
     actions = user.add_subparsers(dest="action", required=True)
     actions.add_parser("list")
@@ -45,13 +47,15 @@ def _parser() -> argparse.ArgumentParser:
 def main(arguments: list[str] | None = None) -> int:
     options = _parser().parse_args(arguments)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    # Imports are local so that the service never loads image libraries.
+    # Imports are local so that the service starts without image libraries.
     try:
         match options.command:
             case "serve":
                 return _serve(options)
             case "run":
                 return _run(options)
+            case "faces":
+                return _faces(options)
             case "user":
                 return _user(options)
             case "restore":
@@ -90,6 +94,20 @@ def _run(options: argparse.Namespace) -> int:
     except RunError as error:
         return _fail(error)
     return 1 if state == "failed" else 0
+
+
+def _faces(options: argparse.Namespace) -> int:
+    from picstead.nightly.faces import ModelError, download
+
+    config = load_config(options.config)
+    try:
+        new = download(config.library_dir)
+    except (ModelError, OSError) as error:
+        return _fail(error)
+    print("The models are ready." if new else "The models were already there.")
+    if not config.faces:
+        print("Note: Set enabled = true in the section [faces] of the configuration.")
+    return 0
 
 
 def _user(options: argparse.Namespace) -> int:

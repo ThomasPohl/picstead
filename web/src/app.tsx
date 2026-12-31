@@ -10,6 +10,7 @@ import { useLibrary } from "./library-hook";
 import { MapPage, isMap } from "./map-page";
 import { Memories, useMemories } from "./memories";
 import { Notices } from "./notify";
+import { PEOPLE, PeoplePage } from "./people-page";
 import { ReviewPage, reviewOf } from "./review-page";
 import { criteriaOf, searchAddress } from "./search";
 import { Search } from "./search-page";
@@ -173,6 +174,8 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
         <CleanupPage state={run} onChanged={onRefresh} onError={onError} />
       ) : page === ALBUMS ? (
         <AlbumsPage overview={overview} onError={onError} />
+      ) : page === PEOPLE ? (
+        <PeoplePage state={run} onError={onError} />
       ) : review ? (
         <ReviewPage
           key={review}
@@ -193,7 +196,7 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
         />
       ) : criteriaOf(page) ? (
         <Search
-          key={criteriaOf(page)?.album}
+          key={`${criteriaOf(page)?.album}/${criteriaOf(page)?.person}`}
           overview={overview}
           onOutdated={onRefresh}
           onError={onError}
