@@ -64,9 +64,16 @@ jobs:
         with:
           node-version: 22
       - run: shellcheck deploy/install.sh deploy/picstead deploy/test.sh
+      # The runner lists a temporary disk for /mnt that does not always exist.
+      # The nightly run would rightly refuse to start without it.
+      - run: |
+          systemctl status mnt.mount --no-pager || true
+          grep /mnt /etc/fstab || true
+          sudo sed -i '\#[[:space:]]/mnt[[:space:]]#d' /etc/fstab
+          sudo systemctl daemon-reload
       - run: deploy/install.sh
       - run: deploy/test.sh
-      - run: journalctl --no-pager -u picstead -u picstead-run
+      - run: journalctl --no-pager -u picstead -u picstead-run -u "mnt*.mount"
         if: failure()
 
   web:
