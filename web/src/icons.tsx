@@ -25,6 +25,17 @@ export function Info() {
   );
 }
 
+export function Stack() {
+  return (
+    <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true">
+      <g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+        <rect x="3" y="7" width="14" height="14" rx="2" />
+        <path d="M7.5 3H19a2 2 0 0 1 2 2v11.5" stroke-linecap="round" />
+      </g>
+    </svg>
+  );
+}
+
 export function Play() {
   return (
     <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true">

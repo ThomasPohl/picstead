@@ -35,6 +35,11 @@ export function photoDate(photo: Photo): string {
   return takenAt(photo[1]);
 }
 
+/** How long ago a year is */
+export function yearsAgo(years: number): string {
+  return years === 1 ? "Vor einem Jahr" : `Vor ${years} Jahren`;
+}
+
 /** 75 seconds become "1:15" */
 export function playTime(seconds: number): string {
   const whole = Math.max(1, Math.round(seconds));
@@ -54,7 +59,8 @@ export function photoName(photo: Photo): string {
   const [, , color, isVideo] = photo;
   const kind = isVideo ? "Video" : color ? "Bild" : "Nicht lesbares Bild";
   const length = photo[7] ? ` von ${playTime(photo[7])} Minuten` : "";
-  return `${kind}${length}, ${photoDate(photo)}`;
+  const stack = photo[8] ? `, Stapel mit ${photo[8]} Bildern` : "";
+  return `${kind}${length}, ${photoDate(photo)}${stack}`;
 }
 
 export function dateTime(iso: string): string {

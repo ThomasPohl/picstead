@@ -23,6 +23,8 @@ export type Photo = [
   place: string | null,
   /** Length of a video in seconds */
   duration: number | null,
+  /** Number of photos in the stack below this one. 0 without a stack and outside the timeline. */
+  stack: number,
 ];
 
 export interface Year {
@@ -52,13 +54,23 @@ export interface SearchResult {
   photos: Photo[];
 }
 
+/** All photos of a stack */
+export interface StackResult {
+  run: string;
+  /** null if the photo stands alone */
+  cover: string | null;
+  /** Newest first */
+  photos: Photo[];
+}
+
 export interface Edit {
   favorite: number;
   /** Clockwise in degrees, in addition to what the photo itself says */
   rotation: number;
 }
 
-export type EditField = keyof Edit | "trash";
+/** "cover" and "split" correct stacks, see backend/service/stacks.py. */
+export type EditField = keyof Edit | "trash" | "cover" | "split";
 
 export interface Change {
   /** 32 random hexadecimal digits */
@@ -191,6 +203,14 @@ export const api = {
   },
   info: async ([id]: Photo): Promise<Info> =>
     (await request("GET", `photos/${encodeURIComponent(id)}/info`)).json(),
+  stack: async (photo: string): Promise<StackResult> =>
+    (await request("GET", `photos/${encodeURIComponent(photo)}/stack`)).json(),
+  /** One photo for each earlier year with photos of the same day */
+  memories: async (
+    today: string,
+    signal: AbortSignal,
+  ): Promise<{ run: string; years: { year: number; photo: string }[] }> =>
+    (await request("GET", `memories?today=${today}`, { signal })).json(),
   /** Status 200 if the original can be shown. Asks for a single byte only. */
   originalStatus: async (photo: Photo): Promise<number> => {
     try {

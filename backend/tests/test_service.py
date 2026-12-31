@@ -12,6 +12,7 @@ from picstead.nightly.run import run
 from picstead.previews import PreviewStore
 from picstead.service import accounts, changes, duplicates, timeline
 from picstead.service.app import COOKIE, create_app
+from picstead.service.stacks import Stacks
 from picstead.service.throttle import Throttle
 
 from .conftest import GUARD, PASSWORD, Library, connect_with_log, sign_in
@@ -26,6 +27,8 @@ def test_everything_needs_a_sign_in(client: TestClient) -> None:
         "/api/photos/x/preview",
         "/api/photos/x/original",
         "/api/photos/x/info",
+        "/api/photos/x/stack",
+        "/api/memories?today=2027-08-03",
     )
     for path in paths:
         assert client.get(path).status_code == 401
@@ -51,7 +54,8 @@ def test_users_only_see_their_areas(client: TestClient, library: Library) -> Non
     skipped = ("other", "ignored")
     entries = [e for e in library.manifest() if e["case"] not in skipped]
     assert shared["images"] + shared["videos"] + 2 == len(entries)
-    assert sum(count for _, count in overview["months"]) == len(entries)
+    # A series of four and a copy next to its original are stacks with one cover each.
+    assert sum(count for _, count in overview["months"]) == len(entries) - 4
 
 
 def unpack(data: bytes) -> list[bytes]:
@@ -214,7 +218,8 @@ def test_trash_hides_copies_but_never_the_last_one(client: TestClient, library: 
     assert after["run"]["id"] != before["run"]["id"]  # tells the app to load everything anew
     images = [sum(area["images"] for area in state["areas"]) for state in (before, after)]
     assert images[0] - images[1] == len(copies)
-    assert sum(n for _, n in before["months"]) - sum(n for _, n in after["months"]) == len(copies)
+    remaining = client.get("/api/search?q=1990 bis 2030").json()["photos"]
+    assert not {photo[0] for photo in remaining} & set(copies)
     year = client.get(f"/api/years/{groups[0][0]['takenAt'][:4]}").json()
     assert not {photo[0] for photo in year["photos"]} & set(copies)
     found = client.get("/api/search?media=image").json()
@@ -294,7 +299,8 @@ def test_outdated_packs_are_refused(client: TestClient, library: Library) -> Non
     run(library.config)
     sign_in(client, "ben")
     before = client.get("/api/years/2027").json()
-    (library.photos / "gemeinsam/Eingang/IMG_kopie.JPG").unlink()
+    [inbox] = [entry for entry in library.manifest() if entry["case"] == "inbox"]
+    (library.photos / inbox["path"]).unlink()
     run(library.config)
     after = client.get("/api/years/2027").json()
     assert (before["run"], after["run"]) == ("1-0", "2-0")
@@ -313,10 +319,11 @@ def test_long_months_are_split(library: Library) -> None:
     filled.close()
     changes.open_changes(library.config.service_dir).close()
     connection = connect_with_log(library.config.library_dir, library.config.service_dir)
-    packs = timeline.year(connection, ["a"], "2027")["packs"]
+    packs = timeline.year(connection, Stacks(), ["a"], "2027")["packs"]
     store = PreviewStore(library.config.library_dir)
     sizes = [
-        len(timeline.pack(connection, store, ["a"], "2027-08", number, version) or b"") // 4
+        len(timeline.pack(connection, store, Stacks(), ["a"], "2027-08", number, version) or b"")
+        // 4
         for number, version in enumerate(packs["2027-08"])
     ]
     connection.close()

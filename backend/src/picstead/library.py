@@ -123,6 +123,15 @@ MIGRATIONS = (
     ALTER TABLE file ADD COLUMN playable INTEGER;
     ALTER TABLE timeline ADD COLUMN duration REAL
     """,
+    """
+    -- Rough shape of an image as 64 bits, to find similar ones. See nightly/stacks.py.
+    ALTER TABLE file ADD COLUMN look TEXT;
+    -- Photos of the same moment. A stack is named after its first photo.
+    CREATE TABLE stack (
+        photo TEXT PRIMARY KEY,
+        stack TEXT NOT NULL
+    ) WITHOUT ROWID
+    """,
 )
 
 
@@ -137,11 +146,9 @@ def publish(connection: sqlite3.Connection, folder: Path, run_id: int) -> None:
         connection.execute("DELETE FROM timeline")
         connection.execute(
             """INSERT INTO timeline (area, taken_at, id, sha256, media, color, width, height,
-                place, folders, camera, taken_source,
-                duration)
+                place, folders, camera, taken_source, duration)
             SELECT area, taken_at, id, file.sha256, media, color, width, height,
-                place, folder_text(path), camera, taken_source,
-                duration
+                place, folder_text(path), camera, taken_source, duration
             FROM photo JOIN file USING (area, path) WHERE missing_since IS NULL"""
         )
     snapshots = folder / SNAPSHOTS

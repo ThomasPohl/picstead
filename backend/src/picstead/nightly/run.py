@@ -17,7 +17,7 @@ from pathlib import Path, PurePosixPath
 from picstead.config import Area, Config
 from picstead.database import transaction
 from picstead.library import open_library, publish
-from picstead.nightly import analyzer, dates, places, videos
+from picstead.nightly import analyzer, dates, places, stacks, videos
 from picstead.nightly.analyzer import Facts
 from picstead.nightly.identity import Known, match
 from picstead.nightly.scan import Found, fingerprint, list_area
@@ -98,6 +98,7 @@ def _run(
             log.info("Area %s after %.0f s: %s", area.id, seconds, dict(counts))
 
     places.look_up(connection)
+    stacks.build(connection, previews)
     connection.execute(
         "UPDATE run SET finished_at = ?, state = ?, report = ? WHERE id = ?",
         (_now(), state, json.dumps(report), run_id),

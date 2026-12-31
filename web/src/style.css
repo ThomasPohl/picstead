@@ -162,6 +162,64 @@ button.round {
 main.photos {
   max-width: none;
   padding-inline: 0;
+  /* memories.tsx keeps the position itself, because Safari does not. */
+  overflow-anchor: none;
+}
+
+main.photos > .message {
+  margin-inline: 16px;
+  padding-inline: 18px 6px;
+}
+
+.memories {
+  padding-top: 8px;
+}
+
+.memories h2 {
+  margin: 0 16px 8px;
+}
+
+.memories ul {
+  display: flex;
+  gap: 10px;
+  padding: 0 16px 4px;
+  overflow-x: auto;
+}
+
+.memories li {
+  flex: none;
+  border: 0;
+}
+
+.memories a {
+  position: relative;
+  display: block;
+  width: 140px;
+  height: 140px;
+  overflow: hidden;
+  border-radius: 14px;
+  color: #fff;
+  text-decoration: none;
+}
+
+.memories img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.memories span {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 24px 10px 8px;
+  background: linear-gradient(transparent, rgb(0 0 0 / 75%));
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.memories small {
+  font-weight: 400;
 }
 
 main.photos > header,
@@ -395,6 +453,19 @@ input[type="radio"] {
   text-shadow: 0 0 3px rgb(0 0 0 / 90%);
 }
 
+.cell em {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #fff;
+  filter: drop-shadow(0 0 2px rgb(0 0 0 / 80%));
+  font-size: 14px;
+  font-style: normal;
+}
+
 .cell i {
   position: absolute;
   bottom: 6px;
@@ -553,7 +624,22 @@ input[type="radio"] {
   background: rgb(0 0 0 / 60%);
 }
 
+.bar .choices {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.bar .choices button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .tools {
+  flex-wrap: wrap;
   inset: auto 0 0;
   justify-content: space-around;
   padding: 8px 12px max(8px, env(safe-area-inset-bottom));

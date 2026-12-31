@@ -115,11 +115,24 @@ Die App zeigt eine Änderung sofort und nimmt sie zurück, wenn sie sich nicht s
 - **Der Papierkorb ist nur eine Markierung.** Der Dienst blendet markierte Bilder überall aus. Die Datei bleibt an ihrem Ort, bis es ein Backup und das Verschieben durch den nächtlichen Lauf gibt.
 - **Die letzte Kopie bleibt sichtbar.** Der Dienst lehnt es ab, sie in den Papierkorb zu legen.
 - **Abfragen nach Bildern nutzen die Sicht `visible`**, nicht die Tabelle `timeline`. Nur so bleibt der Papierkorb ausgeblendet.
-- Der Stand, den die App vergleicht, besteht aus der Nummer des Laufs und der letzten Änderung am Papierkorb. Ändert er sich, lädt die App neu.
+- Der Stand, den die App vergleicht, besteht aus der Nummer des Laufs und der letzten Änderung an Papierkorb oder Stapeln. Ändert er sich, lädt die App neu.
+
+## Stapel
+
+Der Lauf fasst Bilder desselben Moments zusammen, zum Beispiel eine Serie. Die Zeitachse zeigt davon nur das Titelbild. Suche und „Aufräumen“ zeigen weiter jedes Bild.
+
+- **Zeit und Aussehen zählen:** Die Bilder stammen von derselben Kamera, liegen höchstens 20 Sekunden auseinander und sehen sich ähnlich. Dafür vergleicht `nightly/stacks.py` je Bild 64 Bit, berechnet aus der Kachel, und die Durchschnittsfarbe. Die Grenzwerte sind nur mit künstlichen Bildern erprobt.
+- **Ein Stapel bleibt in seinem Bereich** und ist nur eine Ansicht. Dateien ändern sich nicht.
+- **Korrekturen gehören zu Bildern, nicht zu Stapeln.** `cover` wählt das Titelbild, `split` beginnt bei einem Bild einen neuen Stapel. Auflösen heißt, bei jedem Bild zu trennen. So bleiben Korrekturen gültig, wenn ein späterer Lauf andere Bilder findet.
+- Ohne Auswahl ist das älteste Bild das Titelbild.
+
+## An diesem Tag
+
+`/api/memories?today=` nennt für jedes frühere Jahr ein Bild vom selben Kalendertag, Favoriten zuerst. Das Datum schickt die App, weil ihre Zeitzone zählt. Bilder, deren Datum nur aus dem Dateidatum stammt, bleiben außen vor.
 
 ## Was noch fehlt
 
 - Papierkorb auf dem Datenspeicher, Leeren von Hand frühestens nach 30 Tagen
-- Ähnliche Bilder erkennen. Bisher zählen nur exakte Kopien.
+- Verkleinerte oder umgewandelte Kopien beim Aufräumen erkennen. Bisher zählen dort nur exakte Kopien.
 - Laufende Kopie des Änderungsprotokolls auf den Datenspeicher
 - Zusammengehörige Dateien wie Bild und Video eines Live Photos erkennen

@@ -53,7 +53,7 @@ export class Edits {
       try {
         await send(photo, field, value);
         this.saves++;
-        if (field !== "trash") {
+        if (field === "favorite" || field === "rotation") {
           this.saved.set(photo, { ...(this.saved.get(photo) ?? UNCHANGED), [field]: value });
         }
       } finally {

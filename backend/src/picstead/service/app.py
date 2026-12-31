@@ -4,6 +4,7 @@ import sqlite3
 import threading
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import asynccontextmanager
+from datetime import date
 from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response
@@ -14,7 +15,16 @@ from pydantic import BaseModel, Field
 from picstead.config import Config, normalize_user
 from picstead.library import open_snapshot
 from picstead.previews import PreviewStore
-from picstead.service import accounts, changes, duplicates, originals, search, timeline
+from picstead.service import (
+    accounts,
+    changes,
+    duplicates,
+    memories,
+    originals,
+    search,
+    stacks,
+    timeline,
+)
 from picstead.service.accounts import Session
 from picstead.service.throttle import Throttle
 
@@ -170,7 +180,19 @@ def create_app(config: Config) -> FastAPI:
     def current_state(snapshot: sqlite3.Connection) -> str:
         """Changes with everything that adds or hides photos. The app then loads them anew."""
         run = snapshot.execute("SELECT max(id) FROM run").fetchone()[0]
-        return f"{run}-{changes.trash_version(snapshot)}"
+        return f"{run}-{changes.view_version(snapshot)}"
+
+    newest_stacks: tuple[str, stacks.Stacks] = ("", stacks.Stacks())
+
+    def current_stacks(snapshot: sqlite3.Connection) -> stacks.Stacks:
+        """Loading takes a moment, so they are kept until something changes."""
+        nonlocal newest_stacks
+        state = current_state(snapshot)
+        known, found = newest_stacks
+        if known != state:
+            found = stacks.load(snapshot)
+            newest_stacks = (state, found)
+        return found
 
     @app.get("/api/overview")
     def overview(current: SignedIn, snapshot: Library) -> dict[str, Any]:
@@ -200,7 +222,7 @@ def create_app(config: Config) -> FastAPI:
                 }
                 for area in config.areas_for(current.user)
             ],
-            "months": timeline.months(snapshot, ids) if snapshot is not None else [],
+            "months": timeline.months(snapshot, current_stacks(snapshot), ids) if snapshot else [],
             "run": run,
         }
 
@@ -210,7 +232,8 @@ def create_app(config: Config) -> FastAPI:
     ) -> dict[str, Any]:
         if snapshot is None:
             raise HTTPException(404, "Nothing indexed yet")
-        return {"run": current_state(snapshot), **timeline.year(snapshot, area_ids(current), year)}
+        found = timeline.year(snapshot, current_stacks(snapshot), area_ids(current), year)
+        return {"run": current_state(snapshot), **found}
 
     @app.get("/api/packs/{month}/{number}/{version}")
     def pack(
@@ -221,11 +244,21 @@ def create_app(config: Config) -> FastAPI:
         snapshot: Library,
     ) -> Response:
         content = snapshot and timeline.pack(
-            snapshot, previews, area_ids(current), month, number, version
+            snapshot, previews, current_stacks(snapshot), area_ids(current), month, number, version
         )
         if content is None:
             raise HTTPException(409, "The index has changed")
         return Response(content, media_type="application/octet-stream", headers=FOREVER)
+
+    @app.get("/api/memories")
+    def earlier_years(today: date, current: SignedIn, snapshot: Library) -> dict[str, Any]:
+        """The app sends the date, because its time zone counts."""
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        return {
+            "run": current_state(snapshot),
+            "years": memories.find(snapshot, area_ids(current), today),
+        }
 
     @app.get("/api/suggestions")
     def suggestions(current: SignedIn, snapshot: Library) -> dict[str, list[str]]:
@@ -346,6 +379,23 @@ def create_app(config: Config) -> FastAPI:
             raise HTTPException(404, "Nothing a browser could show")
         headers = {"Cache-Control": "private, max-age=3600", "Vary": "Cookie"}
         return FileResponse(source.path, media_type=source.type, headers=headers)
+
+    @app.get("/api/photos/{photo}/stack")
+    def stack(
+        photo: Annotated[str, Path(max_length=64)], current: SignedIn, snapshot: Library
+    ) -> dict[str, Any]:
+        """All photos of the stack to which a photo belongs."""
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        all_stacks = current_stacks(snapshot)
+        found = stacks.photos(snapshot, all_stacks, area_ids(current), photo)
+        if not found:
+            raise HTTPException(404, "Unknown photo")
+        return {
+            "run": current_state(snapshot),
+            "cover": all_stacks.cover_of.get(photo),
+            "photos": timeline.compact(found),
+        }
 
     @app.get("/api/photos/{photo}/info")
     def info(

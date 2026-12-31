@@ -13,11 +13,12 @@ from itertools import groupby
 from typing import Any
 
 from picstead.previews import PreviewStore
+from picstead.service.stacks import Stacks
 
 PACK_SIZE = 100
 
 
-def compact(photos: Sequence[sqlite3.Row]) -> list[list[Any]]:
+def compact(photos: Sequence[sqlite3.Row], stacks: Stacks | None = None) -> list[list[Any]]:
     """The form in which the app receives photos. Must match `Photo` in api.ts."""
     return [
         [
@@ -29,28 +30,34 @@ def compact(photos: Sequence[sqlite3.Row]) -> list[list[Any]]:
             row["height"],
             row["place_name"],
             row["duration"],
+            stacks.size(row["id"]) if stacks else 0,
         ]
         for row in photos
     ]
 
 
-def months(snapshot: sqlite3.Connection, areas: Sequence[str]) -> list[tuple[str, int]]:
+def months(
+    snapshot: sqlite3.Connection, stacks: Stacks, areas: Sequence[str]
+) -> list[tuple[str, int]]:
     rows = snapshot.execute(
         f"""SELECT substr(taken_at, 1, 7) AS month, count(*) FROM visible
         WHERE area IN ({_marks(areas)}) GROUP BY month ORDER BY month DESC""",  # noqa: S608
         areas,
     )
-    return [(row[0], row[1]) for row in rows]
+    counts = [(row[0], row[1] - sum(stacks.months[area, row[0]] for area in areas)) for row in rows]
+    return [(month, count) for month, count in counts if count]
 
 
-def year(snapshot: sqlite3.Connection, areas: Sequence[str], value: str) -> dict[str, Any]:
+def year(
+    snapshot: sqlite3.Connection, stacks: Stacks, areas: Sequence[str], value: str
+) -> dict[str, Any]:
     """Photos as compact rows, newest first.
 
-    [id, time, color, is video, width, height, place, duration in seconds]
+    [id, time, color, is video, width, height, place, duration in seconds, size of stack]
     """
-    photos = _photos(snapshot, areas, value)
+    photos = _photos(snapshot, stacks, areas, value)
     return {
-        "photos": compact(photos),
+        "photos": compact(photos, stacks),
         "packs": {
             month: [_version(pack) for pack in _batches(list(rows))]
             for month, rows in groupby(photos, key=lambda row: str(row["taken_at"])[:7])
@@ -61,6 +68,7 @@ def year(snapshot: sqlite3.Connection, areas: Sequence[str], value: str) -> dict
 def pack(
     snapshot: sqlite3.Connection,
     previews: PreviewStore,
+    stacks: Stacks,
     areas: Sequence[str],
     month: str,
     number: int,
@@ -70,7 +78,7 @@ def pack(
 
     Without the check, a new snapshot could put a tile next to the wrong photo.
     """
-    batches = _batches(_photos(snapshot, areas, month))
+    batches = _batches(_photos(snapshot, stacks, areas, month))
     if number >= len(batches) or _version(batches[number]) != version:
         return None
     return _pack(previews, batches[number])
@@ -104,15 +112,19 @@ def content_of(snapshot: sqlite3.Connection, areas: Sequence[str], photo: str) -
     return str(row["sha256"]) if row else None
 
 
-def _photos(snapshot: sqlite3.Connection, areas: Sequence[str], period: str) -> list[sqlite3.Row]:
+def _photos(
+    snapshot: sqlite3.Connection, stacks: Stacks, areas: Sequence[str], period: str
+) -> list[sqlite3.Row]:
+    """Without those that lie below the cover of a stack."""
     # "~" sorts after every character of a date, so this finds all times in the period.
-    return snapshot.execute(
+    rows = snapshot.execute(
         f"""SELECT timeline.*, place.name AS place_name
         FROM visible AS timeline LEFT JOIN place ON place.id = timeline.place
         WHERE area IN ({_marks(areas)}) AND taken_at BETWEEN ? AND ?
         ORDER BY taken_at DESC, id DESC""",  # noqa: S608
         (*areas, period, f"{period}~"),
-    ).fetchall()
+    )
+    return [row for row in rows if row["id"] not in stacks.hidden]
 
 
 def _batches(photos: list[sqlite3.Row]) -> list[list[sqlite3.Row]]:

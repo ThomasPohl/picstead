@@ -3,11 +3,12 @@ import type { EditField } from "./api";
 import { useEdits } from "./edits-hook";
 import { photoDate, photoName } from "./format";
 import { Gestures } from "./gestures";
-import { Heart, Info, Rotate } from "./icons";
+import { Heart, Info, Rotate, Stack } from "./icons";
 import { InfoSheet } from "./info";
 import { type Layout, type Position, neighbor } from "./layout";
 import type { Library } from "./library";
 import { Slide, needsOriginal, sizeOf } from "./slide";
+import { type StackTools, stackAddress } from "./stack-page";
 import { type Size, fit } from "./zoom";
 
 const SLIDE_GAP = 16;
@@ -23,9 +24,10 @@ interface Props {
   onClose: () => void;
   /** A photo could not be loaded. The session may have ended. */
   onProblem: () => void;
+  stack?: StackTools | undefined;
 }
 
-export function Viewer({ layout, library, position, onMove, onClose, onProblem }: Props) {
+export function Viewer({ layout, library, position, onMove, onClose, onProblem, stack }: Props) {
   const dialog = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -240,6 +242,30 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem }
         </p>
       </div>
       <div class="bar tools">
+        {photo && photo[8] > 0 && (
+          <div class="choices">
+            {/* Replaces the entry of this view, so that "back" leads to the timeline. */}
+            <button type="button" onClick={() => location.replace(stackAddress(photo[0]))}>
+              <Stack /> Stapel mit {photo[8]} Bildern
+            </button>
+          </div>
+        )}
+        {photo && stack && (
+          <div class="choices">
+            {photo[0] === stack.cover ? (
+              <span>Titelbild</span>
+            ) : (
+              <button type="button" onClick={() => stack.onCover(photo[0])}>
+                Als Titelbild
+              </button>
+            )}
+            {photo[0] !== stack.first && (
+              <button type="button" onClick={() => stack.onSplit(photo[0])}>
+                Ab hier abtrennen
+              </button>
+            )}
+          </div>
+        )}
         <button
           type="button"
           class="round"

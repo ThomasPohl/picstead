@@ -41,7 +41,7 @@ export interface Found {
   source: Source;
 }
 
-export function arrange({ run, photos }: SearchResult): Found {
+export function arrange({ run, photos }: Omit<SearchResult, "total">): Found {
   const byMonth = new Map<string, Photo[]>();
   for (const photo of photos) {
     const month = photo[1].slice(0, 7);

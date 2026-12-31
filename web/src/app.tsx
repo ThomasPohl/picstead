@@ -6,8 +6,10 @@ import { dateTime, deviceName, errorText, mediaSummary, runSummary } from "./for
 import { Edits } from "./edits";
 import { EditsContext } from "./edits-hook";
 import { useLibrary } from "./library-hook";
+import { Memories, useMemories } from "./memories";
 import { criteriaOf, searchAddress } from "./search";
 import { Search } from "./search-page";
+import { StackPage, stackOf } from "./stack-page";
 import { Timeline } from "./timeline";
 
 /** After this time in the background, the app looks for new photos. */
@@ -156,17 +158,28 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
     return () => document.removeEventListener("visibilitychange", update);
   }, [onRefresh]);
 
+  const memories = useMemories(run, onError);
+  const stack = stackOf(page);
   if (page === ACCOUNT) return <Account overview={overview} onError={onError} />;
   return (
     <EditsContext.Provider value={edits}>
       {page === CLEANUP ? (
         <CleanupPage state={run} onChanged={onRefresh} onError={onError} />
+      ) : stack !== null ? (
+        <StackPage
+          key={stack}
+          photo={stack}
+          state={run}
+          onChanged={onRefresh}
+          onError={onError}
+        />
       ) : criteriaOf(page) ? (
         <Search overview={overview} onOutdated={onRefresh} onError={onError} />
       ) : (
         <Photos
           overview={overview}
           position={position}
+          memories={memories}
           onOutdated={onRefresh}
           onError={onError}
         />
@@ -178,11 +191,12 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
 interface PhotosProps {
   overview: Overview;
   position: RefObject<number | null>;
+  memories: ReturnType<typeof useMemories>;
   onOutdated: () => Promise<void>;
   onError: (error: unknown) => void;
 }
 
-function Photos({ overview, position, onOutdated, onError }: PhotosProps) {
+function Photos({ overview, position, memories, onOutdated, onError }: PhotosProps) {
   const { months, run } = overview;
   const library = useLibrary(run?.id, api, onOutdated, onError);
 
@@ -203,6 +217,7 @@ function Photos({ overview, position, onOutdated, onError }: PhotosProps) {
       {months.length === 0 && (
         <p class="dim">{run ? "Noch keine Bilder." : runSummary(run)}</p>
       )}
+      {memories && memories.list.length > 0 && <Memories {...memories} />}
       {months.length > 0 && library && (
         <Timeline months={months} library={library} position={position} onProblem={onOutdated} />
       )}

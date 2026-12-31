@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { type Criteria, type Photo, api } from "./api";
 import { EMPTY, arrange, criteriaOf, searchAddress } from "./search";
 
-const photo = (id: string, takenAt: string): Photo => [id, takenAt, "ffffff", 0, 4, 3, null, null];
+const photo = (id: string, takenAt: string): Photo => [id, takenAt, "ffffff", 0, 4, 3, null, null, 0];
 const signal = new AbortController().signal;
 
 afterEach(() => vi.restoreAllMocks());
@@ -27,7 +27,7 @@ test("results are grouped like the library", async () => {
     photo("b", "2027-01-02"),
     photo("c", "2025-12"),
   ];
-  const { months, source } = arrange({ run: "7", total: 152, photos });
+  const { months, source } = arrange({ run: "7", photos });
   expect(months).toEqual([
     ["2027-08", 150],
     ["2027-01", 1],

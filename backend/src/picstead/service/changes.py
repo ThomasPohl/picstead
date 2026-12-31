@@ -15,12 +15,15 @@ from picstead.database import open_database, transaction
 
 DATABASE = "changes.db"
 
+# "cover" and "split" are explained in stacks.py.
 # Rotation is clockwise in degrees, in addition to the one stored in the photo.
-Field = Literal["favorite", "rotation", "trash"]
+Field = Literal["favorite", "rotation", "trash", "cover", "split"]
 ALLOWED: dict[Field, tuple[int, ...]] = {
     "favorite": (0, 1),
     "rotation": (0, 90, 180, 270),
     "trash": (0, 1),
+    "cover": (1,),
+    "split": (0, 1),
 }
 
 MIGRATIONS = (
@@ -115,9 +118,11 @@ def attach(snapshot: sqlite3.Connection, folder: Path) -> None:
     )
 
 
-def trash_version(snapshot: sqlite3.Connection) -> int:
-    """Changes whenever a photo enters or leaves the trash."""
-    row = snapshot.execute("SELECT max(number) FROM log.change WHERE field = 'trash'").fetchone()
+def view_version(snapshot: sqlite3.Connection) -> int:
+    """Grows whenever a change by hand adds photos to the timeline or hides some."""
+    row = snapshot.execute(
+        "SELECT max(number) FROM log.change WHERE field IN ('trash', 'cover', 'split')"
+    ).fetchone()
     return int(row[0] or 0)
 
 
@@ -126,7 +131,8 @@ def edits(snapshot: sqlite3.Connection, areas: Sequence[str]) -> dict[str, dict[
     marks = ", ".join("?" * len(areas))
     rows = snapshot.execute(
         f"""SELECT edit.* FROM log.edit JOIN visible ON visible.id = edit.photo
-        WHERE edit.value != 0 AND visible.area IN ({marks})""",  # noqa: S608
+        WHERE edit.field IN ('favorite', 'rotation') AND edit.value != 0
+            AND visible.area IN ({marks})""",  # noqa: S608
         areas,
     )
     found: dict[str, dict[str, int]] = {}
