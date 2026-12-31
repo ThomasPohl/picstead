@@ -93,7 +93,7 @@ def test_only_the_same_moment_forms_a_stack(photos: Photos) -> None:
     photos.add("f", "12:01:02", look="f" * 16, color="80ff80")  # another color
     photos.add("g", "12:00:01", camera="Compact")
     photos.add("h", "12:00:01", area="b")
-    photos.add("i", "12:00:01", taken_source="file")
+    photos.add("i", "12:00:01", taken_source="folder")
     assert photos.stacks() == ["abc"]
 
 

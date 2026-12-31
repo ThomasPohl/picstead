@@ -1,4 +1,5 @@
 import { useRef, useState } from "preact/hooks";
+import { UNDATED } from "./api";
 import { monthName } from "./format";
 import { type Layout, sectionAt } from "./layout";
 
@@ -79,6 +80,7 @@ export function yearMarks(layout: Layout, range: number, length: number) {
   let year = "";
   for (const section of layout.sections) {
     if (section.month.startsWith(year) && year) continue;
+    if (section.month === UNDATED) break; // the label at the handle says so
     year = section.month.slice(0, 4);
     const y = Math.min(1, section.top / range) * length;
     const last = marks.at(-1);

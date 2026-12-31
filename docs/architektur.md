@@ -26,7 +26,7 @@ Web-App ◀──HTTPS-Proxy──▶ Dienst ◀──nur lesen── veröffent
 - **Jede Datenbank hat genau einen Schreiber.** Der Lauf schreibt die Hauptdatenbank, der Dienst Konten, Anmeldungen und Änderungen von Hand. Beide können deshalb unter getrennten Benutzern laufen.
 - **Ein neuer Stand gilt ganz oder gar nicht.** Der Lauf legt eine vollständige Kopie ab und tauscht danach nur einen Verweis aus. Einen Stand aus einer anderen Version von Picstead ignoriert der Dienst bis zum nächsten Lauf.
 - **Jedes Bild hat eine feste, zufällige Nummer.** Sie bleibt beim Verschieben und Umbenennen erhalten. Exakte Duplikate haben denselben Fingerabdruck, aber verschiedene Nummern.
-- **Jede Angabe behält ihre Quelle.** Für die Aufnahmezeit gilt zuerst EXIF oder die Ortszeit im Video, dann Dateiname, allgemeine Zeitangabe der Videodatei, Ordnername und Dateidatum. Abweichende Werte bleiben in der Tabelle `claim` erhalten.
+- **Jede Angabe behält ihre Quelle.** Für die Aufnahmezeit gilt zuerst EXIF oder die Ortszeit im Video, dann Dateiname, allgemeine Zeitangabe der Videodatei und Ordnername. Das Dateidatum zählt nicht, denn es ist oft nur der Tag des Kopierens. Ohne andere Angabe hat ein Bild kein Datum und steht am Ende der Zeitachse unter „Ohne Datum“. Abweichende Werte bleiben in der Tabelle `claim` erhalten.
 - **Bereiche sind getrennt.** Der Dienst gibt nur Bereiche heraus, in denen das Konto Mitglied ist. Ordner von Bereichen dürfen nicht ineinander liegen, und Verknüpfungen werden nicht verfolgt.
 - **Bilder sind fremde Eingaben.** Sie werden in einem eigenen Prozess geöffnet. Stürzt er ab oder hängt er, wird nur dieses Bild als nicht lesbar vermerkt.
 - **Fehlen plötzlich viele Bilder, hält der Lauf für diesen Bereich an.** Das schützt vor einem nicht verbundenen Ordner. Wer die Bilder wirklich entfernt hat, startet einmal mit `--accept-missing`.
@@ -94,7 +94,7 @@ Die Ortsdaten belegen beim Nachschlagen einige hundert MB Arbeitsspeicher. Der L
 - Datumsangaben gehen als Jahr, Zeitraum, Monat, Tag oder Jahreszeit, zum Beispiel „2024 bis 2026“, „August 2027“, „24.12.“ oder „Winter“.
 - Orte lassen sich auf Deutsch, Englisch und in der Landessprache finden, mit und ohne Umlaute.
 - Bilder ohne GPS-Angabe sind über ihren Ordnernamen zu finden.
-- Dazu kommen Filter für Bereich, Kamera, Art und fehlende Angaben. „Datum unsicher“ heißt, dass nur das Dateidatum bekannt ist.
+- Dazu kommen Filter für Bereich, Kamera, Art und fehlende Angaben. „Ohne Datum“ findet Bilder, deren Aufnahmezeit unbekannt ist.
 
 ## Änderungen von Hand
 
@@ -128,7 +128,7 @@ Der Lauf fasst Bilder desselben Moments zusammen, zum Beispiel eine Serie. Die Z
 
 ## An diesem Tag
 
-`/api/memories?today=` nennt für jedes frühere Jahr ein Bild vom selben Kalendertag, Favoriten zuerst. Das Datum schickt die App, weil ihre Zeitzone zählt. Bilder, deren Datum nur aus dem Dateidatum stammt, bleiben außen vor.
+`/api/memories?today=` nennt für jedes frühere Jahr ein Bild vom selben Kalendertag, Favoriten zuerst. Das Datum schickt die App, weil ihre Zeitzone zählt. Bilder ohne Datum bleiben außen vor.
 
 ## Was noch fehlt
 

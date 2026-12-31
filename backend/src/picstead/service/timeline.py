@@ -12,6 +12,7 @@ from collections.abc import Sequence
 from itertools import groupby
 from typing import Any
 
+from picstead.library import NEWEST_FIRST
 from picstead.previews import PreviewStore
 from picstead.service.stacks import Stacks
 
@@ -121,7 +122,7 @@ def _photos(
         f"""SELECT timeline.*, place.name AS place_name
         FROM visible AS timeline LEFT JOIN place ON place.id = timeline.place
         WHERE area IN ({_marks(areas)}) AND taken_at BETWEEN ? AND ?
-        ORDER BY taken_at DESC, id DESC""",  # noqa: S608
+        ORDER BY {NEWEST_FIRST}""",  # noqa: S608
         (*areas, period, f"{period}~"),
     )
     return [row for row in rows if row["id"] not in stacks.hidden]

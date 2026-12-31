@@ -16,9 +16,7 @@ def find(snapshot: sqlite3.Connection, areas: Sequence[str], today: date) -> lis
                 DESC, media, taken_at, id) AS place
         FROM visible
         WHERE area IN ({marks}) AND color IS NOT NULL
-            AND substr(taken_at, 6, 5) = ? AND taken_at < ?
-            -- Copying files often sets their date, which says nothing about the photo.
-            AND taken_source != 'file'""",  # noqa: S608
+            AND substr(taken_at, 6, 5) = ? AND taken_at < ?""",  # noqa: S608
         (*areas, today.isoformat()[5:], f"{today.year}"),
     )
     found = [{"year": row["year"], "photo": row["id"]} for row in rows if row["place"] == 1]

@@ -1,4 +1,4 @@
-import { ApiError, type Overview, type Photo } from "./api";
+import { ApiError, type Overview, type Photo, UNDATED } from "./api";
 
 export const number = new Intl.NumberFormat("de-DE");
 
@@ -15,6 +15,7 @@ export function mediaSummary({ images, videos }: { images: number; videos: numbe
 
 /** "2027-08" becomes "August 2027" */
 export function monthName(month: string): string {
+  if (month === UNDATED) return "Ohne Datum";
   const [year, number] = month.split("-").map(Number);
   // Noon on the 15th is the same month in every time zone.
   const date = new Date(year ?? 0, (number ?? 1) - 1, 15, 12);

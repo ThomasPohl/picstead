@@ -12,9 +12,13 @@ export interface Overview {
   run: { id: string; finished_at: string; state: "ok" | "partial" | "failed" } | null;
 }
 
+/** Month and time of photos without a known date. Comes after all others. */
+export const UNDATED = "0000-00";
+
 /** Color is null if there is no preview, for example of damaged photos. */
 export type Photo = [
   id: string,
+  /** As precise as its source, or UNDATED */
   takenAt: string,
   color: string | null,
   isVideo: 0 | 1,
@@ -93,7 +97,7 @@ export interface Info {
   place: string | null;
   country: string | null;
   /** Which of the claims about the time counts */
-  takenSource: string;
+  takenSource: string | null;
   claims: Claim[];
 }
 

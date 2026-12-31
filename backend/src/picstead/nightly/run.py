@@ -26,8 +26,9 @@ from picstead.previews import PreviewStore
 
 log = logging.getLogger(__name__)
 
-# Which statement about the time counts unless a person decides otherwise.
-TAKEN_ORDER = ("exif", "video", "filename", "container", "folder", "file")
+# Which statement about the time counts unless a person decides otherwise. The date of the file
+# is only kept as a hint: it changes with every copy.
+TAKEN_ORDER = ("exif", "video", "filename", "container", "folder")
 
 # Marks videos that nobody looked into yet.
 _WITHOUT_FFMPEG = -analyzer.VERSION
@@ -235,7 +236,7 @@ def _store(
         claims["taken_at", "folder"] = value
     modified = datetime.fromtimestamp(item.mtime_ns // 1_000_000_000, UTC).astimezone()
     claims["taken_at", "file"] = modified.replace(tzinfo=None).isoformat()
-    source = next(name for name in TAKEN_ORDER if ("taken_at", name) in claims)
+    source = next((name for name in TAKEN_ORDER if ("taken_at", name) in claims), None)
     examined = item.media == "image" or facts.playable is not None or facts.error
     version = analyzer.VERSION if examined else _WITHOUT_FFMPEG
 
@@ -256,7 +257,7 @@ def _store(
                 item.media,
                 facts.width,
                 facts.height,
-                claims["taken_at", source],
+                claims["taken_at", source] if source else None,
                 source,
                 facts.latitude,
                 facts.longitude,

@@ -10,6 +10,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from picstead.library import NEWEST_FIRST, UNDATED
 from picstead.text import fold
 
 MAX_LENGTH = 100
@@ -57,7 +58,7 @@ class Filters:
         if self.unknown == "place":
             found.append(("coalesce(timeline.place, 0) = 0", []))
         if self.unknown == "date":
-            found.append(("taken_source = 'file'", []))
+            found.append(("taken_at = ?", [UNDATED]))
         return found
 
 
@@ -77,7 +78,7 @@ def find(
     rows = snapshot.execute(
         f"""SELECT timeline.*, place.name AS place_name, count(*) OVER () AS total
         FROM visible AS timeline LEFT JOIN place ON place.id = timeline.place
-        WHERE {where} ORDER BY taken_at DESC, timeline.id DESC LIMIT {MAX_RESULTS}""",  # noqa: S608
+        WHERE {where} ORDER BY {NEWEST_FIRST} LIMIT {MAX_RESULTS}""",  # noqa: S608
         values,
     ).fetchall()
     return (rows[0]["total"] if rows else 0), rows

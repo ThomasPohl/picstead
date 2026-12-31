@@ -67,6 +67,7 @@ function Details({ info }: { info: Info }) {
   return (
     <dl>
       <dt>Aufgenommen</dt>
+      {info.takenSource === null && <dd>Unbekannt</dd>}
       {taken.map(({ source, value }) => (
         <dd key={source} class={source === info.takenSource ? "counts" : "other"}>
           {takenAt(value)}

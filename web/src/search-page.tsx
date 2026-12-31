@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-import { ApiError, type Criteria, type Overview, type SearchResult, api } from "./api";
+import { ApiError, type Criteria, type Overview, type SearchResult, UNDATED, api } from "./api";
 import { count, errorText, number } from "./format";
 import { useLibrary } from "./library-hook";
 import { EMPTY, arrange, criteriaOf, parameters, searchAddress } from "./search";
@@ -94,6 +94,7 @@ export function Search({ overview, onOutdated, onError }: Props) {
           overview={overview}
           places={suggestions.places}
           onPick={(q) => change({ q })}
+          onUndated={() => change({ unknown: "date" })}
         />
       )}
       {wanted && found && found.result.photos.length > 0 && (
@@ -171,7 +172,7 @@ function Filters({ criteria, overview, cameras, onChange }: FiltersProps) {
         value={criteria.unknown}
         options={[
           ["place", "Ohne Ort"],
-          ["date", "Datum unsicher"],
+          ["date", "Ohne Datum"],
         ]}
         onChange={(unknown) => onChange({ unknown })}
       />
@@ -226,13 +227,21 @@ interface SuggestionsProps {
   overview: Overview;
   places: string[];
   onPick: (query: string) => void;
+  onUndated: () => void;
 }
 
-function Suggestions({ overview, places, onPick }: SuggestionsProps) {
-  const years = [...new Set(overview.months.map(([month]) => month.slice(0, 4)))];
+function Suggestions({ overview, places, onPick, onUndated }: SuggestionsProps) {
+  const months = overview.months.map(([month]) => month);
+  const dated = months.filter((month) => month !== UNDATED);
+  const years = [...new Set(dated.map((month) => month.slice(0, 4)))];
+  const undated = dated.length < months.length;
   return (
     <>
-      <Chips title="Sammlungen" names={["Favoriten"]} onPick={onPick} />
+      <Chips
+        title="Sammlungen"
+        names={undated ? ["Favoriten", "Ohne Datum"] : ["Favoriten"]}
+        onPick={(name) => (name === "Ohne Datum" ? onUndated() : onPick(name))}
+      />
       <Chips title="Orte" names={places} onPick={onPick} />
       <Chips title="Jahre" names={years} onPick={onPick} />
       <p class="dim">
