@@ -35,6 +35,8 @@ export type Photo = [
   stack: number,
   /** Has a short video, see liveUrl */
   isLive: 0 | 1,
+  /** The place is a guess from other photos. */
+  isPlaceEstimated: 0 | 1,
 ];
 
 export interface Year {
@@ -52,8 +54,8 @@ export interface Criteria {
   area: string;
   camera: string;
   media: "" | "image" | "video";
-  /** Photos without a known place or date, or whose sources name very different dates */
-  unknown: "" | "place" | "date" | "conflict";
+  /** Photos without a known place or date, with a guessed place, or whose sources name very different dates */
+  unknown: "" | "place" | "guess" | "date" | "conflict";
   /** Number of an album */
   album: string;
   /** Exactly this tag, in any case */
@@ -186,6 +188,8 @@ export interface Info {
   duration: number | null;
   place: string | null;
   country: string | null;
+  /** The place is a guess from other photos. */
+  estimated: boolean;
   /** Which of the claims about the time counts */
   takenSource: string | null;
   albums: { id: string; name: string }[];

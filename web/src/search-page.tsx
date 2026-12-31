@@ -245,6 +245,7 @@ function Filters({ criteria, overview, cameras, tags, onChange }: FiltersProps) 
         value={criteria.unknown}
         options={[
           ["place", "Ohne Ort"],
+          ["guess", "Ort geschätzt"],
           ["date", "Ohne Datum"],
           ["conflict", "Datum widersprüchlich"],
         ]}

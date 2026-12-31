@@ -14,6 +14,7 @@ from pathlib import Path
 from picstead.albums import Album, album_of
 from picstead.conflicts import contradict
 from picstead.database import open_database, transaction
+from picstead.estimates import estimate_places
 from picstead.text import folder_text
 
 DATABASE = "library.db"
@@ -209,6 +210,10 @@ MIGRATIONS = (
         PRIMARY KEY (number, other)
     ) WITHOUT ROWID
     """,
+    """
+    -- Whether the place is only a guess, see estimates.py.
+    ALTER TABLE timeline ADD COLUMN estimated INTEGER NOT NULL DEFAULT 0
+    """,
 )
 
 
@@ -246,6 +251,7 @@ def publish(connection: sqlite3.Connection, folder: Path, run_id: int) -> None:
             WHERE missing_since IS NULL AND id NOT IN (SELECT video FROM live)""",
             (UNDATED,),
         )
+        estimate_places(connection)
         connection.executemany(
             "INSERT INTO album (id, area, folder, name, date) VALUES (?, ?, ?, ?, ?)",
             [

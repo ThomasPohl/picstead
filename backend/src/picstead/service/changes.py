@@ -292,7 +292,8 @@ def attach(snapshot: sqlite3.Connection, folder: Path) -> None:
         SELECT area, coalesce(taken.value, taken_at) AS taken_at, id, sha256, media, color, width,
             height, place, folders, camera,
             CASE WHEN taken.value IS NULL THEN taken_source ELSE 'hand' END AS taken_source,
-            duration, path, album, live, conflict AND taken.value IS NULL AS conflict
+            duration, path, album, live, conflict AND taken.value IS NULL AS conflict,
+            estimated
         FROM main.timeline LEFT JOIN log.taken ON taken.photo = timeline.id"""
     )
     snapshot.execute(

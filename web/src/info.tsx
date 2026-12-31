@@ -201,7 +201,7 @@ function Details({ photo, info, onChanged }: DetailsProps) {
     fileSize(info.size),
   ];
   const rows: [string, string | null | undefined][] = [
-    ["Ort", place],
+    ["Ort", place && info.estimated ? `Vermutlich ${place}, geschätzt nach anderen Bildern` : place],
     ["Koordinaten", claim("position")?.replace(",", ", ")],
     ["Kamera", claim("camera")],
     ["Fotografiert von", claim("photographer")],

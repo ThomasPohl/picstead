@@ -33,6 +33,7 @@ def compact(photos: Sequence[sqlite3.Row], stacks: Stacks | None = None) -> list
             row["duration"],
             stacks.size(row["id"]) if stacks else 0,
             int(row["live"] is not None),
+            row["estimated"],
         ]
         for row in photos
     ]
@@ -56,7 +57,7 @@ def year(
     """Photos as compact rows, newest first.
 
     [id, time, color, is video, width, height, place, duration in seconds, size of stack,
-    is Live Photo]
+    is Live Photo, is place a guess]
     """
     photos = _photos(snapshot, stacks, areas, value)
     return {

@@ -420,7 +420,7 @@ def create_app(config: Config) -> FastAPI:
         area: Annotated[str | None, Query(max_length=50)] = None,
         camera: Annotated[str | None, Query(max_length=300)] = None,
         media: Literal["image", "video"] | None = None,
-        unknown: Literal["place", "date", "conflict"] | None = None,
+        unknown: Literal["place", "guess", "date", "conflict"] | None = None,
         box: Annotated[str | None, Query(pattern=_BOX)] = None,
         album: Annotated[str | None, Query(max_length=50)] = None,
         tag: Annotated[str | None, Query(max_length=tags.MAX_LENGTH)] = None,

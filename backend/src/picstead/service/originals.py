@@ -99,6 +99,7 @@ def describe(
         "duration": row["duration"],
         "place": row["place_name"],
         "country": row["country"],
+        "estimated": bool(row["estimated"]),
         "takenSource": row["taken_source"],
         "albums": albums.of_photo(snapshot, [area.id for area in areas], photo),
         "tags": tags.of_photo(snapshot, photo),

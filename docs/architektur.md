@@ -90,6 +90,12 @@ Der Lauf sucht zu jeder GPS-Angabe den Ort in den mitinstallierten Daten von Geo
 
 Die Ortsdaten belegen beim Nachschlagen einige hundert MB Arbeitsspeicher. Der Lauf lädt sie nur, wenn es Bilder mit neuer Position gibt. Deutsche Namen stehen in `names_de.json`, das `backend/tools/build_german_names.py` erzeugt.
 
+### Geschätzte Orte
+
+Bilder ohne Position erhalten nach Möglichkeit den Ort anderer Bilder desselben Bereichs, siehe `estimates.py`. Zuerst zählt dieselbe Kamera im Umkreis von drei Stunden, dann dasselbe Ereignis, möglichst am selben Tag. Mindestens vier von fünf Bildern müssen im selben Ort liegen, sonst bleibt die Angabe leer. Empfangene Bilder tragen die Zeit des Versands, für sie zählt nur das Ereignis. Ordner über mehr als 31 Tage gelten nicht als Ereignis.
+
+Eine Schätzung ist in der App als „vermutlich“ gekennzeichnet, erscheint nicht auf der Karte und entsteht bei jedem Lauf neu. Der Filter „Ort geschätzt“ zeigt alle.
+
 ## Suche
 
 `/api/search?q=` liefert die Treffer in derselben Form wie ein Jahr, höchstens die neuesten 10.000. `/api/tiles/{lauf}?ids=` liefert dazu Pakete mit bis zu 100 Kacheln. In der App stellt `search.ts` die Treffer wie eine kleine Bibliothek dar. Zeitachse und Großansicht sind deshalb dieselben wie bei allen Fotos.

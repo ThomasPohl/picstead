@@ -239,7 +239,7 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem, 
         </button>
         <p>
           {photo && photoDate(photo)}
-          {photo?.[6] && <small>{photo[6]}</small>}
+          {photo?.[6] && <small>{photo[10] ? `vermutlich ${photo[6]}` : photo[6]}</small>}
         </p>
       </div>
       <div class="bar tools">

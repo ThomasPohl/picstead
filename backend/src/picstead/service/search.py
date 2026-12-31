@@ -49,7 +49,7 @@ class Filters:
     area: str | None = None
     camera: str | None = None
     media: Literal["image", "video"] | None = None
-    unknown: Literal["place", "date", "conflict"] | None = None
+    unknown: Literal["place", "guess", "date", "conflict"] | None = None
     box: Box | None = None
     album: str | None = None
     tag: str | None = None
@@ -64,6 +64,8 @@ class Filters:
             found.append(("camera = ?", [self.camera]))
         if self.media:
             found.append(("media = ?", [self.media]))
+        if self.unknown == "guess":
+            found.append(("timeline.estimated", []))
         if self.unknown == "place":
             found.append(("coalesce(timeline.place, 0) = 0", []))
         if self.unknown == "date":

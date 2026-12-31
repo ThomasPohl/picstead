@@ -48,6 +48,7 @@ def test_known_photos_lose_the_date_of_their_file(library: Library) -> None:
     connection.execute("DROP TABLE face")
     connection.execute("DROP TABLE similar_group")
     connection.execute("ALTER TABLE timeline DROP COLUMN conflict")
+    connection.execute("ALTER TABLE timeline DROP COLUMN estimated")
     connection.execute("DROP INDEX timeline_album")
     connection.execute("ALTER TABLE timeline DROP COLUMN album")
     connection.execute("DROP TABLE album")
