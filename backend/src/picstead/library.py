@@ -218,6 +218,10 @@ MIGRATIONS = (
     -- Who took the photo, according to the file
     ALTER TABLE timeline ADD COLUMN artist TEXT
     """,
+    """
+    -- The photo with the highest number is the cover, unless somebody chose another.
+    ALTER TABLE stack ADD COLUMN rank INTEGER NOT NULL DEFAULT 0
+    """,
 )
 
 

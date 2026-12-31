@@ -213,7 +213,8 @@ Der Lauf fasst Bilder desselben Moments zusammen, zum Beispiel eine Serie. Die Z
 - **Zeit und Aussehen zählen:** Die Bilder stammen von derselben Kamera, liegen höchstens 20 Sekunden auseinander und sehen sich ähnlich. Dafür vergleicht `nightly/stacks.py` je Bild 64 Bit, berechnet aus der Kachel, und die Durchschnittsfarbe. Die Grenzwerte sind nur mit künstlichen Bildern erprobt.
 - **Ein Stapel bleibt in seinem Bereich** und ist nur eine Ansicht. Dateien ändern sich nicht.
 - **Korrekturen gehören zu Bildern, nicht zu Stapeln.** `cover` wählt das Titelbild, `split` beginnt bei einem Bild einen neuen Stapel. Auflösen heißt, bei jedem Bild zu trennen. So bleiben Korrekturen gültig, wenn ein späterer Lauf andere Bilder findet.
-- Ohne Auswahl ist das älteste Bild das Titelbild.
+- **Bearbeitete Fassungen** liegen mit ihrem Original auf einem Stapel, wenn der Name es verrät: `IMG_E1234.JPG` gehört zu `IMG_1234.HEIC`, `Zoo-bearbeitet.jpg` zu `Zoo.jpg`. Beide müssen im selben Ordner liegen und, falls bekannt, dieselbe Aufnahmezeit haben.
+- Ohne Auswahl liegt die bearbeitete Fassung oben, sonst das älteste Bild.
 
 ## Karte
 
@@ -230,4 +231,3 @@ Die Karte braucht keinen Kartendienst. Niemand außerhalb erfährt also, wo Foto
 ## Was noch fehlt
 
 - Papierkorb auf dem Datenspeicher, Leeren von Hand frühestens nach 30 Tagen
-- Zugeschnittene oder bearbeitete Kopien beim Aufräumen erkennen
