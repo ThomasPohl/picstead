@@ -1,0 +1,91 @@
+import { Fragment } from "preact";
+import { useEffect, useState } from "preact/hooks";
+import { type Info, type Photo, api } from "./api";
+import { fileSize, number, playTime, takenAt } from "./format";
+
+const SOURCES: Record<string, string> = {
+  exif: "Kamera",
+  video: "Kamera",
+  gps: "GPS",
+  filename: "Dateiname",
+  container: "Videodatei",
+  folder: "Ordner",
+  file: "Änderungsdatum der Datei",
+};
+/** From the most to the least trusted source, see backend/nightly/run.py */
+const ORDER = Object.keys(SOURCES);
+
+/** Everything known about a photo and where it comes from */
+export function InfoSheet({ photo, onClose }: { photo: Photo; onClose: () => void }) {
+  const [info, setInfo] = useState<Info | "failed" | null>(null);
+  useEffect(() => {
+    let gone = false;
+    api
+      .info(photo)
+      .catch(() => "failed" as const)
+      .then((answer) => {
+        if (!gone) setInfo(answer);
+      });
+    return () => {
+      gone = true;
+    };
+  }, [photo]);
+  return (
+    <section class="sheet" aria-label="Alle Angaben">
+      <header>
+        <h2>Alle Angaben</h2>
+        <button type="button" class="round" aria-label="Angaben schließen" onClick={onClose}>
+          ✕
+        </button>
+      </header>
+      {info === "failed" && <p>Die Angaben lassen sich gerade nicht laden.</p>}
+      {info && info !== "failed" && <Details info={info} />}
+    </section>
+  );
+}
+
+function Details({ info }: { info: Info }) {
+  const claim = (field: string) => info.claims.find((item) => item.field === field)?.value;
+  const taken = info.claims
+    .filter(({ field }) => field === "taken_at")
+    .sort((a, b) => ORDER.indexOf(a.source) - ORDER.indexOf(b.source));
+  const place = [info.place, info.country].filter(Boolean).join(", ");
+  const shape = [
+    info.width && info.height && `${number.format(info.width)} × ${number.format(info.height)}`,
+    info.duration && `${playTime(info.duration)} Minuten`,
+    fileSize(info.size),
+  ];
+  const rows: [string, string | null | undefined][] = [
+    ["Ort", place],
+    ["Koordinaten", claim("position")?.replace(",", ", ")],
+    ["Kamera", claim("camera")],
+    ["Fotografiert von", claim("photographer")],
+    ["Datei", info.name],
+    ["Ordner", [info.area, ...info.folder.split("/")].filter(Boolean).join(" / ")],
+    ["Größe", shape.filter(Boolean).join(", ")],
+  ];
+  return (
+    <dl>
+      <dt>Aufgenommen</dt>
+      {info.takenSource === null && <dd>Unbekannt</dd>}
+      {taken.map(({ source, value }) => (
+        <dd key={source} class={source === info.takenSource ? "counts" : "other"}>
+          {takenAt(value)}
+          <small>
+            {SOURCES[source] ?? source}
+            {source === info.takenSource && taken.length > 1 && ", gilt"}
+          </small>
+        </dd>
+      ))}
+      {rows.map(
+        ([name, value]) =>
+          value && (
+            <Fragment key={name}>
+              <dt>{name}</dt>
+              <dd>{value}</dd>
+            </Fragment>
+          ),
+      )}
+    </dl>
+  );
+}

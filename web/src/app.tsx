@@ -1,15 +1,21 @@
 import type { RefObject } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { ApiError, api, type Device, type Overview } from "./api";
+import { CleanupPage } from "./cleanup";
 import { dateTime, deviceName, errorText, mediaSummary, runSummary } from "./format";
+import { Edits } from "./edits";
+import { EditsContext } from "./edits-hook";
 import { useLibrary } from "./library-hook";
-import { queryOf, searchAddress } from "./search";
+import { Memories, useMemories } from "./memories";
+import { criteriaOf, searchAddress } from "./search";
 import { Search } from "./search-page";
+import { StackPage, stackOf } from "./stack-page";
 import { Timeline } from "./timeline";
 
 /** After this time in the background, the app looks for new photos. */
 const REFRESH_AFTER = 5 * 60 * 1000;
 const ACCOUNT = "#konto";
+const CLEANUP = "#aufraeumen";
 
 type State =
   | { view: "loading" }
@@ -119,6 +125,21 @@ interface HomeProps {
 function Home({ overview, onRefresh, onError }: HomeProps) {
   const [page, setPage] = useState(location.hash);
   const position = useRef(0);
+  const [edits] = useState(() => new Edits());
+  const run = overview.run?.id;
+
+  // Another device may have changed something while this one was in the background.
+  useEffect(() => {
+    const load = () => {
+      if (document.hidden) return;
+      edits.load().catch((error) => {
+        if (error instanceof ApiError && error.status === 401) onError(error);
+      });
+    };
+    load();
+    document.addEventListener("visibilitychange", load);
+    return () => document.removeEventListener("visibilitychange", load);
+  }, [edits, run, onError]);
 
   useEffect(() => {
     history.scrollRestoration = "manual"; // the timeline restores its position itself
@@ -137,23 +158,45 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
     return () => document.removeEventListener("visibilitychange", update);
   }, [onRefresh]);
 
+  const memories = useMemories(run, onError);
+  const stack = stackOf(page);
   if (page === ACCOUNT) return <Account overview={overview} onError={onError} />;
-  if (queryOf(page) !== null) {
-    return <Search overview={overview} onOutdated={onRefresh} onError={onError} />;
-  }
   return (
-    <Photos overview={overview} position={position} onOutdated={onRefresh} onError={onError} />
+    <EditsContext.Provider value={edits}>
+      {page === CLEANUP ? (
+        <CleanupPage state={run} onChanged={onRefresh} onError={onError} />
+      ) : stack !== null ? (
+        <StackPage
+          key={stack}
+          photo={stack}
+          state={run}
+          onChanged={onRefresh}
+          onError={onError}
+        />
+      ) : criteriaOf(page) ? (
+        <Search overview={overview} onOutdated={onRefresh} onError={onError} />
+      ) : (
+        <Photos
+          overview={overview}
+          position={position}
+          memories={memories}
+          onOutdated={onRefresh}
+          onError={onError}
+        />
+      )}
+    </EditsContext.Provider>
   );
 }
 
 interface PhotosProps {
   overview: Overview;
   position: RefObject<number | null>;
+  memories: ReturnType<typeof useMemories>;
   onOutdated: () => Promise<void>;
   onError: (error: unknown) => void;
 }
 
-function Photos({ overview, position, onOutdated, onError }: PhotosProps) {
+function Photos({ overview, position, memories, onOutdated, onError }: PhotosProps) {
   const { months, run } = overview;
   const library = useLibrary(run?.id, api, onOutdated, onError);
 
@@ -174,6 +217,7 @@ function Photos({ overview, position, onOutdated, onError }: PhotosProps) {
       {months.length === 0 && (
         <p class="dim">{run ? "Noch keine Bilder." : runSummary(run)}</p>
       )}
+      {memories && memories.list.length > 0 && <Memories {...memories} />}
       {months.length > 0 && library && (
         <Timeline months={months} library={library} position={position} onProblem={onOutdated} />
       )}
@@ -202,6 +246,14 @@ function Account({ overview, onError }: Pick<HomeProps, "overview" | "onError">)
             </li>
           ))}
         </ul>
+      </section>
+      <section>
+        <h2>Aufräumen</h2>
+        <p>
+          <a class="button" href={CLEANUP}>
+            Duplikate und Papierkorb
+          </a>
+        </p>
       </section>
       <Devices user={overview.user} onError={onError} />
       <p class="dim source">

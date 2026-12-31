@@ -1,6 +1,6 @@
 [Unit]
 Description=Picstead: neue Bilder einlesen
-# Ohne die Fotos beginnt der Lauf nicht. Eine Freigabe ist nur so lange verbunden, wie er dauert.
+# Ohne die Fotos beginnt der Lauf nicht. Eine getrennte Freigabe verbindet er vorher.
 RequiresMountsFor=/var/lib/picstead /mnt/fotos
 
 [Service]

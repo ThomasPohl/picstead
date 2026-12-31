@@ -162,6 +162,64 @@ button.round {
 main.photos {
   max-width: none;
   padding-inline: 0;
+  /* memories.tsx keeps the position itself, because Safari does not. */
+  overflow-anchor: none;
+}
+
+main.photos > .message {
+  margin-inline: 16px;
+  padding-inline: 18px 6px;
+}
+
+.memories {
+  padding-top: 8px;
+}
+
+.memories h2 {
+  margin: 0 16px 8px;
+}
+
+.memories ul {
+  display: flex;
+  gap: 10px;
+  padding: 0 16px 4px;
+  overflow-x: auto;
+}
+
+.memories li {
+  flex: none;
+  border: 0;
+}
+
+.memories a {
+  position: relative;
+  display: block;
+  width: 140px;
+  height: 140px;
+  overflow: hidden;
+  border-radius: 14px;
+  color: #fff;
+  text-decoration: none;
+}
+
+.memories img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.memories span {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 24px 10px 8px;
+  background: linear-gradient(transparent, rgb(0 0 0 / 75%));
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.memories small {
+  font-weight: 400;
 }
 
 main.photos > header,
@@ -182,6 +240,35 @@ form[role="search"] {
   margin: 8px 0;
 }
 
+.filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+select {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 34px 0 16px;
+  border: 0;
+  border-radius: 22px;
+  appearance: none;
+  /* The arrow is drawn, because the browser hides its own with "appearance". */
+  background:
+    linear-gradient(45deg, transparent 50%, currentColor 50%) right 20px center / 6px 6px no-repeat,
+    linear-gradient(-45deg, transparent 50%, currentColor 50%) right 14px center / 6px 6px no-repeat,
+    var(--soft);
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+}
+
+select.active {
+  background-color: var(--accent);
+  color: var(--on-accent);
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -192,6 +279,101 @@ form[role="search"] {
 .chips h2 {
   width: 100%;
   margin: 0;
+}
+
+fieldset {
+  display: flex;
+  gap: 14px;
+  min-width: 0;
+  margin: 20px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-weight: 600;
+}
+
+fieldset > div {
+  flex: 1;
+  min-width: 0;
+}
+
+fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin: 0 0 8px;
+  font-weight: inherit;
+}
+
+input[type="radio"] {
+  flex: none;
+  width: 22px;
+  min-height: 22px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.path {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.path small {
+  display: block;
+}
+
+.tile {
+  flex: none;
+  width: 96px;
+  height: 96px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--soft);
+}
+
+.tile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.cleanup li {
+  padding: 8px 0;
+}
+
+.cleanup li > span:not(.tile) {
+  flex: 1;
+  min-width: 0;
+}
+
+.cleanup li .tile {
+  width: 64px;
+  height: 64px;
+}
+
+.message {
+  position: sticky;
+  z-index: 2;
+  top: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px 6px 6px 18px;
+  border-radius: 28px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.message button {
+  background: var(--background);
+  color: var(--text);
 }
 
 .source {
@@ -262,6 +444,38 @@ form[role="search"] {
   font-size: 24px;
 }
 
+.cell b {
+  position: absolute;
+  right: 6px;
+  bottom: 4px;
+  color: #fff;
+  font-size: 13px;
+  text-shadow: 0 0 3px rgb(0 0 0 / 90%);
+}
+
+.cell em {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #fff;
+  filter: drop-shadow(0 0 2px rgb(0 0 0 / 80%));
+  font-size: 14px;
+  font-style: normal;
+}
+
+.cell i {
+  position: absolute;
+  bottom: 6px;
+  left: 6px;
+  display: grid;
+  color: #fff;
+  filter: drop-shadow(0 0 2px rgb(0 0 0 / 80%));
+  font-size: 18px;
+}
+
 .scrubber {
   position: fixed;
   z-index: 2;
@@ -272,9 +486,9 @@ form[role="search"] {
   pointer-events: none;
 }
 
-/* Below the search field, so that its button for clearing stays free. */
+/* Below the search field and filters, so that they stay free. */
 .search .scrubber {
-  top: calc(200px + env(safe-area-inset-top));
+  top: calc(260px + env(safe-area-inset-top));
 }
 
 .knob {
@@ -369,12 +583,31 @@ form[role="search"] {
   place-items: center;
 }
 
-.frame img {
+.frame img,
+.frame video {
   position: absolute;
-  width: 100%;
-  height: 100%;
+  top: 50%;
+  left: 50%;
+  max-width: none;
   object-fit: contain;
+}
+
+.frame img {
   pointer-events: none;
+}
+
+.viewer .play {
+  position: absolute;
+  top: calc(50% - 36px);
+  left: calc(50% - 36px);
+  display: grid;
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 60%);
+  font-size: 44px;
+  place-items: center;
 }
 
 .frame img.loading {
@@ -391,7 +624,84 @@ form[role="search"] {
   background: rgb(0 0 0 / 60%);
 }
 
+.bar .choices {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.bar .choices button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tools {
+  flex-wrap: wrap;
+  inset: auto 0 0;
+  justify-content: space-around;
+  padding: 8px 12px max(8px, env(safe-area-inset-bottom));
+}
+
+/* The controls of the video are there. */
+.playing .tools {
+  display: none;
+}
+
+.sheet {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  max-width: 520px;
+  max-height: 70%;
+  margin: 0 auto;
+  padding: 8px 20px max(20px, env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 20px 20px 0 0;
+  background: #1d2325;
+}
+
+.sheet header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sheet h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.sheet dl {
+  margin: 0;
+}
+
+.sheet dt {
+  margin-top: 14px;
+  color: #a9b4b6;
+  font-size: 15px;
+}
+
+.sheet dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.sheet dd small {
+  margin-left: 8px;
+  color: #a9b4b6;
+}
+
+.sheet dd.other {
+  color: #a9b4b6;
+}
+
 .bar p {
+  flex: 1;
   margin: 0;
 }
 
@@ -401,6 +711,37 @@ form[role="search"] {
 
 .viewer button {
   background: rgb(60 60 60 / 80%);
+}
+
+.bar button {
+  display: grid;
+  flex: none;
+  place-items: center;
+}
+
+.bar [aria-pressed="true"] {
+  color: #ff7a8a;
+}
+
+.notice {
+  position: absolute;
+  right: 12px;
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  left: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 460px;
+  min-height: 56px;
+  margin: 0 auto;
+  padding: 6px 6px 6px 18px;
+  border-radius: 28px;
+  background: #2c3335;
+}
+
+.notice[hidden] {
+  display: none;
 }
 
 .viewer.bare .bar,

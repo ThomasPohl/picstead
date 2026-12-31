@@ -1,5 +1,6 @@
 import io
-from collections.abc import Iterator
+import secrets
+import sqlite3
 from dataclasses import replace
 
 import pytest
@@ -9,29 +10,12 @@ from PIL import Image
 from picstead.library import open_library
 from picstead.nightly.run import run
 from picstead.previews import PreviewStore
-from picstead.service import accounts, timeline
+from picstead.service import accounts, changes, duplicates, timeline
 from picstead.service.app import COOKIE, create_app
+from picstead.service.stacks import Stacks
 from picstead.service.throttle import Throttle
 
-from .conftest import Library
-
-GUARD = {"X-Picstead": "1"}
-PASSWORD = "correct horse"
-
-
-@pytest.fixture
-def client(library: Library) -> Iterator[TestClient]:
-    connection = accounts.open_accounts(library.config.service_dir)
-    for name in ("anna", "ben"):
-        accounts.add_user(connection, name, PASSWORD)
-    connection.close()
-    with TestClient(create_app(library.config), headers=GUARD) as client:
-        yield client
-
-
-def sign_in(client: TestClient, name: str, password: str = PASSWORD) -> int:
-    answer = client.post("/api/session", json={"name": name, "password": password})
-    return int(answer.status_code)
+from .conftest import GUARD, PASSWORD, Library, connect_with_log, sign_in
 
 
 def test_everything_needs_a_sign_in(client: TestClient) -> None:
@@ -41,6 +25,10 @@ def test_everything_needs_a_sign_in(client: TestClient) -> None:
         "/api/years/2027",
         "/api/packs/2027-08/0/x",
         "/api/photos/x/preview",
+        "/api/photos/x/original",
+        "/api/photos/x/info",
+        "/api/photos/x/stack",
+        "/api/memories?today=2027-08-03",
     )
     for path in paths:
         assert client.get(path).status_code == 401
@@ -66,7 +54,8 @@ def test_users_only_see_their_areas(client: TestClient, library: Library) -> Non
     skipped = ("other", "ignored")
     entries = [e for e in library.manifest() if e["case"] not in skipped]
     assert shared["images"] + shared["videos"] + 2 == len(entries)
-    assert sum(count for _, count in overview["months"]) == len(entries)
+    # A series of four and a copy next to its original are stacks with one cover each.
+    assert sum(count for _, count in overview["months"]) == len(entries) - 4
 
 
 def unpack(data: bytes) -> list[bytes]:
@@ -143,8 +132,8 @@ def test_search_delivers_photos_and_tiles(client: TestClient, library: Library) 
     address = f"/api/tiles/{result['run']}?ids={','.join([*ids, 'unknown'])}"
     tiles = unpack(client.get(address).content)
     assert [bool(tile) for tile in tiles] == [bool(p[2]) for p in result["photos"]] + [False]
-    assert client.get(f"/api/tiles/{result['run'] + 1}?ids=x").status_code == 409
-    assert "Hallstatt" in client.get("/api/places").json()
+    assert client.get("/api/tiles/0-0?ids=x").status_code == 409
+    assert "Hallstatt" in client.get("/api/suggestions").json()["places"]
 
     # The private photo was taken in Cologne. Ben finds neither it nor its tile.
     private = client.get("/api/search", params={"q": "Köln August 2027"}).json()["photos"]
@@ -156,30 +145,185 @@ def test_search_delivers_photos_and_tiles(client: TestClient, library: Library) 
     assert not any(unpack(answer.content))
 
 
+def change(client: TestClient, photo: str, field: str, value: int, id: str = "") -> int:
+    body = {"id": id or secrets.token_hex(16), "photo": photo, "field": field, "value": value}
+    return int(client.post("/api/changes", json=body).status_code)
+
+
+def test_changes_are_logged_and_the_last_one_wins(client: TestClient, library: Library) -> None:
+    run(library.config)
+    sign_in(client, "anna")
+    photo, other = (row[0] for row in client.get("/api/years/2027").json()["photos"][:2])
+    first = secrets.token_hex(16)
+    assert change(client, photo, "rotation", 90, first) == 204
+    assert change(client, photo, "rotation", 180) == 204
+    assert change(client, photo, "rotation", 90, first) == 204  # sent again, no effect
+    assert change(client, other, "favorite", 1) == 204
+    assert client.get("/api/edits").json() == {
+        photo: {"rotation": 180},
+        other: {"favorite": 1},
+    }
+    found = client.get("/api/search", params={"q": "Favoriten"}).json()["photos"]
+    assert [row[0] for row in found] == [other]
+
+    assert change(client, other, "favorite", 0) == 204
+    run(library.config)  # a new index keeps the edits
+    assert client.get("/api/edits").json() == {photo: {"rotation": 180}}
+    log = sqlite3.connect(library.config.service_dir / "changes.db")
+    rows = log.execute("SELECT user, path, sha256, value FROM change ORDER BY number").fetchall()
+    log.close()
+    assert [row[3] for row in rows] == [90, 180, 1, 0]
+    assert all(user == "anna" and path and len(sha256) == 64 for user, path, sha256, _ in rows)
+
+
+def test_filters(client: TestClient, library: Library) -> None:
+    Image.new("RGB", (40, 30)).save(library.photos / "gemeinsam" / "ohne Angaben.jpg")
+    run(library.config)
+    sign_in(client, "anna")
+
+    def count(**filters: str) -> int:
+        answer = client.get("/api/search", params=filters)
+        assert answer.status_code == 200
+        return int(answer.json()["total"])
+
+    entries = [e for e in library.manifest() if e["case"] not in ("other", "ignored")]
+    assert count() == 0
+    assert count(media="image") + count(media="video") == len(entries) + 1
+    assert count(area="privat-anna") == 2
+    cameras = client.get("/api/suggestions").json()["cameras"]
+    for camera in cameras:
+        # Damaged photos may have a camera, but the manifest does not mention it.
+        assert count(camera=camera) >= sum(entry["camera"] == camera for entry in entries) > 0
+    assert count(unknown="date") == 1
+    assert 0 < count(unknown="place", q="2027") < count(q="2027")
+    assert client.get("/api/search?media=text").status_code == 422
+    sign_in(client, "ben")
+    assert count(area="privat-anna") == 0
+
+
+def test_trash_hides_copies_but_never_the_last_one(client: TestClient, library: Library) -> None:
+    run(library.config)
+    sign_in(client, "anna")
+    before = client.get("/api/overview").json()
+    cleanup = client.get("/api/cleanup").json()
+    assert cleanup["trash"] == {"total": 0, "photos": []}
+    groups = cleanup["duplicates"]["groups"]
+    assert cleanup["duplicates"]["total"] == len(groups) > 0
+    keep, *copies = (copy["id"] for copy in groups[0])
+    for copy in copies:
+        assert change(client, copy, "trash", 1) == 204
+    assert change(client, keep, "trash", 1) == 409
+
+    after = client.get("/api/overview").json()
+    assert after["run"]["id"] != before["run"]["id"]  # tells the app to load everything anew
+    images = [sum(area["images"] for area in state["areas"]) for state in (before, after)]
+    assert images[0] - images[1] == len(copies)
+    remaining = client.get("/api/search?q=1990 bis 2030").json()["photos"]
+    assert not {photo[0] for photo in remaining} & set(copies)
+    year = client.get(f"/api/years/{groups[0][0]['takenAt'][:4]}").json()
+    assert not {photo[0] for photo in year["photos"]} & set(copies)
+    found = client.get("/api/search?media=image").json()
+    assert not {photo[0] for photo in found["photos"]} & set(copies)
+    assert client.get(f"/api/tiles/{before['run']['id']}?ids=x").status_code == 409
+
+    cleanup = client.get("/api/cleanup").json()
+    assert {photo["id"] for photo in cleanup["trash"]["photos"]} == set(copies)
+    tiles = client.get(f"/api/tiles/{cleanup['run']}?ids={copies[0]}")
+    assert unpack(tiles.content)[0]
+
+    assert change(client, copies[0], "trash", 0) == 204
+    assert change(client, keep, "trash", 1) == 204  # now the other one stays
+
+
+def test_duplicates_stay_in_their_area(client: TestClient, library: Library) -> None:
+    shared, private = library.photos / "gemeinsam", library.photos / "privat-anna"
+    picture = private / "nur einmal.png"
+    Image.new("RGB", (40, 30), "teal").save(picture)
+    (shared / picture.name).write_bytes(picture.read_bytes())
+    (private / "20250101_Neujahr").mkdir()
+    (private / "20250101_Neujahr" / "x (1).png").write_bytes(picture.read_bytes())
+    run(library.config)
+
+    def cleanup() -> list[list[dict[str, str]]]:
+        answer = client.get("/api/cleanup").json()
+        groups: list[list[dict[str, str]]] = answer["duplicates"]["groups"]
+        return groups
+
+    def names() -> list[list[str]]:
+        return [[f"{copy['folder']}/{copy['name']}" for copy in group] for group in cleanup()]
+
+    sign_in(client, "anna")
+    assert ["20250101_Neujahr/x (1).png", "/nur einmal.png"] in names()
+    copies = next(g for g in cleanup() if g[1]["name"] == picture.name)
+    assert change(client, copies[1]["id"], "favorite", 1) == 204
+    assert ["/nur einmal.png", "20250101_Neujahr/x (1).png"] in names()
+    sign_in(client, "ben")
+    assert not any(picture.name in name for group in names() for name in group)
+
+
+def test_sorted_copies_are_suggested() -> None:
+    paths = [
+        "Eingang/a.jpg",
+        "2027/2027-07/a (1).jpg",
+        "2027/2027-07/a.jpg",
+        "2027/20270701_See/a.jpg",
+    ]
+    rows = [{"path": path, "favorite": False} for path in paths]
+    ranked = sorted(rows, key=duplicates._preference)  # type: ignore[arg-type]
+    assert [row["path"] for row in ranked] == [paths[3], paths[2], paths[1], paths[0]]
+
+
+def test_only_known_changes_to_own_photos(client: TestClient, library: Library) -> None:
+    run(library.config)
+    sign_in(client, "anna")
+    seen = {row[0] for row in client.get("/api/search?q=20").json()["photos"]}
+    sign_in(client, "ben")
+    shared = {row[0] for row in client.get("/api/search?q=20").json()["photos"]}
+    private = (seen - shared).pop()
+    photo = shared.pop()
+    assert change(client, private, "favorite", 1) == 404
+    assert change(client, "unknown", "favorite", 1) == 404
+    assert change(client, photo, "favorite", 2) == 422
+    assert change(client, photo, "rotation", 45) == 422
+    assert change(client, photo, "path", 1) == 422
+    assert change(client, photo, "favorite", 1, "no number") == 422
+
+    sign_in(client, "anna")
+    assert change(client, private, "favorite", 1) == 204
+    sign_in(client, "ben")
+    assert client.get("/api/edits").json() == {}
+    assert client.get("/api/search?q=Favoriten").json()["total"] == 0
+
+
 def test_outdated_packs_are_refused(client: TestClient, library: Library) -> None:
     run(library.config)
     sign_in(client, "ben")
     before = client.get("/api/years/2027").json()
-    (library.photos / "gemeinsam/Eingang/IMG_kopie.JPG").unlink()
+    [inbox] = [entry for entry in library.manifest() if entry["case"] == "inbox"]
+    (library.photos / inbox["path"]).unlink()
     run(library.config)
     after = client.get("/api/years/2027").json()
-    assert after["run"] == before["run"] + 1
+    assert (before["run"], after["run"]) == ("1-0", "2-0")
     assert after["packs"]["2027-07"] == before["packs"]["2027-07"]  # untouched month stays cached
     (old,) = before["packs"]["2027-08"]
     assert client.get(f"/api/packs/2027-08/0/{old}").status_code == 409
 
 
 def test_long_months_are_split(library: Library) -> None:
-    connection = open_library(library.config.library_dir)
-    connection.executemany(
+    filled = open_library(library.config.library_dir)
+    filled.executemany(
         "INSERT INTO timeline (area, taken_at, id, sha256, media)"
         " VALUES ('a', '2027-08-01T00:00:00', ?, 'x', 'image')",
         [(f"{number:04}",) for number in range(250)],
     )
-    packs = timeline.year(connection, ["a"], "2027")["packs"]
+    filled.close()
+    changes.open_changes(library.config.service_dir).close()
+    connection = connect_with_log(library.config.library_dir, library.config.service_dir)
+    packs = timeline.year(connection, Stacks(), ["a"], "2027")["packs"]
     store = PreviewStore(library.config.library_dir)
     sizes = [
-        len(timeline.pack(connection, store, ["a"], "2027-08", number, version) or b"") // 4
+        len(timeline.pack(connection, store, Stacks(), ["a"], "2027-08", number, version) or b"")
+        // 4
         for number, version in enumerate(packs["2027-08"])
     ]
     connection.close()

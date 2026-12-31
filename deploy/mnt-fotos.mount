@@ -2,13 +2,12 @@
 # /etc/systemd/system/mnt-fotos.mount ablegen. Der Dateiname muss zum Pfad passen.
 [Unit]
 Description=Picstead: Freigabe mit den Fotos
-# Nach dem Lauf trennt das System die Verbindung wieder.
-StopWhenUnneeded=yes
 
 [Mount]
 What=//nas.example.org/fotos
 Where=/mnt/fotos
 Type=cifs
-# Nur lesen, und nur der nächtliche Lauf sieht die Dateien. Die Zugangsdaten liest nur root.
-Options=ro,nosuid,nodev,noexec,credentials=/etc/picstead/smb-credentials,uid=picstead-run,gid=picstead,file_mode=0400,dir_mode=0500
+# Nur lesen, und nur Dienst und Lauf sehen die Dateien. Die Zugangsdaten liest nur root.
+# Ist der Datenspeicher aus, meldet "soft" nach kurzer Zeit einen Fehler, statt ewig zu warten.
+Options=ro,soft,echo_interval=10,nosuid,nodev,noexec,credentials=/etc/picstead/smb-credentials,uid=picstead-run,gid=picstead,file_mode=0440,dir_mode=0550
 TimeoutSec=60

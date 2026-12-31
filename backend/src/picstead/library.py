@@ -17,6 +17,10 @@ from picstead.text import folder_text
 DATABASE = "library.db"
 SNAPSHOTS = "published"
 POINTER = "current.json"
+# Stands for the time of photos without one. Sorts below every real date.
+UNDATED = "0000-00"
+# Order of the timeline. Photos without a date come last, folder by folder.
+NEWEST_FIRST = f"taken_at DESC, CASE taken_at WHEN '{UNDATED}' THEN path END, timeline.id DESC"
 _KEEP_SNAPSHOTS = 2
 
 MIGRATIONS = (
@@ -110,6 +114,34 @@ MIGRATIONS = (
     -- Folder names, prepared for the search like place.search.
     ALTER TABLE timeline ADD COLUMN folders TEXT NOT NULL DEFAULT ''
     """,
+    """
+    ALTER TABLE timeline ADD COLUMN camera TEXT;
+    -- Where the time comes from.
+    ALTER TABLE timeline ADD COLUMN taken_source TEXT;
+    -- Finds exact duplicates.
+    CREATE INDEX timeline_content ON timeline (area, sha256)
+    """,
+    """
+    ALTER TABLE file ADD COLUMN duration REAL;
+    -- Only for videos: 0 if browsers do not know the format.
+    ALTER TABLE file ADD COLUMN playable INTEGER;
+    ALTER TABLE timeline ADD COLUMN duration REAL
+    """,
+    """
+    -- Rough shape of an image as 64 bits, to find similar ones. See nightly/stacks.py.
+    ALTER TABLE file ADD COLUMN look TEXT;
+    -- Photos of the same moment. A stack is named after its first photo.
+    CREATE TABLE stack (
+        photo TEXT PRIMARY KEY,
+        stack TEXT NOT NULL
+    ) WITHOUT ROWID
+    """,
+    """
+    -- The date of a file is often the day it was copied, so it no longer counts.
+    UPDATE file SET taken_at = NULL, taken_source = NULL WHERE taken_source = 'file';
+    -- Orders photos without a date.
+    ALTER TABLE timeline ADD COLUMN path TEXT NOT NULL DEFAULT ''
+    """,
 )
 
 
@@ -124,10 +156,11 @@ def publish(connection: sqlite3.Connection, folder: Path, run_id: int) -> None:
         connection.execute("DELETE FROM timeline")
         connection.execute(
             """INSERT INTO timeline (area, taken_at, id, sha256, media, color, width, height,
-                place, folders)
-            SELECT area, taken_at, id, file.sha256, media, color, width, height,
-                place, folder_text(path)
-            FROM photo JOIN file USING (area, path) WHERE missing_since IS NULL"""
+                place, folders, camera, taken_source, duration, path)
+            SELECT area, coalesce(taken_at, ?), id, file.sha256, media, color, width, height,
+                place, folder_text(path), camera, taken_source, duration, path
+            FROM photo JOIN file USING (area, path) WHERE missing_since IS NULL""",
+            (UNDATED,),
         )
     snapshots = folder / SNAPSHOTS
     snapshots.mkdir(parents=True, exist_ok=True)

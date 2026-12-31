@@ -9,7 +9,8 @@ Diese Anleitung richtet den Dienst und den nächtlichen Lauf auf einem Raspberry
 - Raspberry Pi OS mit **64 Bit**, ab Version „Bookworm“. `getconf LONG_BIT` muss 64 ausgeben.
 - [uv](https://docs.astral.sh/uv/getting-started/installation/) und git
 - Node.js ab Version 22, nur zum Bauen der Web-App. Ist es auf dem Pi nicht vorhanden, geht es auch [ohne](#ohne-nodejs-auf-dem-pi).
-- Eine SSD für `/var/lib/picstead`. Dort entstehen Datenbank und Vorschaubilder, geschätzt 0,4 MB je Foto. Für einen Versuch mit wenigen Fotos genügt die SD-Karte.
+- FFmpeg für Videos: `sudo apt install ffmpeg`. Ohne FFmpeg zeigt die Zeitachse Videos nur als graue Kachel, und alte Formate wie AVI lassen sich nicht abspielen. Es lässt sich jederzeit nachinstallieren.
+- Eine SSD für `/var/lib/picstead`. Dort entstehen Datenbank und Vorschaubilder, geschätzt 0,4 MB je Foto, bei HEIC einige MB mehr für die große Fassung. Dazu kommen umgewandelte alte Videos. Für einen Versuch mit wenigen Fotos genügt die SD-Karte.
 
 Die SSD am besten vor der Installation unter `/var/lib/picstead` einbinden, zum Beispiel über `/etc/fstab`.
 
@@ -29,7 +30,7 @@ Das Skript baut Picstead ohne besondere Rechte. Danach fragt es mit `sudo` nach 
 | --- | --- |
 | `/opt/picstead` | Programm und Web-App |
 | `/etc/picstead/config.toml` | Konfiguration, zuerst eine Kopie des Beispiels |
-| `/var/lib/picstead` | Konten, Index und Vorschaubilder |
+| `/var/lib/picstead` | Konten, Änderungsprotokoll, Index und Vorschaubilder |
 | `/etc/systemd/system/picstead*` | Dienst, nächtlicher Lauf und Zeitplan |
 | `/usr/local/bin/picstead` | Kurzer Befehl für Konten und Läufe |
 
@@ -68,16 +69,15 @@ sudoedit /etc/systemd/system/mnt-fotos.mount
 sudo systemctl daemon-reload
 ```
 
-Die Freigabe ist nur während eines Laufs verbunden. So lässt sie sich prüfen:
+Dienst und Lauf verbinden die Freigabe beim Start selbst. So lässt sie sich vorher prüfen:
 
 ```sh
 sudo systemctl start mnt-fotos.mount && sudo ls /mnt/fotos
-sudo systemctl stop mnt-fotos.mount
 ```
 
 ### Platte am Pi
 
-Die Platte über `/etc/fstab` unter `/mnt/fotos` einbinden. Der Benutzer `picstead-run` muss die Fotos lesen dürfen.
+Die Platte über `/etc/fstab` unter `/mnt/fotos` einbinden. Die Gruppe `picstead` muss die Fotos lesen dürfen, denn zu ihr gehören Dienst und Lauf.
 
 ## 3. Konfigurieren
 
@@ -143,11 +143,11 @@ deploy/install.sh
 picstead run
 ```
 
-Konfiguration, Konten und Index bleiben erhalten. Nach manchen Updates zeigt die App erst wieder Bilder, wenn ein Lauf fertig ist.
+Konfiguration, Konten und Index bleiben erhalten. Eine eigene Kopie von `mnt-fotos.mount` ändert das Skript nicht. Stehen darin noch `file_mode=0400` und `StopWhenUnneeded`, die neue Vorlage übernehmen, sonst lassen sich Videos und Originale nicht öffnen. Nach manchen Updates zeigt die App erst wieder Bilder, wenn ein Lauf fertig ist.
 
 ## Sichern
 
-Vorschaubilder lassen sich neu erzeugen, Konten, Konfiguration und Bildnummern nicht.
+Vorschaubilder lassen sich neu erzeugen. Konten, Konfiguration, Bildnummern und alles von Hand Eingegebene, zum Beispiel Favoriten, dagegen nicht.
 
 ```sh
 sudo systemctl stop picstead
@@ -178,6 +178,8 @@ sudo systemctl start picstead
 | Der Lauf startet nicht | `systemctl status picstead-run mnt-fotos.mount`. Meist ist die Freigabe nicht erreichbar. |
 | Der Lauf meldet einen Fehler | `journalctl -u picstead-run -n 50` |
 | Viele Fotos fehlen auf einmal | Prüfen, ob der Ordner vollständig verbunden ist. Wurden sie wirklich entfernt: `picstead run --accept-missing` |
+| Videos laufen nicht, Fotos bleiben beim Zoomen unscharf | `sudo systemctl start mnt-fotos.mount`. Danach mit `sudo -u picstead-service ls /mnt/fotos` prüfen, ob der Dienst lesen darf. |
+| Ein altes Video hat noch keine abspielbare Fassung | Umgewandelt wird am Ende des Laufs. `journalctl -u picstead-run` nennt den Stand. |
 | Die App ist nicht erreichbar | `systemctl status picstead` und `journalctl -u picstead -n 50` |
 | Die Anmeldung klappt, danach erscheint sie wieder | Die Seite wurde ohne HTTPS geöffnet. |
 
@@ -186,13 +188,13 @@ sudo systemctl start picstead
 | | Dienst | Nächtlicher Lauf |
 | --- | --- | --- |
 | Benutzer | `picstead-service` | `picstead-run` |
-| Fotos | kein Zugriff | nur lesen |
+| Fotos | nur lesen | nur lesen |
 | Index und Vorschaubilder | nur lesen | lesen und schreiben |
-| Konten und Anmeldungen | lesen und schreiben | kein Zugriff |
+| Konten, Anmeldungen und Änderungsprotokoll | lesen und schreiben | kein Zugriff |
 | Passwort der Freigabe | kein Zugriff | kein Zugriff |
 | Netz | nur auf dem Pi selbst | keines |
 
-Die Bildprogramme laufen im nächtlichen Lauf und haben damit ebenfalls kein Netz. Die Freigabe verbindet das System, nicht der Lauf.
+Bildprogramme und FFmpeg laufen im nächtlichen Lauf und haben damit ebenfalls kein Netz. Die Freigabe verbindet das System, nicht der Lauf.
 
 ## Entfernen
 

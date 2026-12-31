@@ -1,7 +1,8 @@
 import { type RefObject, createPortal } from "preact/compat";
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "preact/hooks";
 import type { Overview } from "./api";
-import { monthName, photoName } from "./format";
+import { useEdits } from "./edits-hook";
+import { monthName, photoName, playTime } from "./format";
 import {
   type Anchor,
   type Layout,
@@ -15,7 +16,9 @@ import {
   visibleRanges,
 } from "./layout";
 import { type Library, PACK_SIZE, type PackKey } from "./library";
+import { Heart, Stack } from "./icons";
 import { Scrubber } from "./scrubber";
+import type { StackTools } from "./stack-page";
 import { Viewer } from "./viewer";
 
 const COLUMNS = { narrow: [2, 3, 5, 8], wide: [4, 6, 9, 12] };
@@ -40,9 +43,11 @@ interface Props {
   position: RefObject<number | null>;
   /** A photo could not be loaded. The session may have ended. */
   onProblem: () => void;
+  /** Only on the page of a stack */
+  stack?: StackTools | undefined;
 }
 
-export function Timeline({ months, library, position, onProblem }: Props) {
+export function Timeline({ months, library, position, onProblem, stack }: Props) {
   const list = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [zoom, setZoom] = useState(storedZoom);
@@ -187,6 +192,7 @@ export function Timeline({ months, library, position, onProblem }: Props) {
             onMove={setOpen}
             onClose={close}
             onProblem={onProblem}
+            stack={stack}
           />,
           document.body,
         )}
@@ -231,11 +237,13 @@ interface MonthProps {
 
 function Month({ range, layout, library, onOpen }: MonthProps) {
   const { section, first, end } = range;
+  const edits = useEdits();
   const cells = [];
   for (let index = first; index < end; index++) {
     const photo = library.photo(section.month, section.offset + index);
     const url = library.tile(section.month, index);
-    const name = photo ? photoName(photo) : "";
+    const edit = edits.get(photo?.[0] ?? "");
+    const name = photo ? photoName(photo) + (edit.favorite ? ", Favorit" : "") : "";
     cells.push(
       <button
         key={index}
@@ -246,11 +254,32 @@ function Month({ range, layout, library, onOpen }: MonthProps) {
         style={{ backgroundColor: photo?.[2] ? `#${photo[2]}` : "" }}
         onClick={() => onOpen({ month: section.month, index })}
       >
-        {url && <img src={url} alt={name} decoding="async" draggable={false} />}
+        {url && (
+          <img
+            src={url}
+            alt={name}
+            decoding="async"
+            draggable={false}
+            style={{ transform: edit.rotation ? `rotate(${edit.rotation}deg)` : "" }}
+          />
+        )}
         {photo && !photo[2] && (
           <span role="img" aria-label={name}>
             {photo[3] ? "▶" : "?"}
           </span>
+        )}
+        {photo?.[2] && photo[3] === 1 && (
+          <b aria-hidden="true">{photo[7] ? playTime(photo[7]) : "▶"}</b>
+        )}
+        {photo && photo[8] > 0 && (
+          <em aria-hidden="true">
+            {photo[8]} <Stack />
+          </em>
+        )}
+        {edit.favorite === 1 && (
+          <i aria-hidden="true">
+            <Heart filled />
+          </i>
         )}
       </button>,
     );

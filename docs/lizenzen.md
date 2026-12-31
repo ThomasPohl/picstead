@@ -27,7 +27,7 @@ HEIC verwendet das Videoformat HEVC, für das in manchen Ländern Patente gelten
 
 ## Video
 
-Picstead verarbeitet noch keine Videos. FFmpeg steht je nach Zusammenstellung unter LGPL oder GPL. Vorgesehen ist, ein auf dem Gerät installiertes FFmpeg als eigenes Programm aufzurufen und es nicht mitzuliefern.
+Für Videos ruft Picstead FFmpeg als eigenes Programm auf, wenn es auf dem Gerät installiert ist. FFmpeg steht je nach Zusammenstellung unter LGPL oder GPL, mit dem Encoder x264 unter GPL. Picstead liefert es nicht mit und bindet es nicht ein. Wer beides zusammen weitergibt, zum Beispiel als Container, muss die Bedingungen von FFmpeg zusätzlich erfüllen.
 
 ## Neue Abhängigkeiten
 

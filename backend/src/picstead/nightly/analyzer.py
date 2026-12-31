@@ -14,7 +14,7 @@ from PIL import ExifTags, Image, ImageCms, ImageOps
 from picstead.previews import Images
 
 # Increase when the analysis finds more than before. The next run then re-reads all files.
-VERSION = 2
+VERSION = 3
 
 _MAX_TEXT = 200
 # Needs up to 3 bytes of memory per pixel. Large panoramas have about 65 million.
@@ -22,6 +22,8 @@ _MAX_PIXELS = 150_000_000
 TILE_EDGE = 320
 # Exactly half of a 12 megapixel photo, which JPEG decoders can produce directly.
 PREVIEW_EDGE = 2016
+# Browsers other than Safari do not show these, so zooming needs a complete JPEG version.
+_FOREIGN_FORMATS = frozenset({"HEIF", "TIFF", "DNG"})
 
 pi_heif.register_heif_opener()
 Image.MAX_IMAGE_PIXELS = _MAX_PIXELS
@@ -40,6 +42,9 @@ class Facts:
     error: str | None = None
     color: str | None = None  # average as rrggbb
     images: Images | None = None
+    # Only for videos
+    duration: float | None = None  # in seconds
+    playable: bool | None = None  # whether browsers know the format
 
 
 def analyze(path: Path) -> Facts:
@@ -71,11 +76,14 @@ def _read(image: Image.Image) -> Facts:
     details = exif.get_ifd(ExifTags.IFD.Exif)
     if taken := _date(details.get(ExifTags.Base.DateTimeOriginal)):
         facts.claims["taken_at", "exif"] = taken
-    if offset := _text(details.get(ExifTags.Base.OffsetTimeOriginal)):
+    if offset := clean_text(details.get(ExifTags.Base.OffsetTimeOriginal)):
         facts.claims["utc_offset", "exif"] = offset
-    if artist := _text(exif.get(ExifTags.Base.Artist)):
+    if artist := clean_text(exif.get(ExifTags.Base.Artist)):
         facts.claims["photographer", "exif"] = artist
-    make, model = _text(exif.get(ExifTags.Base.Make)), _text(exif.get(ExifTags.Base.Model))
+    make, model = (
+        clean_text(exif.get(ExifTags.Base.Make)),
+        clean_text(exif.get(ExifTags.Base.Model)),
+    )
     if model:
         # Some models already start with the name of the maker.
         known = not make or model.casefold().startswith(make.casefold())
@@ -91,6 +99,11 @@ def _draw(image: Image.Image) -> tuple[Images, str]:
     """Shrink first and do everything else on the small copy. That saves most of the time."""
     profile = image.info.get("icc_profile")
     upright = image.format == "HEIF"
+    full = None
+    if image.format in _FOREIGN_FORMATS and max(image.size) > PREVIEW_EDGE:
+        whole = image.copy() if upright else ImageOps.exif_transpose(image)
+        full = _jpeg(_to_srgb(whole, profile), 88)
+        del whole
     if image.mode == "P":
         image = image.convert("RGBA")  # palettes cannot be scaled smoothly
     # For JPEG this also makes the decoder skip detail that nobody would see.
@@ -100,7 +113,7 @@ def _draw(image: Image.Image) -> tuple[Images, str]:
 
     tile = ImageOps.fit(small, (TILE_EDGE, TILE_EDGE), Image.Resampling.LANCZOS)
     color = bytes(tile.resize((1, 1), Image.Resampling.BOX).tobytes()).hex()
-    return Images(_jpeg(tile, 75), _jpeg(small, 82)), color
+    return Images(_jpeg(tile, 75), _jpeg(small, 82), full), color
 
 
 def _to_srgb(image: Image.Image, profile: bytes | None) -> Image.Image:
@@ -131,7 +144,7 @@ def _jpeg(image: Image.Image, quality: int) -> bytes:
     return buffer.getvalue()
 
 
-def _text(value: Any) -> str | None:
+def clean_text(value: Any) -> str | None:
     if isinstance(value, bytes):
         value = value.decode("utf-8", "replace")
     if not isinstance(value, str):
@@ -143,7 +156,7 @@ def _text(value: Any) -> str | None:
 
 def _date(value: Any) -> str | None:
     try:
-        return datetime.strptime(_text(value) or "", "%Y:%m:%d %H:%M:%S").isoformat()
+        return datetime.strptime(clean_text(value) or "", "%Y:%m:%d %H:%M:%S").isoformat()
     except ValueError:
         return None
 
@@ -167,4 +180,4 @@ def _angle(gps: dict[int, Any], key: int, reference: int, negative: str) -> floa
     angle = degrees + minutes / 60 + seconds / 3600
     if not math.isfinite(angle):
         return None
-    return -angle if _text(gps.get(reference)) == negative else angle
+    return -angle if clean_text(gps.get(reference)) == negative else angle

@@ -3,7 +3,7 @@ import { Library, type Source } from "./library";
 
 /** A library that lives as long as the component and redraws it when something was loaded. */
 export function useLibrary(
-  run: number | undefined,
+  run: string | undefined,
   source: Source,
   onOutdated: () => Promise<void>,
   onError: (error: unknown) => void,

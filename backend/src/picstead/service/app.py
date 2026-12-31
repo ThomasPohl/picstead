@@ -1,19 +1,30 @@
 """The web service. It never writes to the originals or to the library."""
 
 import sqlite3
+import threading
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import asynccontextmanager
-from typing import Annotated, Any
+from datetime import date
+from typing import Annotated, Any, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from picstead.config import Config, normalize_user
 from picstead.library import open_snapshot
 from picstead.previews import PreviewStore
-from picstead.service import accounts, search, timeline
+from picstead.service import (
+    accounts,
+    changes,
+    duplicates,
+    memories,
+    originals,
+    search,
+    stacks,
+    timeline,
+)
 from picstead.service.accounts import Session
 from picstead.service.throttle import Throttle
 
@@ -28,7 +39,8 @@ FOREVER = {"Cache-Control": "private, max-age=31536000, immutable", "Vary": "Coo
 _SECURITY_HEADERS = {
     "Content-Security-Policy": (
         "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; "
-        "connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; "
+        "media-src 'self'; connect-src 'self'; manifest-src 'self'; "
+        "base-uri 'none'; form-action 'self'; "
         "frame-ancestors 'none'"
     ),
     "Cross-Origin-Resource-Policy": "same-origin",
@@ -42,15 +54,25 @@ class Credentials(BaseModel):
     password: str = Field(max_length=accounts.MAX_PASSWORD)
 
 
+class Change(BaseModel):
+    # Chosen by the app, so that it can safely send a change again after a lost answer.
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    photo: str = Field(max_length=64)
+    field: changes.Field
+    value: int
+
+
 def create_app(config: Config) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         accounts.open_accounts(config.service_dir).close()  # upgrade the schema once
+        changes.open_changes(config.service_dir).close()
         yield
 
     app = FastAPI(title="Picstead", lifespan=lifespan, openapi_url=None)
     throttle = Throttle()
     previews = PreviewStore(config.library_dir)
+    reaching = threading.BoundedSemaphore(8)
 
     @app.middleware("http")
     async def protect(
@@ -66,9 +88,9 @@ def create_app(config: Config) -> FastAPI:
             response.headers.setdefault("Cache-Control", "no-store")
         return response
 
-    def database() -> Iterator[sqlite3.Connection]:
+    def connect(name: str) -> Iterator[sqlite3.Connection]:
         connection = sqlite3.connect(
-            config.service_dir / accounts.DATABASE,
+            config.service_dir / name,
             timeout=10,
             isolation_level=None,
             check_same_thread=False,  # FastAPI may finish a request in another thread
@@ -78,6 +100,12 @@ def create_app(config: Config) -> FastAPI:
             yield connection
         finally:
             connection.close()
+
+    def database() -> Iterator[sqlite3.Connection]:
+        yield from connect(accounts.DATABASE)
+
+    def change_log() -> Iterator[sqlite3.Connection]:
+        yield from connect(changes.DATABASE)
 
     Database = Annotated[sqlite3.Connection, Depends(database)]
 
@@ -139,6 +167,8 @@ def create_app(config: Config) -> FastAPI:
 
     def library() -> Iterator[sqlite3.Connection | None]:
         with open_snapshot(config.library_dir) as snapshot:
+            if snapshot is not None:
+                changes.attach(snapshot, config.service_dir)
             yield snapshot
 
     Library = Annotated[sqlite3.Connection | None, Depends(library)]
@@ -147,8 +177,22 @@ def create_app(config: Config) -> FastAPI:
         """The only areas a request may touch. Every query on photos must use this."""
         return [area.id for area in config.areas_for(current.user)]
 
-    def current_run(snapshot: sqlite3.Connection) -> int:
-        return int(snapshot.execute("SELECT max(id) FROM run").fetchone()[0])
+    def current_state(snapshot: sqlite3.Connection) -> str:
+        """Changes with everything that adds or hides photos. The app then loads them anew."""
+        run = snapshot.execute("SELECT max(id) FROM run").fetchone()[0]
+        return f"{run}-{changes.view_version(snapshot)}"
+
+    newest_stacks: tuple[str, stacks.Stacks] = ("", stacks.Stacks())
+
+    def current_stacks(snapshot: sqlite3.Connection) -> stacks.Stacks:
+        """Loading takes a moment, so they are kept until something changes."""
+        nonlocal newest_stacks
+        state = current_state(snapshot)
+        known, found = newest_stacks
+        if known != state:
+            found = stacks.load(snapshot)
+            newest_stacks = (state, found)
+        return found
 
     @app.get("/api/overview")
     def overview(current: SignedIn, snapshot: Library) -> dict[str, Any]:
@@ -159,11 +203,12 @@ def create_app(config: Config) -> FastAPI:
         if snapshot is not None:
             run = dict(
                 snapshot.execute(
-                    "SELECT id, finished_at, state FROM run ORDER BY id DESC LIMIT 1"
-                ).fetchone()
+                    "SELECT finished_at, state FROM run ORDER BY id DESC LIMIT 1"
+                ).fetchone(),
+                id=current_state(snapshot),
             )
             rows = snapshot.execute(
-                "SELECT area, media, count(*) AS n FROM timeline GROUP BY area, media"
+                "SELECT area, media, count(*) AS n FROM visible GROUP BY area, media"
             )
             counts = {(row["area"], row["media"]): row["n"] for row in rows}
         return {
@@ -177,7 +222,7 @@ def create_app(config: Config) -> FastAPI:
                 }
                 for area in config.areas_for(current.user)
             ],
-            "months": timeline.months(snapshot, ids) if snapshot is not None else [],
+            "months": timeline.months(snapshot, current_stacks(snapshot), ids) if snapshot else [],
             "run": run,
         }
 
@@ -187,7 +232,8 @@ def create_app(config: Config) -> FastAPI:
     ) -> dict[str, Any]:
         if snapshot is None:
             raise HTTPException(404, "Nothing indexed yet")
-        return {"run": current_run(snapshot), **timeline.year(snapshot, area_ids(current), year)}
+        found = timeline.year(snapshot, current_stacks(snapshot), area_ids(current), year)
+        return {"run": current_state(snapshot), **found}
 
     @app.get("/api/packs/{month}/{number}/{version}")
     def pack(
@@ -198,43 +244,100 @@ def create_app(config: Config) -> FastAPI:
         snapshot: Library,
     ) -> Response:
         content = snapshot and timeline.pack(
-            snapshot, previews, area_ids(current), month, number, version
+            snapshot, previews, current_stacks(snapshot), area_ids(current), month, number, version
         )
         if content is None:
             raise HTTPException(409, "The index has changed")
         return Response(content, media_type="application/octet-stream", headers=FOREVER)
 
-    @app.get("/api/places")
-    def places(current: SignedIn, snapshot: Library) -> list[str]:
-        return search.places(snapshot, area_ids(current)) if snapshot else []
+    @app.get("/api/memories")
+    def earlier_years(today: date, current: SignedIn, snapshot: Library) -> dict[str, Any]:
+        """The app sends the date, because its time zone counts."""
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        return {
+            "run": current_state(snapshot),
+            "years": memories.find(snapshot, area_ids(current), today),
+        }
+
+    @app.get("/api/suggestions")
+    def suggestions(current: SignedIn, snapshot: Library) -> dict[str, list[str]]:
+        ids = area_ids(current)
+        return {
+            "places": search.places(snapshot, ids) if snapshot else [],
+            "cameras": search.cameras(snapshot, ids) if snapshot else [],
+        }
 
     @app.get("/api/search")
     def find(
-        q: Annotated[str, Query(max_length=search.MAX_LENGTH)],
         current: SignedIn,
         snapshot: Library,
+        q: Annotated[str, Query(max_length=search.MAX_LENGTH)] = "",
+        area: Annotated[str | None, Query(max_length=50)] = None,
+        camera: Annotated[str | None, Query(max_length=300)] = None,
+        media: Literal["image", "video"] | None = None,
+        unknown: Literal["place", "date"] | None = None,
     ) -> dict[str, Any]:
         if snapshot is None:
             raise HTTPException(404, "Nothing indexed yet")
-        total, photos = search.find(snapshot, area_ids(current), q)
+        filters = search.Filters(area, camera, media, unknown)
+        total, photos = search.find(snapshot, area_ids(current), q, filters)
         return {
-            "run": current_run(snapshot),
+            "run": current_state(snapshot),
             "total": total,
             "photos": timeline.compact(photos),
         }
 
     @app.get("/api/tiles/{run}")
     def tiles(
-        run: int,
+        run: str,
         ids: Annotated[str, Query(max_length=40 * timeline.PACK_SIZE)],
         current: SignedIn,
         snapshot: Library,
     ) -> Response:
-        if snapshot is None or current_run(snapshot) != run:
+        if snapshot is None or current_state(snapshot) != run:
             raise HTTPException(409, "The index has changed")
         wanted = ids.split(",")[: timeline.PACK_SIZE]
         content = timeline.tiles(snapshot, previews, area_ids(current), wanted)
         return Response(content, media_type="application/octet-stream", headers=FOREVER)
+
+    @app.get("/api/edits")
+    def edits(current: SignedIn, snapshot: Library) -> dict[str, dict[str, int]]:
+        return changes.edits(snapshot, area_ids(current)) if snapshot else {}
+
+    @app.get("/api/cleanup")
+    def cleanup(current: SignedIn, snapshot: Library) -> dict[str, Any]:
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        ids = area_ids(current)
+        return {
+            "run": current_state(snapshot),
+            "duplicates": duplicates.find(snapshot, ids),
+            "trash": duplicates.trash(snapshot, ids),
+        }
+
+    trashing = threading.Lock()
+
+    @app.post("/api/changes", status_code=204)
+    def change(
+        body: Change,
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> None:
+        if body.value not in changes.ALLOWED[body.field]:
+            raise HTTPException(422, "Value not allowed")
+        photo = snapshot and changes.find_photo(snapshot, area_ids(current), body.photo)
+        if not snapshot or not photo:
+            raise HTTPException(404, "Unknown photo")
+        to_trash = body.field == "trash" and body.value == 1
+        # Two people could each choose another copy at the same moment.
+        with trashing:
+            if to_trash and not duplicates.has_visible_copy(snapshot, photo):
+                raise HTTPException(409, "This is the last copy")
+            changes.add(
+                log, id=body.id, user=current.user, photo=photo, field=body.field, value=body.value
+            )
 
     @app.get("/api/photos/{photo}/preview")
     def preview(
@@ -255,6 +358,53 @@ def create_app(config: Config) -> FastAPI:
         if not content:
             raise HTTPException(404, "No preview")
         return Response(content, media_type="image/jpeg", headers=headers)
+
+    @app.get("/api/photos/{photo}/original")
+    def original(
+        photo: Annotated[str, Path(max_length=64)], current: SignedIn, snapshot: Library
+    ) -> FileResponse:
+        """All pixels of a photo, or a video. Supports requests for parts of the file."""
+        areas = config.areas_for(current.user)
+        try:
+            # A storage that hangs must not occupy all threads, or the whole app would hang.
+            if not reaching.acquire(blocking=False):
+                raise originals.Unreachable
+            try:
+                source = snapshot and originals.find(snapshot, previews, areas, photo)
+            finally:
+                reaching.release()
+        except originals.Unreachable as error:
+            raise HTTPException(503, "The original cannot be reached") from error
+        if not source:
+            raise HTTPException(404, "Nothing a browser could show")
+        headers = {"Cache-Control": "private, max-age=3600", "Vary": "Cookie"}
+        return FileResponse(source.path, media_type=source.type, headers=headers)
+
+    @app.get("/api/photos/{photo}/stack")
+    def stack(
+        photo: Annotated[str, Path(max_length=64)], current: SignedIn, snapshot: Library
+    ) -> dict[str, Any]:
+        """All photos of the stack to which a photo belongs."""
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        all_stacks = current_stacks(snapshot)
+        found = stacks.photos(snapshot, all_stacks, area_ids(current), photo)
+        if not found:
+            raise HTTPException(404, "Unknown photo")
+        return {
+            "run": current_state(snapshot),
+            "cover": all_stacks.cover_of.get(photo),
+            "photos": timeline.compact(found),
+        }
+
+    @app.get("/api/photos/{photo}/info")
+    def info(
+        photo: Annotated[str, Path(max_length=64)], current: SignedIn, snapshot: Library
+    ) -> dict[str, Any]:
+        found = snapshot and originals.describe(snapshot, config.areas_for(current.user), photo)
+        if not found:
+            raise HTTPException(404, "Unknown photo")
+        return found
 
     if config.web_dir is not None:
         app.mount("/", StaticFiles(directory=config.web_dir, html=True))

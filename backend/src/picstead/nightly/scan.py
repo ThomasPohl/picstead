@@ -8,7 +8,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 IMAGES = frozenset({".jpg", ".jpeg", ".png", ".heic", ".heif", ".dng"})
-VIDEOS = frozenset({".mp4", ".mov", ".avi"})
+VIDEOS = frozenset(
+    {".mp4", ".mov", ".m4v", ".avi", ".mpg", ".mpeg", ".mts", ".m2ts", ".wmv", ".3gp", ".mkv"}
+)
 # Service folders of NAS systems and operating systems. Hidden folders are skipped as well.
 _SKIPPED_FOLDERS = frozenset({"@eadir", "#recycle", "$recycle.bin", "system volume information"})
 

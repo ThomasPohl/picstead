@@ -5,35 +5,123 @@ export interface Overview {
   areas: { id: string; name: string; images: number; videos: number }[];
   /** Months such as "2027-08" with their number of photos, newest first */
   months: [month: string, count: number][];
-  /** null until the first nightly run has finished */
-  run: { id: number; finished_at: string; state: "ok" | "partial" | "failed" } | null;
+  /**
+   * null until the first nightly run has finished. The id changes whenever photos appear or
+   * disappear, also through the trash.
+   */
+  run: { id: string; finished_at: string; state: "ok" | "partial" | "failed" } | null;
 }
 
-/** Color is null if there is no preview: videos and damaged photos. */
+/** Month and time of photos without a known date. Comes after all others. */
+export const UNDATED = "0000-00";
+
+/** Color is null if there is no preview, for example of damaged photos. */
 export type Photo = [
   id: string,
+  /** As precise as its source, or UNDATED */
   takenAt: string,
   color: string | null,
   isVideo: 0 | 1,
   width: number | null,
   height: number | null,
   place: string | null,
+  /** Length of a video in seconds */
+  duration: number | null,
+  /** Number of photos in the stack below this one. 0 without a stack and outside the timeline. */
+  stack: number,
 ];
 
 export interface Year {
-  run: number;
+  run: string;
   /** Newest first */
   photos: Photo[];
   /** Versions of the tile packs by month */
   packs: Record<string, string[]>;
 }
 
+/** All of them have to match. Empty values are ignored. */
+export interface Criteria {
+  /** Free text: dates, places, folder names */
+  q: string;
+  area: string;
+  camera: string;
+  media: "" | "image" | "video";
+  /** Photos without a known place or with only a guessed date */
+  unknown: "" | "place" | "date";
+}
+
 export interface SearchResult {
-  run: number;
+  run: string;
   /** Number of all matches. There may be fewer photos than that. */
   total: number;
   /** Newest first */
   photos: Photo[];
+}
+
+/** All photos of a stack */
+export interface StackResult {
+  run: string;
+  /** null if the photo stands alone */
+  cover: string | null;
+  /** Newest first */
+  photos: Photo[];
+}
+
+export interface Edit {
+  favorite: number;
+  /** Clockwise in degrees, in addition to what the photo itself says */
+  rotation: number;
+}
+
+/** "cover" and "split" correct stacks, see backend/service/stacks.py. */
+export type EditField = keyof Edit | "trash" | "cover" | "split";
+
+export interface Change {
+  /** 32 random hexadecimal digits */
+  id: string;
+  photo: string;
+  field: EditField;
+  value: number;
+}
+
+/** Everything known about a photo */
+export interface Info {
+  area: string;
+  /** Empty for the top folder of the area */
+  folder: string;
+  name: string;
+  size: number;
+  width: number | null;
+  height: number | null;
+  duration: number | null;
+  place: string | null;
+  country: string | null;
+  /** Which of the claims about the time counts */
+  takenSource: string | null;
+  claims: Claim[];
+}
+
+/** What one source says. Several sources may contradict each other. */
+export interface Claim {
+  field: string;
+  source: string;
+  value: string;
+}
+
+/** One of several identical files */
+export interface Copy {
+  id: string;
+  takenAt: string;
+  /** Empty for the top folder of the area */
+  folder: string;
+  name: string;
+}
+
+export interface Cleanup {
+  run: string;
+  /** In each group, the copy worth keeping comes first. */
+  duplicates: { total: number; groups: Copy[][] };
+  trash: { total: number; photos: Copy[] };
 }
 
 export interface Device {
@@ -81,6 +169,11 @@ export function previewUrl([id]: Photo): string {
   return `/api/photos/${encodeURIComponent(id)}/preview`;
 }
 
+/** All pixels of a photo, or a video */
+export function originalUrl([id]: Photo): string {
+  return `/api/photos/${encodeURIComponent(id)}/original`;
+}
+
 export const api = {
   signIn: async (name: string, password: string): Promise<void> => {
     await request("POST", "session", { body: { name, password } });
@@ -98,12 +191,40 @@ export const api = {
     signal: AbortSignal,
   ): Promise<ArrayBuffer> =>
     (await request("GET", `packs/${month}/${number}/${version}`, { signal })).arrayBuffer(),
-  search: async (query: string, signal: AbortSignal): Promise<SearchResult> =>
-    (await request("GET", `search?q=${encodeURIComponent(query)}`, { signal })).json(),
-  tiles: async (run: number, ids: string[], signal: AbortSignal): Promise<ArrayBuffer> =>
+  /** `criteria` as the parameters of an address */
+  search: async (criteria: string, signal: AbortSignal): Promise<SearchResult> =>
+    (await request("GET", `search?${criteria}`, { signal })).json(),
+  tiles: async (run: string, ids: string[], signal: AbortSignal): Promise<ArrayBuffer> =>
     (await request("GET", `tiles/${run}?ids=${ids.join(",")}`, { signal })).arrayBuffer(),
-  /** Towns with photos, the most frequent ones first */
-  places: async (): Promise<string[]> => (await request("GET", "places")).json(),
+  /** Towns and cameras with photos, the most frequent ones first */
+  suggestions: async (): Promise<{ places: string[]; cameras: string[] }> =>
+    (await request("GET", "suggestions")).json(),
+  /** Only photos with changes and only values other than 0 */
+  edits: async (): Promise<Record<string, Partial<Edit>>> =>
+    (await request("GET", "edits")).json(),
+  change: async (change: Change): Promise<void> => {
+    await request("POST", "changes", { body: change });
+  },
+  info: async ([id]: Photo): Promise<Info> =>
+    (await request("GET", `photos/${encodeURIComponent(id)}/info`)).json(),
+  stack: async (photo: string): Promise<StackResult> =>
+    (await request("GET", `photos/${encodeURIComponent(photo)}/stack`)).json(),
+  /** One photo for each earlier year with photos of the same day */
+  memories: async (
+    today: string,
+    signal: AbortSignal,
+  ): Promise<{ run: string; years: { year: number; photo: string }[] }> =>
+    (await request("GET", `memories?today=${today}`, { signal })).json(),
+  /** Status 200 if the original can be shown. Asks for a single byte only. */
+  originalStatus: async (photo: Photo): Promise<number> => {
+    try {
+      const answer = await fetch(originalUrl(photo), { headers: { Range: "bytes=0-0" } });
+      return answer.ok ? 200 : answer.status;
+    } catch {
+      return 0;
+    }
+  },
+  cleanup: async (): Promise<Cleanup> => (await request("GET", "cleanup")).json(),
   devices: async (): Promise<Device[]> => (await request("GET", "devices")).json(),
   revoke: async (id: string): Promise<void> => {
     await request("DELETE", `devices/${encodeURIComponent(id)}`);

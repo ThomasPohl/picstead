@@ -1,15 +1,20 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { type Photo, previewUrl } from "./api";
+import type { EditField } from "./api";
+import { useEdits } from "./edits-hook";
 import { photoDate, photoName } from "./format";
 import { Gestures } from "./gestures";
+import { Heart, Info, Rotate, Stack } from "./icons";
+import { InfoSheet } from "./info";
 import { type Layout, type Position, neighbor } from "./layout";
 import type { Library } from "./library";
+import { Slide, needsOriginal, sizeOf } from "./slide";
+import { type StackTools, stackAddress } from "./stack-page";
 import { type Size, fit } from "./zoom";
 
 const SLIDE_GAP = 16;
 const DURATION = 220;
-/** Used until the size of a photo is known */
-const UNKNOWN: Size = { width: 4, height: 3 };
+/** How long a message stays */
+const NOTICE = 5000;
 
 interface Props {
   layout: Layout;
@@ -19,11 +24,13 @@ interface Props {
   onClose: () => void;
   /** A photo could not be loaded. The session may have ended. */
   onProblem: () => void;
+  stack?: StackTools | undefined;
 }
 
-export function Viewer({ layout, library, position, onMove, onClose, onProblem }: Props) {
+export function Viewer({ layout, library, position, onMove, onClose, onProblem, stack }: Props) {
   const dialog = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
   const [bars, setBars] = useState(true);
   const [screen, setScreen] = useState(screenSize);
 
@@ -33,9 +40,43 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem }
     return place ? [{ step, place }] : [];
   });
 
+  const edits = useEdits();
+  const { favorite, rotation } = edits.get(photo?.[0] ?? "");
+  const [notice, setNotice] = useState<{ text: string; undo?: () => void } | null>(null);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), NOTICE);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  /** What was asked for on the current photo: more pixels, the video itself, all details */
+  const [sharp, setSharp] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [details, setDetails] = useState(false);
+  useLayoutEffect(() => {
+    setNotice(null);
+    setSharp(false);
+    setPlaying(false);
+  }, [position.month, position.index]);
+
+  function change(field: EditField, value: number) {
+    if (!photo) return;
+    setNotice(null);
+    edits.change(photo[0], field, value).catch(() => {
+      setNotice({ text: "Die Änderung wurde nicht gespeichert." });
+      onProblem();
+    });
+  }
+  const toggleFavorite = () => change("favorite", favorite ? 0 : 1);
+  function rotate() {
+    if (!photo?.[2]) return;
+    change("rotation", (rotation + 90) % 360);
+    const undo = () => change("rotation", rotation);
+    setNotice({ text: "Gedreht. Das Original bleibt unverändert.", undo });
+  }
+
   /** The gestures live longer than one render and always need the latest values. */
-  const latest = useRef({ position, photo, layout, onMove, onClose, screen });
-  latest.current = { position, photo, layout, onMove, onClose, screen };
+  const latest = useRef({ position, photo, rotation, layout, onMove, onClose, screen });
+  latest.current = { position, photo, rotation, layout, onMove, onClose, screen };
   /** Finishes a running change of photos at once. */
   const settle = useRef<(() => void) | null>(null);
 
@@ -54,7 +95,7 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem }
     };
     return new Gestures({
       screen: () => latest.current.screen,
-      frame: () => fit(sizeOf(latest.current.photo), latest.current.screen),
+      frame: () => fit(sizeOf(latest.current.photo, latest.current.rotation), latest.current.screen),
       canStep: (step) => neighbor(latest.current.layout, latest.current.position, step) !== null,
       step: goTo,
       tap: () => setBars((shown) => !shown),
@@ -63,6 +104,8 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem }
         if (!track.current || !dialog.current) return;
         move(track.current, swipe, drop, animate);
         dialog.current.style.setProperty("--shade", String(1 - Math.min(0.7, drop / 500)));
+        const { photo, rotation, screen } = latest.current;
+        if (needsOriginal(photo, rotation, screen, zoom.scale)) setSharp(true);
         const frame = track.current.querySelector<HTMLElement>("[data-current] .frame");
         if (!frame) return;
         frame.style.transition = animate ? `transform ${duration()}ms` : "none";
@@ -77,7 +120,7 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem }
       frame.style.transform = "";
     }
     gestures.reset();
-  }, [gestures, position.month, position.index, screen]);
+  }, [gestures, position.month, position.index, rotation, screen]);
 
   useEffect(() => {
     const resize = () => setScreen(screenSize());
@@ -95,12 +138,15 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem }
     if (!element) return;
     // Not passive, because the page itself must neither scroll nor zoom.
     const wheel = (event: WheelEvent) => {
+      if (isOutsideTrack(event)) return;
       event.preventDefault();
       const vertical = Math.abs(event.deltaY) > Math.abs(event.deltaX);
       if (event.ctrlKey || vertical) gestures.wheel(relative(event), event.deltaY);
     };
     // Otherwise the browser sees a scroll with momentum and swallows the next tap.
-    const touch = (event: TouchEvent) => event.preventDefault();
+    const touch = (event: TouchEvent) => {
+      if (!isOutsideTrack(event)) event.preventDefault();
+    };
     element.addEventListener("wheel", wheel, { passive: false });
     element.addEventListener("touchmove", touch, { passive: false });
     return () => {
@@ -116,10 +162,15 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem }
   }
 
   function key(event: KeyboardEvent) {
+    // A video has its own keys.
+    if (event.target instanceof HTMLVideoElement && event.key !== "Escape") return;
     const action = {
-      Escape: onClose,
+      Escape: details ? () => setDetails(false) : onClose,
+      i: () => setDetails((shown) => !shown),
       ArrowLeft: () => step(-1),
       ArrowRight: () => step(1),
+      f: toggleFavorite,
+      r: rotate,
       "+": () => gestures.zoomTo(gestures.zoom.scale * 1.5),
       "-": () => gestures.zoomTo(gestures.zoom.scale / 1.5),
     }[event.key];
@@ -131,7 +182,7 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem }
   return (
     <div
       ref={dialog}
-      class={bars ? "viewer" : "viewer bare"}
+      class={`viewer${bars ? "" : " bare"}${playing ? " playing" : ""}`}
       role="dialog"
       aria-modal="true"
       aria-label={photo ? photoName(photo) : "Großansicht"}
@@ -142,7 +193,7 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem }
         ref={track}
         class="track"
         onPointerDown={(event) => {
-          if (event.button) return;
+          if (event.button || isOutsideTrack(event)) return;
           settle.current?.();
           event.currentTarget.setPointerCapture(event.pointerId);
           gestures.down(event.pointerId, relative(event), event.timeStamp);
@@ -153,24 +204,35 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem }
         onPointerUp={(event) => gestures.up(event.pointerId, event.timeStamp)}
         onPointerCancel={(event) => gestures.up(event.pointerId, event.timeStamp, true)}
       >
-        {slides.map(({ step: side, place }) => (
-          <div
-            key={`${place.month}/${place.index}`}
-            class="slide"
-            data-current={side === 0 ? "" : undefined}
-            aria-hidden={side !== 0}
-            style={{ left: `${side * (screen.width + SLIDE_GAP)}px` }}
-          >
-            <Slide
-              photo={library.photo(place.month, offsetOf(layout, place) + place.index)}
-              tile={library.tile(place.month, place.index)}
-              screen={screen}
-              onProblem={onProblem}
-            />
-          </div>
-        ))}
+        {slides.map(({ step: side, place }) => {
+          const shown = library.photo(place.month, offsetOf(layout, place) + place.index);
+          return (
+            <div
+              key={`${place.month}/${place.index}`}
+              class="slide"
+              data-current={side === 0 ? "" : undefined}
+              aria-hidden={side !== 0}
+              style={{ left: `${side * (screen.width + SLIDE_GAP)}px` }}
+            >
+              <Slide
+                photo={shown}
+                rotation={edits.get(shown?.[0] ?? "").rotation}
+                tile={library.tile(place.month, place.index)}
+                screen={screen}
+                margin={bar.current?.offsetHeight ?? 0}
+                sharp={side === 0 && sharp}
+                playing={side === 0 && playing}
+                onPlay={() => {
+                  setBars(true);
+                  setPlaying(true);
+                }}
+                onProblem={onProblem}
+              />
+            </div>
+          );
+        })}
       </div>
-      <div class="bar">
+      <div class="bar" ref={bar}>
         <button type="button" class="round" aria-label="Schließen" onClick={onClose}>
           ✕
         </button>
@@ -179,6 +241,69 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem }
           {photo?.[6] && <small>{photo[6]}</small>}
         </p>
       </div>
+      <div class="bar tools">
+        {photo && photo[8] > 0 && (
+          <div class="choices">
+            {/* Replaces the entry of this view, so that "back" leads to the timeline. */}
+            <button type="button" onClick={() => location.replace(stackAddress(photo[0]))}>
+              <Stack /> Stapel mit {photo[8]} Bildern
+            </button>
+          </div>
+        )}
+        {photo && stack && (
+          <div class="choices">
+            {photo[0] === stack.cover ? (
+              <span>Titelbild</span>
+            ) : (
+              <button type="button" onClick={() => stack.onCover(photo[0])}>
+                Als Titelbild
+              </button>
+            )}
+            {photo[0] !== stack.first && (
+              <button type="button" onClick={() => stack.onSplit(photo[0])}>
+                Ab hier abtrennen
+              </button>
+            )}
+          </div>
+        )}
+        <button
+          type="button"
+          class="round"
+          aria-label="Nach rechts drehen"
+          disabled={!photo?.[2]}
+          onClick={rotate}
+        >
+          <Rotate />
+        </button>
+        <button
+          type="button"
+          class="round"
+          aria-label="Alle Angaben"
+          aria-expanded={details}
+          disabled={!photo}
+          onClick={() => setDetails(!details)}
+        >
+          <Info />
+        </button>
+        <button
+          type="button"
+          class="round"
+          aria-label="Favorit"
+          aria-pressed={favorite === 1}
+          disabled={!photo}
+          onClick={toggleFavorite}
+        >
+          <Heart filled={favorite === 1} />
+        </button>
+      </div>
+      <p class="notice" role="status" hidden={!notice}>
+        {notice?.text}
+        {notice?.undo && (
+          <button type="button" onClick={notice.undo}>
+            Rückgängig
+          </button>
+        )}
+      </p>
       {slides.map(
         ({ step: side }) =>
           side !== 0 && (
@@ -193,56 +318,8 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem }
             </button>
           ),
       )}
-    </div>
-  );
-}
-
-interface SlideProps {
-  photo: Photo | undefined;
-  tile: string | null | undefined;
-  screen: Size;
-  onProblem: () => void;
-}
-
-/** The tile stands in until the preview is there. It shows the middle of the photo. */
-function Slide({ photo, tile, screen, onProblem }: SlideProps) {
-  const [state, setState] = useState<"loading" | "loaded" | "failed">("loading");
-  const id = photo?.[0];
-  useLayoutEffect(() => setState("loading"), [id]);
-
-  if (!photo) return null;
-  if (!photo[2]) {
-    const text = photo[3]
-      ? "Videos lassen sich noch nicht abspielen."
-      : "Dieses Bild ist nicht lesbar.";
-    return <p>{text}</p>;
-  }
-  const size = fit(sizeOf(photo), screen);
-  return (
-    <div
-      class="frame"
-      style={{
-        width: `${size.width}px`,
-        height: `${size.height}px`,
-        backgroundColor: `#${photo[2]}`,
-      }}
-    >
-      {tile && state !== "loaded" && <img src={tile} alt="" class="stand-in" draggable={false} />}
-      {state === "failed" ? (
-        <p>Das Bild lässt sich gerade nicht laden.</p>
-      ) : (
-        <img
-          src={previewUrl(photo)}
-          alt={photoName(photo)}
-          class={state}
-          decoding="async"
-          draggable={false}
-          onLoad={() => setState("loaded")}
-          onError={() => {
-            setState("failed");
-            onProblem();
-          }}
-        />
+      {details && photo && (
+        <InfoSheet key={photo[0]} photo={photo} onClose={() => setDetails(false)} />
       )}
     </div>
   );
@@ -252,12 +329,13 @@ function screenSize(): Size {
   return { width: window.innerWidth, height: window.innerHeight };
 }
 
-function sizeOf(photo: Photo | undefined): Size {
-  return photo?.[4] && photo[5] ? { width: photo[4], height: photo[5] } : UNKNOWN;
-}
-
 function offsetOf(layout: Layout, { month }: Position): number {
   return layout.sections.find((section) => section.month === month)?.offset ?? 0;
+}
+
+/** Videos with their controls and the details handle touches themselves. */
+function isOutsideTrack({ target }: Event): boolean {
+  return target instanceof Element && target.closest("video, .sheet, .play") !== null;
 }
 
 function relative(event: MouseEvent) {

@@ -1,4 +1,4 @@
-import { ApiError, type Overview, type Photo } from "./api";
+import { ApiError, type Overview, type Photo, UNDATED } from "./api";
 
 export const number = new Intl.NumberFormat("de-DE");
 
@@ -15,6 +15,7 @@ export function mediaSummary({ images, videos }: { images: number; videos: numbe
 
 /** "2027-08" becomes "August 2027" */
 export function monthName(month: string): string {
+  if (month === UNDATED) return "Ohne Datum";
   const [year, number] = month.split("-").map(Number);
   // Noon on the 15th is the same month in every time zone.
   const date = new Date(year ?? 0, (number ?? 1) - 1, 15, 12);
@@ -22,20 +23,45 @@ export function monthName(month: string): string {
 }
 
 /** Only as precise as the source, which may be as short as "2027-08". */
-export function photoDate([, takenAt]: Photo): string {
-  if (takenAt.length < 10) return monthName(takenAt);
-  if (takenAt.length > 10) {
-    const time = new Date(takenAt);
+export function takenAt(value: string): string {
+  if (value.length < 10) return monthName(value);
+  if (value.length > 10) {
+    const time = new Date(value);
     return time.toLocaleString("de-DE", { dateStyle: "long", timeStyle: "short" });
   }
-  return new Date(`${takenAt}T12:00:00`).toLocaleDateString("de-DE", { dateStyle: "long" });
+  return new Date(`${value}T12:00:00`).toLocaleDateString("de-DE", { dateStyle: "long" });
+}
+
+export function photoDate(photo: Photo): string {
+  return takenAt(photo[1]);
+}
+
+/** How long ago a year is */
+export function yearsAgo(years: number): string {
+  return years === 1 ? "Vor einem Jahr" : `Vor ${years} Jahren`;
+}
+
+/** 75 seconds become "1:15" */
+export function playTime(seconds: number): string {
+  const whole = Math.max(1, Math.round(seconds));
+  const [hours, minutes] = [Math.floor(whole / 3600), Math.floor(whole / 60) % 60];
+  const rest = String(whole % 60).padStart(2, "0");
+  return hours ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}` : `${minutes}:${rest}`;
+}
+
+export function fileSize(bytes: number): string {
+  const [value, unit] = bytes < 1e6 ? [bytes / 1e3, "KB"] : [bytes / 1e6, "MB"];
+  const digits = value < 10 ? 1 : 0;
+  return `${value.toLocaleString("de-DE", { maximumFractionDigits: digits })} ${unit}`;
 }
 
 /** Description for screen readers */
 export function photoName(photo: Photo): string {
   const [, , color, isVideo] = photo;
   const kind = isVideo ? "Video" : color ? "Bild" : "Nicht lesbares Bild";
-  return `${kind}, ${photoDate(photo)}`;
+  const length = photo[7] ? ` von ${playTime(photo[7])} Minuten` : "";
+  const stack = photo[8] ? `, Stapel mit ${photo[8]} Bildern` : "";
+  return `${kind}${length}, ${photoDate(photo)}${stack}`;
 }
 
 export function dateTime(iso: string): string {

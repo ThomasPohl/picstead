@@ -17,7 +17,7 @@ from pathlib import Path, PurePosixPath
 from picstead.config import Area, Config
 from picstead.database import transaction
 from picstead.library import open_library, publish
-from picstead.nightly import analyzer, dates, places
+from picstead.nightly import analyzer, dates, places, stacks, videos
 from picstead.nightly.analyzer import Facts
 from picstead.nightly.identity import Known, match
 from picstead.nightly.scan import Found, fingerprint, list_area
@@ -26,8 +26,12 @@ from picstead.previews import PreviewStore
 
 log = logging.getLogger(__name__)
 
-# Which statement about the time counts unless a person decides otherwise.
-TAKEN_ORDER = ("exif", "filename", "folder", "file")
+# Which statement about the time counts unless a person decides otherwise. The date of the file
+# is only kept as a hint: it changes with every copy.
+TAKEN_ORDER = ("exif", "video", "filename", "container", "folder")
+
+# Marks videos that nobody looked into yet.
+_WITHOUT_FFMPEG = -analyzer.VERSION
 
 _MISSING_ALWAYS_FINE = 20
 _MISSING_SHARE = 0.1
@@ -95,6 +99,7 @@ def _run(
             log.info("Area %s after %.0f s: %s", area.id, seconds, dict(counts))
 
     places.look_up(connection)
+    stacks.build(connection, previews)
     connection.execute(
         "UPDATE run SET finished_at = ?, state = ?, report = ? WHERE id = ?",
         (_now(), state, json.dumps(report), run_id),
@@ -104,6 +109,9 @@ def _run(
         needed = {row["sha256"] for row in connection.execute("SELECT sha256 FROM file")}
         removed = previews.remove_except(needed)
         log.info("Removed %s previews of deleted photos", removed)
+    # After publishing, because this may take long and new photos should not wait for it.
+    if videos.available():
+        videos.convert_all(connection, config, previews, deadline)
     return state
 
 
@@ -126,15 +134,26 @@ def _index_area(
         # Lost previews are drawn again.
         if row["color"] is None or previews.exists(row["sha256"])
     }
+    # Videos are read again once FFmpeg is installed.
+    expected = {"image": {analyzer.VERSION}, "video": {analyzer.VERSION}}
+    if not videos.available():
+        expected["video"].add(_WITHOUT_FFMPEG)
     undecided: set[str] = set()
     now_ns = time.time_ns()
     for item in listing.found:
-        if known.get(item.path) == (item.size, item.mtime_ns, analyzer.VERSION):
+        size, mtime_ns, version = known.get(item.path, (None, None, None))
+        if (size, mtime_ns) == (item.size, item.mtime_ns) and version in expected[item.media]:
             continue
         out_of_time = deadline is not None and time.monotonic() >= deadline
         uploading = 0 <= now_ns - item.mtime_ns < config.settle_seconds * 1_000_000_000
         # Each file is saved at once, so an interrupted run continues where it stopped.
-        if out_of_time or uploading or not _read_file(connection, area, item, worker, previews):
+        if (
+            out_of_time
+            or uploading
+            or not _read_file(
+                connection, area, item, worker, previews, config.image_timeout_seconds
+            )
+        ):
             undecided.add(item.path)
         else:
             counts["read"] += 1
@@ -150,6 +169,7 @@ def _read_file(
     item: Found,
     worker: ImageWorker,
     previews: PreviewStore,
+    timeout: float,
 ) -> bool:
     """Read one file and store what it says. False if it has to wait for the next run."""
     path = area.path / item.path
@@ -157,7 +177,12 @@ def _read_file(
         sha256 = fingerprint(path)
         facts = _known_facts(connection, sha256, previews)
         if facts is None:
-            facts = worker.analyze(path) if item.media == "image" else Facts()
+            if item.media == "image":
+                facts = worker.analyze(path)
+            elif videos.available():
+                facts = videos.analyze(path, worker, timeout)
+            else:
+                facts = Facts()
         after = path.stat()
     except OSError as error:
         log.warning("Cannot read %s: %s", path, error.strerror)
@@ -165,7 +190,7 @@ def _read_file(
     if (after.st_size, after.st_mtime_ns) != (item.size, item.mtime_ns):
         return False  # still being written
     if facts.error:
-        log.warning("Damaged image %s: %s", path, facts.error)
+        log.warning("Damaged file %s: %s", path, facts.error)
     if facts.images:
         # Before the database entry, so that an entry with a color always has previews.
         previews.save(sha256, facts.images)
@@ -184,7 +209,8 @@ def _known_facts(
     if row is None or not previews.exists(sha256):
         return None
     claims = connection.execute(
-        "SELECT * FROM claim WHERE area = ? AND path = ? AND source IN ('exif', 'gps')",
+        "SELECT * FROM claim WHERE area = ? AND path = ? "
+        "AND source IN ('exif', 'gps', 'video', 'container')",
         (row["area"], row["path"]),
     )
     return Facts(
@@ -194,6 +220,8 @@ def _known_facts(
         latitude=row["latitude"],
         longitude=row["longitude"],
         color=row["color"],
+        duration=row["duration"],
+        playable=row["playable"],
     )
 
 
@@ -208,31 +236,36 @@ def _store(
         claims["taken_at", "folder"] = value
     modified = datetime.fromtimestamp(item.mtime_ns // 1_000_000_000, UTC).astimezone()
     claims["taken_at", "file"] = modified.replace(tzinfo=None).isoformat()
-    source = next(name for name in TAKEN_ORDER if ("taken_at", name) in claims)
+    source = next((name for name in TAKEN_ORDER if ("taken_at", name) in claims), None)
+    examined = item.media == "image" or facts.playable is not None or facts.error
+    version = analyzer.VERSION if examined else _WITHOUT_FFMPEG
 
     with transaction(connection):
         connection.execute("DELETE FROM file WHERE area = ? AND path = ?", (area.id, item.path))
         connection.execute(
             """INSERT INTO file (area, path, size, mtime_ns, sha256, analyzer, media, width,
-                height, taken_at, taken_source, latitude, longitude, camera, error, color)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                height, taken_at, taken_source, latitude, longitude, camera, error, color,
+                duration, playable)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (
                 area.id,
                 item.path,
                 item.size,
                 item.mtime_ns,
                 sha256,
-                analyzer.VERSION,
+                version,
                 item.media,
                 facts.width,
                 facts.height,
-                claims["taken_at", source],
+                claims["taken_at", source] if source else None,
                 source,
                 facts.latitude,
                 facts.longitude,
-                claims.get(("camera", "exif")),
+                claims.get(("camera", "exif")) or claims.get(("camera", "video")),
                 facts.error,
                 facts.color,
+                facts.duration,
+                facts.playable,
             ),
         )
         connection.executemany(

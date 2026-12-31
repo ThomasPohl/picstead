@@ -7,8 +7,10 @@ month and the start of "Mainz", and "Sommer" is a season and part of "Sommerfest
 import re
 import sqlite3
 from collections.abc import Sequence
-from typing import Any
+from dataclasses import dataclass
+from typing import Any, Literal
 
+from picstead.library import NEWEST_FIRST, UNDATED
 from picstead.text import fold
 
 MAX_LENGTH = 100
@@ -36,11 +38,38 @@ _DAY_NAME = re.compile(r"\b(\d{1,2})\.\s*([a-z]{3,})")
 Condition = tuple[str, list[Any]]
 
 
+@dataclass(frozen=True)
+class Filters:
+    """Exact choices from lists, in addition to the free text."""
+
+    area: str | None = None
+    camera: str | None = None
+    media: Literal["image", "video"] | None = None
+    unknown: Literal["place", "date"] | None = None
+
+    def conditions(self) -> list[Condition]:
+        found: list[Condition] = []
+        if self.area:
+            found.append(("area = ?", [self.area]))
+        if self.camera:
+            found.append(("camera = ?", [self.camera]))
+        if self.media:
+            found.append(("media = ?", [self.media]))
+        if self.unknown == "place":
+            found.append(("coalesce(timeline.place, 0) = 0", []))
+        if self.unknown == "date":
+            found.append(("taken_at = ?", [UNDATED]))
+        return found
+
+
 def find(
-    snapshot: sqlite3.Connection, areas: Sequence[str], query: str
+    snapshot: sqlite3.Connection,
+    areas: Sequence[str],
+    query: str,
+    filters: Filters = Filters(),
 ) -> tuple[int, list[sqlite3.Row]]:
-    """Number of matches and the newest of them. An empty query finds nothing."""
-    conditions = parse(query)
+    """Number of matches and the newest of them. Without any condition, nothing is found."""
+    conditions = parse(query) + filters.conditions()
     if not conditions:
         return 0, []
     marks = ", ".join("?" * len(areas))
@@ -48,8 +77,8 @@ def find(
     values = [*areas, *(value for _, values in conditions for value in values)]
     rows = snapshot.execute(
         f"""SELECT timeline.*, place.name AS place_name, count(*) OVER () AS total
-        FROM timeline LEFT JOIN place ON place.id = timeline.place
-        WHERE {where} ORDER BY taken_at DESC, timeline.id DESC LIMIT {MAX_RESULTS}""",  # noqa: S608
+        FROM visible AS timeline LEFT JOIN place ON place.id = timeline.place
+        WHERE {where} ORDER BY {NEWEST_FIRST} LIMIT {MAX_RESULTS}""",  # noqa: S608
         values,
     ).fetchall()
     return (rows[0]["total"] if rows else 0), rows
@@ -60,11 +89,22 @@ def places(snapshot: sqlite3.Connection, areas: Sequence[str]) -> list[str]:
     marks = ", ".join("?" * len(areas))
     rows = snapshot.execute(
         f"""SELECT name
-        FROM timeline JOIN place ON place.id = timeline.place
+        FROM visible AS timeline JOIN place ON place.id = timeline.place
         WHERE area IN ({marks}) GROUP BY name ORDER BY count(*) DESC, name LIMIT 30""",  # noqa: S608
         areas,
     )
     return [row["name"] for row in rows]
+
+
+def cameras(snapshot: sqlite3.Connection, areas: Sequence[str]) -> list[str]:
+    """Cameras with photos, those with the most photos first."""
+    marks = ", ".join("?" * len(areas))
+    rows = snapshot.execute(
+        f"""SELECT camera FROM visible WHERE camera IS NOT NULL AND area IN ({marks})
+        GROUP BY camera ORDER BY count(*) DESC, camera LIMIT 100""",  # noqa: S608
+        areas,
+    )
+    return [row["camera"] for row in rows]
 
 
 def parse(query: str) -> list[Condition]:
@@ -129,6 +169,9 @@ def _word(word: str) -> Condition:
     if re.fullmatch(r"(19|20)\d{0,2}", word):
         sql += f" OR substr(taken_at, 1, {len(word)}) = ?"
         values.append(word)
+    if word in ("favorit", "favoriten"):
+        sql += """ OR timeline.id IN
+            (SELECT photo FROM log.edit WHERE field = 'favorite' AND value = 1)"""
     if months := _months(word):
         sql += f" OR substr(taken_at, 6, 2) IN ({', '.join('?' * len(months))})"
         values += [f"{month:02}" for month in months]

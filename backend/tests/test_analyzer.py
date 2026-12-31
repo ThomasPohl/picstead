@@ -1,6 +1,7 @@
 import io
 from pathlib import Path
 
+import pytest
 from PIL import ExifTags, Image, ImageCms
 
 from picstead.nightly.analyzer import Facts, analyze
@@ -76,3 +77,17 @@ def test_damaged_picture_keeps_its_metadata(tmp_path: Path) -> None:
     facts = analyze(path)
     assert facts.error and facts.images is None
     assert facts.claims["camera", "exif"] == "Test"
+
+
+def test_formats_unknown_to_browsers_get_a_complete_version(tmp_path: Path) -> None:
+    pillow_heif = pytest.importorskip("pillow_heif")
+    image = Image.new("RGB", (2400, 1600), "blue")
+    image.paste("red", (0, 0, 2400, 800))
+    pillow_heif.from_pillow(image).save(tmp_path / "a.heic")
+    image.save(tmp_path / "a.jpg")
+
+    heic, jpeg = analyze(tmp_path / "a.heic").images, analyze(tmp_path / "a.jpg").images
+    assert heic and heic.full and jpeg and jpeg.full is None
+    full = Image.open(io.BytesIO(heic.full))
+    assert (full.format, full.size) == ("JPEG", (2400, 1600))
+    assert_red_on_top(full)

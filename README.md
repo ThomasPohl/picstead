@@ -2,11 +2,11 @@
 
 Picstead zeigt die eigene Fotosammlung im Browser und auf dem Handy, ohne sie aus der Hand zu geben. Die Originale bleiben auf dem eigenen Datenspeicher. Ein nächtlicher Lauf liest sie ein, ein kleiner Dienst liefert die Web-App aus. Beides ist für sparsame Geräte wie einen Raspberry Pi gedacht und läuft auch unter Windows.
 
-**Stand:** Früher Prototyp. Anmeldung, nächtlicher Lauf, Zeitachse, Großansicht und die Suche nach Datum, Ort und Ordnername funktionieren. Picstead liest die Originale nur und verändert sie nicht.
+**Stand:** Früher Prototyp. Anmeldung, nächtlicher Lauf, Zeitachse, Großansicht, Videos, die Suche nach Datum, Ort und Ordnername, Filter, Favoriten, Drehen, Stapel ähnlicher Bilder, Rückblicke auf frühere Jahre und das Ausblenden exakter Duplikate funktionieren. Picstead liest die Originale nur und verändert sie nicht.
 
 ## Ausprobieren
 
-Gebraucht werden [uv](https://docs.astral.sh/uv/) und Node.js ab Version 22. Der Testordner enthält nur künstliche Bilder.
+Gebraucht werden [uv](https://docs.astral.sh/uv/) und Node.js ab Version 22. Der Testordner enthält nur künstliche Bilder. Für Videos zusätzlich [FFmpeg](https://ffmpeg.org/) installieren, es ist nicht Teil von Picstead.
 
 ```sh
 cd web

@@ -1,23 +1,39 @@
 /** Presents search results like the whole library, so that timeline and viewer can show them. */
 
-import { type Overview, type Photo, type SearchResult, api } from "./api";
+import { type Criteria, type Overview, type Photo, type SearchResult, api } from "./api";
 import { PACK_SIZE, type Source } from "./library";
 
 const PAGE = "#suche";
 
-/** The query is part of the address, so it survives a reload and the back button. */
-export function searchAddress(query = ""): string {
-  return query ? `${PAGE}/${encodeURIComponent(query)}` : PAGE;
+export const EMPTY: Criteria = { q: "", area: "", camera: "", media: "", unknown: "" };
+
+/** Only what has a value, in a fixed order. Empty if there is nothing to search for. */
+export function parameters(criteria: Criteria): string {
+  const found = new URLSearchParams();
+  for (const [name, value] of Object.entries({ ...criteria, q: criteria.q.trim() })) {
+    if (value) found.set(name, value);
+  }
+  return found.toString();
 }
 
-/** The query in an address, or null if it belongs to another page. */
-export function queryOf(hash: string): string | null {
-  if (hash !== PAGE && !hash.startsWith(`${PAGE}/`)) return null;
-  try {
-    return decodeURIComponent(hash.slice(PAGE.length + 1));
-  } catch {
-    return ""; // a damaged link
-  }
+/** The search is part of the address, so it survives a reload and the back button. */
+export function searchAddress(criteria = EMPTY): string {
+  const found = parameters(criteria);
+  return found ? `${PAGE}?${found}` : PAGE;
+}
+
+/** The search in an address, or null if it belongs to another page. */
+export function criteriaOf(hash: string): Criteria | null {
+  if (hash !== PAGE && !hash.startsWith(`${PAGE}?`)) return null;
+  const found = new URLSearchParams(hash.slice(PAGE.length + 1));
+  const { media, unknown } = Object.fromEntries(found);
+  return {
+    q: found.get("q") ?? "",
+    area: found.get("area") ?? "",
+    camera: found.get("camera") ?? "",
+    media: media === "image" || media === "video" ? media : "",
+    unknown: unknown === "place" || unknown === "date" ? unknown : "",
+  };
 }
 
 export interface Found {
@@ -25,7 +41,7 @@ export interface Found {
   source: Source;
 }
 
-export function arrange({ run, photos }: SearchResult): Found {
+export function arrange({ run, photos }: Omit<SearchResult, "total">): Found {
   const byMonth = new Map<string, Photo[]>();
   for (const photo of photos) {
     const month = photo[1].slice(0, 7);
