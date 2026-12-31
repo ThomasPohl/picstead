@@ -5,17 +5,25 @@ the worker, which is then replaced, and the run continues with the next image.
 """
 
 import multiprocessing
-from multiprocessing.connection import Connection
 from pathlib import Path
 from types import TracebackType
-from typing import Self
+from typing import Any, Protocol, Self
 
 from picstead.nightly.analyzer import Facts, analyze
 
 _START_SECONDS = 60
 
 
-def _serve(connection: Connection) -> None:
+class Channel(Protocol):
+    """One end of a pipe. Its class differs between Linux and Windows."""
+
+    def send(self, obj: Any, /) -> None: ...
+    def recv(self) -> Any: ...
+    def poll(self, timeout: float, /) -> bool: ...
+    def close(self) -> None: ...
+
+
+def _serve(connection: Channel) -> None:
     connection.send(None)
     while True:
         try:
@@ -29,7 +37,7 @@ class ImageWorker:
     def __init__(self, timeout: float) -> None:
         self._timeout = timeout
         self._process: multiprocessing.process.BaseProcess | None = None
-        self._connection: Connection | None = None
+        self._connection: Channel | None = None
 
     def __enter__(self) -> Self:
         return self
@@ -55,7 +63,7 @@ class ImageWorker:
         self._stop()
         return Facts(error=reason)
 
-    def _start(self) -> Connection:
+    def _start(self) -> Channel:
         # "spawn" behaves the same on Linux and Windows.
         context = multiprocessing.get_context("spawn")
         connection, remote = context.Pipe()
