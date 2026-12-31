@@ -146,6 +146,21 @@ MIGRATIONS = (
     -- See nightly/sharpness.py. NULL: not measured yet, or too small.
     ALTER TABLE file ADD COLUMN sharpness REAL
     """,
+    """
+    -- Whether two contents show the same picture. See nightly/versions.py.
+    CREATE TABLE comparison (
+        first TEXT NOT NULL,
+        second TEXT NOT NULL,
+        same INTEGER NOT NULL,
+        PRIMARY KEY (first, second)
+    ) WITHOUT ROWID;
+    -- Photos that exist in several versions. The original is the largest one and has a row too.
+    CREATE TABLE version (
+        photo TEXT PRIMARY KEY,
+        original TEXT NOT NULL
+    ) WITHOUT ROWID;
+    CREATE INDEX version_original ON version (original)
+    """,
 )
 
 

@@ -79,10 +79,10 @@ export interface Edit {
 }
 
 /**
- * "keep" ends suggestions to sort out a photo. "cover" and "split" correct stacks, see
+ * "distinct" says that a photo is no other version of a similar one. "keep" ends suggestions to sort out a photo. "cover" and "split" correct stacks, see
  * backend/service/stacks.py.
  */
-export type EditField = keyof Edit | "trash" | "cover" | "split" | "keep";
+export type EditField = keyof Edit | "trash" | "cover" | "split" | "keep" | "distinct";
 
 export interface Change {
   /** 32 random hexadecimal digits */
@@ -125,12 +125,23 @@ export interface Copy {
   /** Empty for the top folder of the area */
   folder: string;
   name: string;
+  /** Only known for versions */
+  favorite?: boolean;
+}
+
+/** The same picture in another file, for example a smaller one */
+export interface Version extends Copy {
+  width: number;
+  height: number;
+  size: number;
 }
 
 export interface Cleanup {
   run: string;
   /** In each group, the copy worth keeping comes first. */
   duplicates: { total: number; groups: Copy[][] };
+  /** In each group, the best version comes first. */
+  versions: { total: number; groups: Version[][] };
   trash: { total: number; photos: Copy[] };
   /** Number of suggestions */
   review: Record<ReviewKind, number>;

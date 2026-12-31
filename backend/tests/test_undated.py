@@ -43,6 +43,8 @@ def test_known_photos_lose_the_date_of_their_file(library: Library) -> None:
     )
     connection.execute("ALTER TABLE timeline DROP COLUMN path")
     connection.execute("ALTER TABLE file DROP COLUMN sharpness")
+    connection.execute("DROP TABLE comparison")
+    connection.execute("DROP TABLE version")
     connection.execute("PRAGMA user_version = 7")
     connection.close()
 

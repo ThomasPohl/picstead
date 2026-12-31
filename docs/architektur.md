@@ -113,9 +113,18 @@ Die App zeigt eine Änderung sofort und nimmt sie zurück, wenn sie sich nicht s
 `/api/cleanup` nennt Bilder, die im selben Bereich mehrfach mit genau demselben Inhalt liegen. Vorgeschlagen wird, einen Favoriten zu behalten, sonst die Kopie in einem Ereignisordner, danach die in einem Jahres- oder Monatsordner.
 
 - **Der Papierkorb ist nur eine Markierung.** Der Dienst blendet markierte Bilder überall aus. Die Datei bleibt an ihrem Ort, bis es ein Backup und das Verschieben durch den nächtlichen Lauf gibt.
-- **Die letzte Kopie bleibt sichtbar.** Der Dienst lehnt es ab, sie in den Papierkorb zu legen. Nur beim Aussortieren geht das, weil dort jemand das einzelne Bild ansieht und die App `last_copy` mitschickt.
+- **Die letzte Kopie bleibt sichtbar.** Der Dienst lehnt es ab, sie in den Papierkorb zu legen. Eine andere Fassung desselben Bilds zählt dabei als Kopie. Nur beim Aussortieren geht das, weil dort jemand das einzelne Bild ansieht und die App `last_copy` mitschickt.
 - **Abfragen nach Bildern nutzen die Sicht `visible`**, nicht die Tabelle `timeline`. Nur so bleibt der Papierkorb ausgeblendet.
 - Der Stand, den die App vergleicht, besteht aus der Nummer des Laufs und der letzten Änderung an Papierkorb oder Stapeln. Ändert er sich, lädt die App neu.
+
+## Andere Fassungen
+
+`nightly/versions.py` findet dasselbe Bild in verschiedenen Dateien, etwa verkleinert von einem Messenger oder aus HEIC umgewandelt. Verglichen wird nur innerhalb eines Bereichs.
+
+- **Kandidaten** haben fast dieselben 64 Bit wie bei den Stapeln und dasselbe Seitenverhältnis. Nennen beide eine Aufnahmezeit aus EXIF, muss sie gleich sein.
+- **Danach entscheidet das Bild selbst:** Die Kacheln dürfen sich an keiner Stelle deutlich unterscheiden. Eine Serie fällt deshalb heraus, weil sich Kamera oder Personen etwas bewegen. Die Grenze ist mit 117 freien Fotos erprobt. Fast einfarbige Bilder lassen sich so nicht beurteilen.
+- **Ergebnisse bleiben gespeichert** (`comparison`), damit der Lauf nur neue Bilder vergleicht, höchstens 10 Minuten pro Nacht.
+- Die App schlägt vor, die Fassung mit den meisten Bildpunkten zu behalten. `distinct` hält fest, dass jemand auch die anderen behalten will.
 
 ## Aussortieren
 
@@ -148,6 +157,6 @@ Die Karte braucht keinen Kartendienst. Niemand außerhalb erfährt also, wo Foto
 ## Was noch fehlt
 
 - Papierkorb auf dem Datenspeicher, Leeren von Hand frühestens nach 30 Tagen
-- Verkleinerte oder umgewandelte Kopien beim Aufräumen erkennen. Bisher zählen dort nur exakte Kopien.
+- Zugeschnittene oder bearbeitete Kopien beim Aufräumen erkennen
 - Laufende Kopie des Änderungsprotokolls auf den Datenspeicher
 - Zusammengehörige Dateien wie Bild und Video eines Live Photos erkennen

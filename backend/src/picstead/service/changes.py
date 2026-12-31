@@ -17,7 +17,7 @@ DATABASE = "changes.db"
 
 # "cover" and "split" are explained in stacks.py.
 # Rotation is clockwise in degrees, in addition to the one stored in the photo.
-Field = Literal["favorite", "rotation", "trash", "cover", "split", "keep"]
+Field = Literal["favorite", "rotation", "trash", "cover", "split", "keep", "distinct"]
 ALLOWED: dict[Field, tuple[int, ...]] = {
     "favorite": (0, 1),
     "rotation": (0, 90, 180, 270),
@@ -26,6 +26,8 @@ ALLOWED: dict[Field, tuple[int, ...]] = {
     "split": (0, 1),
     # Not suggested for sorting out anymore, see review.py
     "keep": (0, 1),
+    # Not suggested as another version of a photo anymore, see duplicates.py
+    "distinct": (0, 1),
 }
 
 MIGRATIONS = (
@@ -121,9 +123,9 @@ def attach(snapshot: sqlite3.Connection, folder: Path) -> None:
 
 
 def view_version(snapshot: sqlite3.Connection) -> int:
-    """Grows whenever a change by hand adds photos to the timeline or hides some."""
+    """Grows whenever a change by hand changes which photos a page shows."""
     row = snapshot.execute(
-        "SELECT max(number) FROM log.change WHERE field IN ('trash', 'cover', 'split')"
+        "SELECT max(number) FROM log.change WHERE field IN ('trash', 'cover', 'split', 'distinct')"
     ).fetchone()
     return int(row[0] or 0)
 

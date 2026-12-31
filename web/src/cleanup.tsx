@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
-import { type Cleanup, type Copy, api } from "./api";
-import { count, number, takenAt } from "./format";
+import type { ComponentChildren } from "preact";
+import { type Cleanup, type Copy, type EditField, api } from "./api";
+import { count, fileSize, number, takenAt } from "./format";
 import { type Edits } from "./edits";
 import { useEdits } from "./edits-hook";
 import { PACK_SIZE, unpack } from "./library";
@@ -13,7 +14,7 @@ interface Props {
   onError: (error: unknown) => void;
 }
 
-/** Exact duplicates and the trash. */
+/** Duplicates, other versions, suggestions and the trash. */
 export function CleanupPage({ state, onChanged, onError }: Props) {
   const edits = useEdits();
   const [data, setData] = useState<Cleanup | null>(null);
@@ -34,27 +35,52 @@ export function CleanupPage({ state, onChanged, onError }: Props) {
 
   const tiles = useTiles(data);
 
-  async function mark(photos: string[], value: 0 | 1) {
+  async function save(changes: Decision[], message: string, undo: Decision[]) {
     setBusy(true);
     setNotice(null);
-    const saved = await saveAll(edits, photos, value);
-    if (saved.length < photos.length) {
+    const saved = await saveAll(edits, changes);
+    if (!saved) {
       setNotice({ text: "Nicht alles wurde gespeichert. Bitte versuche es noch einmal." });
-    } else if (value) {
-      setNotice({
-        text: `${count(saved.length, "Kopie", "Kopien")} im Papierkorb.`,
-        undo: () => void mark(saved, 0),
-      });
+    } else if (undo.length) {
+      setNotice({ text: message, undo: () => void save(undo, "", []) });
     }
     await onChanged();
     setBusy(false);
   }
 
-  const groups = data?.duplicates.groups ?? [];
   const keepOf = (group: Copy[]) =>
-    group.find(({ id }) => id === kept[keyOf(group)])?.id ?? group[0]?.id;
-  const othersOf = (group: Copy[]) =>
-    group.map(({ id }) => id).filter((id) => id !== keepOf(group));
+    group.find(({ id }) => id === kept[keyOf(group)])?.id ?? group[0]?.id ?? "";
+  const othersOf = (group: Copy[]) => group.filter(({ id }) => id !== keepOf(group));
+
+  /** Hides all but the chosen one. That one becomes a favorite if a hidden one was. */
+  function tidy(groups: Copy[][]) {
+    const others = groups.flatMap(othersOf);
+    const favorites = groups
+      .filter((group) => othersOf(group).some(({ favorite }) => favorite))
+      .filter((group) => !group.find(({ id }) => id === keepOf(group))?.favorite)
+      .map(keepOf);
+    const all = (value: 0 | 1): Decision[] => [
+      ...favorites.map((id): Decision => [id, "favorite", value]),
+      ...others.map(({ id }): Decision => [id, "trash", value]),
+    ];
+    const what = count(others.length, "Kopie", "Kopien");
+    void save(all(1), `${what} im Papierkorb.`, all(0));
+  }
+
+  function keepAll(group: Copy[]) {
+    const all = (value: 0 | 1) =>
+      othersOf(group).map(({ id }): Decision => [id, "distinct", value]);
+    void save(all(1), "Alle Fassungen bleiben.", all(0));
+  }
+
+  const groups = data?.duplicates.groups ?? [];
+  const versions = data?.versions.groups ?? [];
+  const common = {
+    busy,
+    keepOf,
+    onKeep: (group: Copy[], id: string) => setKept((old) => ({ ...old, [keyOf(group)]: id })),
+    onTidy: tidy,
+  };
 
   return (
     <main class="cleanup" aria-busy={busy || !data}>
@@ -80,44 +106,45 @@ export function CleanupPage({ state, onChanged, onError }: Props) {
       )}
 
       <h2>Exakte Duplikate</h2>
-      {data && <p class="dim">{summary(data)}</p>}
-      {groups.length > 1 && (
-        <button
-          type="button"
-          class="primary"
-          disabled={busy}
-          onClick={() => mark(groups.flatMap(othersOf), 1)}
-        >
-          Alle Vorschläge übernehmen
-        </button>
+      {data && (
+        <p class="dim">
+          {summary(data.duplicates, "Keine Duplikate gefunden.", "mehrfach vorhanden")}
+        </p>
       )}
+      <TidyAll groups={groups} {...common} />
       {groups.map((group) => {
         const [first] = group;
         if (!first) return null;
-        const others = othersOf(group);
         return (
-          <fieldset key={keyOf(group)}>
-            <legend>{takenAt(first.takenAt)}</legend>
-            <Tile url={tiles.get(first.id)} rotation={edits.get(keepOf(group) ?? "").rotation} />
-            <div>
-              {group.map((copy) => (
-                <label key={copy.id}>
-                  <input
-                    type="radio"
-                    name={keyOf(group)}
-                    checked={copy.id === keepOf(group)}
-                    onChange={() => setKept((old) => ({ ...old, [keyOf(group)]: copy.id }))}
-                  />
-                  <CopyName copy={copy} />
-                </label>
-              ))}
-              <button type="button" disabled={busy} onClick={() => mark(others, 1)}>
-                {others.length === 1 ? "Andere" : `${others.length} andere`} in den Papierkorb
-              </button>
-            </div>
-          </fieldset>
+          <Group key={keyOf(group)} group={group} {...common}>
+            <Tile url={tiles.get(first.id)} rotation={edits.get(keepOf(group)).rotation} />
+          </Group>
         );
       })}
+
+      <h2>Andere Fassungen</h2>
+      <p class="dim">
+        Dasselbe Bild in einer anderen Datei, etwa verkleinert oder umgewandelt. Die beste Fassung
+        steht oben.
+      </p>
+      {data && (
+        <p class="dim">
+          {summary(data.versions, "Keine anderen Fassungen gefunden.", "in mehreren Fassungen da")}
+        </p>
+      )}
+      <TidyAll groups={versions} {...common} />
+      {versions.map((group) => (
+        <Group
+          key={keyOf(group)}
+          group={group}
+          {...common}
+          detail={({ width, height, size }) =>
+            `${number.format(width)} × ${number.format(height)}, ${fileSize(size)}`
+          }
+          tile={({ id }) => <Tile url={tiles.get(id)} rotation={edits.get(id).rotation} />}
+          onKeepAll={keepAll}
+        />
+      ))}
 
       <h2>Aussortieren</h2>
       <p class="dim">
@@ -150,7 +177,7 @@ export function CleanupPage({ state, onChanged, onError }: Props) {
                 <CopyName copy={copy} />
               </small>
             </span>
-            <button type="button" disabled={busy} onClick={() => mark([copy.id], 0)}>
+            <button type="button" disabled={busy} onClick={() => void save([[copy.id, "trash", 0]], "", [])}>
               Zurückholen
             </button>
           </li>
@@ -160,11 +187,76 @@ export function CleanupPage({ state, onChanged, onError }: Props) {
   );
 }
 
-function summary({ duplicates: { total, groups } }: Cleanup): string {
-  if (!total) return "Keine Duplikate gefunden.";
+interface Choice<T extends Copy> {
+  busy: boolean;
+  keepOf: (group: Copy[]) => string;
+  onKeep: (group: Copy[], id: string) => void;
+  onTidy: (groups: T[][]) => void;
+}
+
+function TidyAll<T extends Copy>({ groups, busy, onTidy }: Choice<T> & { groups: T[][] }) {
+  if (groups.length < 2) return null;
+  return (
+    <button type="button" class="primary" disabled={busy} onClick={() => onTidy(groups)}>
+      Alle Vorschläge übernehmen
+    </button>
+  );
+}
+
+interface GroupProps<T extends Copy> extends Choice<T> {
+  group: T[];
+  /** One picture for the whole group, if all look the same */
+  children?: ComponentChildren;
+  tile?: (copy: T) => ComponentChildren;
+  detail?: (copy: T) => string;
+  onKeepAll?: (group: T[]) => void;
+}
+
+/** Files of one picture. One of them is chosen to stay. */
+function Group<T extends Copy>({ group, children, tile, detail, ...choice }: GroupProps<T>) {
+  const { busy, keepOf, onKeep, onTidy, onKeepAll } = choice;
+  const others = group.length - 1;
+  return (
+    <fieldset>
+      <legend>{group[0] && takenAt(group[0].takenAt)}</legend>
+      {children}
+      <div>
+        {group.map((copy) => (
+          <label key={copy.id}>
+            <input
+              type="radio"
+              name={keyOf(group)}
+              checked={copy.id === keepOf(group)}
+              onChange={() => onKeep(group, copy.id)}
+            />
+            {tile?.(copy)}
+            <CopyName copy={copy} detail={detail?.(copy)} />
+          </label>
+        ))}
+        <p class="choices">
+          <button type="button" disabled={busy} onClick={() => onTidy([group])}>
+            {others === 1 ? "Andere" : `${others} andere`} in den Papierkorb
+          </button>
+          {onKeepAll && (
+            <button type="button" disabled={busy} onClick={() => onKeepAll(group)}>
+              {others === 1 ? "Beide" : "Alle"} behalten
+            </button>
+          )}
+        </p>
+      </div>
+    </fieldset>
+  );
+}
+
+function summary(
+  { total, groups }: { total: number; groups: unknown[] },
+  none: string,
+  what: string,
+): string {
+  if (!total) return none;
   const shown = total > groups.length ? ` Die ersten ${groups.length} sind zu sehen.` : "";
   const all = count(total, "Bild ist", "Bilder sind");
-  return `${all} mehrfach vorhanden.${shown} Behalten wird die ausgewählte Kopie.`;
+  return `${all} ${what}.${shown} Behalten wird die ausgewählte Datei.`;
 }
 
 /** Photo numbers never change, so the smallest one names a group in any order. */
@@ -172,19 +264,20 @@ function keyOf(group: Copy[]): string {
   return group.reduce((least, { id }) => (id < least ? id : least), group[0]?.id ?? "");
 }
 
-/** Returns those that were saved. The service refuses to hide the last copy of a photo. */
-async function saveAll(edits: Edits, photos: string[], value: 0 | 1): Promise<string[]> {
-  const results = await Promise.allSettled(
-    photos.map((photo) => edits.change(photo, "trash", value)),
-  );
-  return photos.filter((_, index) => results[index]?.status === "fulfilled");
+type Decision = [photo: string, field: EditField, value: 0 | 1];
+
+/** Whether all were saved. The service refuses to hide the last copy of a photo. */
+async function saveAll(edits: Edits, changes: Decision[]): Promise<boolean> {
+  const results = await Promise.allSettled(changes.map((change) => edits.change(...change)));
+  return results.every(({ status }) => status === "fulfilled");
 }
 
-function CopyName({ copy }: { copy: Copy }) {
+function CopyName({ copy, detail }: { copy: Copy; detail?: string | undefined }) {
   return (
     <span class="path">
       {copy.name}
       <small class="dim">{copy.folder || "Oberster Ordner"}</small>
+      {detail && <small class="dim">{detail}</small>}
     </span>
   );
 }
@@ -197,7 +290,7 @@ function Tile({ url, rotation }: { url: string | undefined; rotation: number }) 
   );
 }
 
-/** Tiles of the first copy of each group and of the trash, by photo number. */
+/** Tiles of the first copy of each group, of all versions and of the trash, by photo number. */
 function useTiles(data: Cleanup | null): Map<string, string> {
   const [tiles, setTiles] = useState(new Map<string, string>());
   useEffect(() => {
@@ -206,6 +299,7 @@ function useTiles(data: Cleanup | null): Map<string, string> {
     const urls = new Map<string, string>();
     const ids = [
       ...data.duplicates.groups.flatMap(([first]) => (first ? [first.id] : [])),
+      ...data.versions.groups.flatMap((group) => group.map(({ id }) => id)),
       ...data.trash.photos.map(({ id }) => id),
     ];
     async function load(run: string) {

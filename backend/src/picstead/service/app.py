@@ -330,6 +330,7 @@ def create_app(config: Config) -> FastAPI:
         return {
             "run": current_state(snapshot),
             "duplicates": duplicates.find(snapshot, ids),
+            "versions": duplicates.versions(snapshot, ids),
             "trash": duplicates.trash(snapshot, ids),
             "review": review.counts(snapshot, ids),
         }
