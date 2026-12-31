@@ -1,6 +1,6 @@
 import { type RefObject, createPortal } from "preact/compat";
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "preact/hooks";
-import type { Overview } from "./api";
+import type { Album, Overview, Photo } from "./api";
 import { useBackToClose } from "./back-hook";
 import { useEdits } from "./edits-hook";
 import { monthName, photoName, playTime } from "./format";
@@ -20,6 +20,7 @@ import { type Library, PACK_SIZE, type PackKey } from "./library";
 import { Heart, Stack } from "./icons";
 import { Scrubber } from "./scrubber";
 import type { StackTools } from "./stack-page";
+import { SelectionBar } from "./selection";
 import { Viewer } from "./viewer";
 
 const COLUMNS = { narrow: [2, 3, 5, 8], wide: [4, 6, 9, 12] };
@@ -46,9 +47,11 @@ interface Props {
   onProblem: () => void;
   /** Only on the page of a stack */
   stack?: StackTools | undefined;
+  /** Only on the page of an album */
+  album?: Album | null | undefined;
 }
 
-export function Timeline({ months, library, position, onProblem, stack }: Props) {
+export function Timeline({ months, library, position, onProblem, stack, album }: Props) {
   const list = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [zoom, setZoom] = useState(storedZoom);
@@ -124,6 +127,19 @@ export function Timeline({ months, library, position, onProblem, stack }: Props)
   const screen = window.innerHeight;
   const drawn = width ? visibleRanges(layout, top - screen / 2, top + screen * 1.5) : [];
   const [open, setOpen] = useOpenPhoto(library);
+  /** By number of the photo, or null while nothing is being selected */
+  const [selected, setSelected] = useState<Map<string, Photo> | null>(null);
+  function toggle(photos: Photo[]) {
+    setSelected((old) => {
+      const next = new Map(old);
+      const all = photos.every(([id]) => next.has(id));
+      for (const photo of photos) {
+        if (all) next.delete(photo[0]);
+        else next.set(photo[0], photo);
+      }
+      return next;
+    });
+  }
   const close = () => {
     if (!open) return;
     const target = scrollTo(layout, open, top, screen);
@@ -164,6 +180,16 @@ export function Timeline({ months, library, position, onProblem, stack }: Props)
         >
           +
         </button>
+        {!stack && (
+          <button
+            type="button"
+            class="select"
+            aria-pressed={selected !== null}
+            onClick={() => setSelected(selected ? null : new Map())}
+          >
+            {selected ? "Fertig" : "Auswählen"}
+          </button>
+        )}
       </div>
       <div ref={list} class="timeline" style={{ height: `${layout.height}px` }}>
         {drawn.map((range) => (
@@ -173,6 +199,8 @@ export function Timeline({ months, library, position, onProblem, stack }: Props)
             layout={layout}
             library={library}
             onOpen={setOpen}
+            selected={selected}
+            onToggle={toggle}
           />
         ))}
       </div>
@@ -184,6 +212,16 @@ export function Timeline({ months, library, position, onProblem, stack }: Props)
           onJump={(y) => window.scrollTo(0, y + start)}
         />
       )}
+      {selected &&
+        createPortal(
+          <SelectionBar
+            photos={[...selected.values()]}
+            album={album}
+            onDone={() => setSelected(null)}
+            onChanged={onProblem}
+          />,
+          document.body,
+        )}
       {open &&
         createPortal(
           <Viewer
@@ -218,9 +256,11 @@ interface MonthProps {
   layout: Layout;
   library: Library;
   onOpen: (position: Position) => void;
+  selected: Map<string, Photo> | null;
+  onToggle: (photos: Photo[]) => void;
 }
 
-function Month({ range, layout, library, onOpen }: MonthProps) {
+function Month({ range, layout, library, onOpen, selected, onToggle }: MonthProps) {
   const { section, first, end } = range;
   const edits = useEdits();
   const cells = [];
@@ -228,16 +268,21 @@ function Month({ range, layout, library, onOpen }: MonthProps) {
     const photo = library.photo(section.month, section.offset + index);
     const url = library.tile(section.month, index);
     const edit = edits.get(photo?.[0] ?? "");
+    const chosen = photo && selected?.has(photo[0]);
     const name = photo ? photoName(photo) + (edit.favorite ? ", Favorit" : "") : "";
     cells.push(
       <button
         key={index}
         type="button"
-        class="cell"
+        class={chosen ? "cell chosen" : "cell"}
+        aria-pressed={selected ? chosen : undefined}
         data-photo={`${section.month}/${index}`}
         disabled={!photo}
         style={{ backgroundColor: photo?.[2] ? `#${photo[2]}` : "" }}
-        onClick={() => onOpen({ month: section.month, index })}
+        onClick={() => {
+          if (selected && photo) onToggle([photo]);
+          else onOpen({ month: section.month, index });
+        }}
       >
         {url && (
           <img
@@ -266,12 +311,29 @@ function Month({ range, layout, library, onOpen }: MonthProps) {
             <Heart filled />
           </i>
         )}
+        {selected && <u aria-hidden="true">{chosen && "✓"}</u>}
       </button>,
     );
   }
+  const month: Photo[] = [];
+  if (selected) {
+    for (let index = 0; index < section.count; index++) {
+      const photo = library.photo(section.month, section.offset + index);
+      if (photo) month.push(photo);
+    }
+  }
+  const complete = month.length > 0 && month.every(([id]) => selected?.has(id));
   return (
     <section style={{ top: `${section.top}px`, height: `${section.height}px` }}>
-      <h2>{monthName(section.month)}</h2>
+      <h2>
+        {monthName(section.month)}
+        {selected && (
+          <button type="button" disabled={!month.length} onClick={() => onToggle(month)}>
+            {complete ? "Keine" : "Alle"}
+            <span class="hidden"> aus {monthName(section.month)}</span>
+          </button>
+        )}
+      </h2>
       <div
         class="grid"
         style={{

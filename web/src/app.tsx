@@ -9,6 +9,7 @@ import { EditsContext } from "./edits-hook";
 import { useLibrary } from "./library-hook";
 import { MapPage, isMap } from "./map-page";
 import { Memories, useMemories } from "./memories";
+import { Notices } from "./notify";
 import { ReviewPage, reviewOf } from "./review-page";
 import { criteriaOf, searchAddress } from "./search";
 import { Search } from "./search-page";
@@ -167,6 +168,7 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
   if (page === ACCOUNT) return <Account overview={overview} onError={onError} />;
   return (
     <EditsContext.Provider value={edits}>
+      <Notices>
       {page === CLEANUP ? (
         <CleanupPage state={run} onChanged={onRefresh} onError={onError} />
       ) : page === ALBUMS ? (
@@ -205,6 +207,7 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
           onError={onError}
         />
       )}
+      </Notices>
     </EditsContext.Provider>
   );
 }

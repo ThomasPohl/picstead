@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { byYear, matching } from "./albums-page";
+import { groups, matching } from "./albums-page";
 import type { Album } from "./api";
 
 const album = (name: string, date: string | null): Album => ({
@@ -10,6 +10,7 @@ const album = (name: string, date: string | null): Album => ({
   date,
   photos: 1,
   cover: "x",
+  own: false,
 });
 const albums = [album("Urlaub Hallstatt", "2027-08-02"), album("Zoo", "2027"), album("Alt", null)];
 
@@ -21,7 +22,8 @@ test("albums are found by name and date", () => {
   expect(names("zoo 2026")).toEqual([]);
 });
 
-test("albums without a date have a group of their own", () => {
-  const groups = byYear(albums).map(([year, list]) => [year, list.length]);
-  expect(groups).toEqual([["2027", 2], ["", 1]]);
+test("albums made by hand come first, those without a date last", () => {
+  const own = { ...album("Beste", "2026-01-01"), own: true };
+  const found = groups([...albums, own]).map(([title, list]) => [title, list.length]);
+  expect(found).toEqual([["Eigene Alben", 1], ["2027", 2], ["Ohne Datum", 1]]);
 });

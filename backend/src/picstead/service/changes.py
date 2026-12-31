@@ -55,6 +55,38 @@ MIGRATIONS = (
     ) WITHOUT ROWID;
     CREATE INDEX edit_value ON edit (field, value)
     """,
+    """
+    -- Albums made by hand. This is the log, the other two tables follow from it.
+    CREATE TABLE album_change (
+        number INTEGER PRIMARY KEY AUTOINCREMENT,
+        -- One request may change many photos.
+        id TEXT NOT NULL,
+        made_at TEXT NOT NULL,
+        user TEXT NOT NULL,
+        album TEXT NOT NULL,
+        area TEXT NOT NULL,
+        action TEXT NOT NULL,
+        name TEXT,
+        photo TEXT,
+        path TEXT,
+        sha256 TEXT
+    );
+    CREATE INDEX album_change_id ON album_change (id);
+
+    CREATE TABLE own_album (
+        id TEXT PRIMARY KEY,
+        area TEXT NOT NULL,
+        name TEXT NOT NULL,
+        deleted INTEGER NOT NULL DEFAULT 0
+    ) WITHOUT ROWID;
+
+    CREATE TABLE own_album_photo (
+        album TEXT NOT NULL,
+        photo TEXT NOT NULL,
+        PRIMARY KEY (album, photo)
+    ) WITHOUT ROWID;
+    CREATE INDEX own_album_photo_photo ON own_album_photo (photo)
+    """,
 )
 
 
@@ -94,6 +126,54 @@ def add(
                 "INSERT OR REPLACE INTO edit (photo, field, value) VALUES (?, ?, ?)",
                 (photo["id"], field, value),
             )
+
+
+def add_all(
+    connection: sqlite3.Connection,
+    *,
+    id: str,
+    user: str,
+    photos: Sequence[sqlite3.Row],
+    field: Field,
+    value: int,
+) -> None:
+    """The same change for many photos, either for all or for none."""
+    now = datetime.now(UTC).isoformat(timespec="seconds")
+    with transaction(connection):
+        if connection.execute(
+            "SELECT 1 FROM change WHERE id = ?", (f"{id}-{photos[0]['id']}",)
+        ).fetchone():
+            return
+        connection.executemany(
+            """INSERT INTO change (id, made_at, user, photo, area, path, sha256, field, value)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            [
+                (f"{id}-{photo['id']}", now, user, *_describe(photo), field, value)
+                for photo in photos
+            ],
+        )
+        connection.executemany(
+            "INSERT OR REPLACE INTO edit (photo, field, value) VALUES (?, ?, ?)",
+            [(photo["id"], field, value) for photo in photos],
+        )
+
+
+def _describe(photo: sqlite3.Row) -> tuple[str, str, str, str]:
+    return photo["id"], photo["area"], photo["path"], photo["sha256"]
+
+
+def find_photos(
+    snapshot: sqlite3.Connection, areas: Sequence[str], photos: Sequence[str]
+) -> list[sqlite3.Row]:
+    """Like find_photo for many. Unknown ones and those in foreign areas are missing."""
+    wanted = list(dict.fromkeys(photos))
+    return snapshot.execute(
+        f"""SELECT photo.id, photo.area, photo.path, timeline.sha256
+        FROM timeline JOIN photo ON photo.id = timeline.id
+        WHERE timeline.id IN ({", ".join("?" * len(wanted))})
+            AND timeline.area IN ({", ".join("?" * len(areas))})""",  # noqa: S608
+        (*wanted, *areas),
+    ).fetchall()
 
 
 def find_photo(

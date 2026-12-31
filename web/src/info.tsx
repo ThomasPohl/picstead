@@ -50,7 +50,7 @@ export function InfoSheet({ photo, onClose }: { photo: Photo; onClose: () => voi
 function AddressButton({ address, children }: { address: string; children: string }) {
   if (location.hash === address) return null;
   return (
-    <button type="button" onClick={() => location.replace(address)}>
+    <button type="button" class="link" onClick={() => location.replace(address)}>
       {children}
     </button>
   );
@@ -69,7 +69,6 @@ function Details({ info }: { info: Info }) {
     fileSize(info.size),
   ];
   const rows: [string, string | null | undefined][] = [
-    ["Album", info.album?.name],
     ["Ort", place],
     ["Koordinaten", claim("position")?.replace(",", ", ")],
     ["Kamera", claim("camera")],
@@ -91,19 +90,19 @@ function Details({ info }: { info: Info }) {
           </small>
         </dd>
       ))}
+      {info.albums.length > 0 && <dt>{info.albums.length > 1 ? "Alben" : "Album"}</dt>}
+      {info.albums.map(({ id, name }) => (
+        <dd key={id}>
+          {name}
+          <AddressButton address={searchAddress({ ...EMPTY, album: id })}>Album öffnen</AddressButton>
+        </dd>
+      ))}
       {rows.map(
         ([name, value]) =>
           value && (
             <Fragment key={name}>
               <dt>{name}</dt>
               <dd>{value}</dd>
-              {name === "Album" && info.album && (
-                <dd>
-                  <AddressButton address={searchAddress({ ...EMPTY, album: info.album.id })}>
-                    Album öffnen
-                  </AddressButton>
-                </dd>
-              )}
               {name === "Koordinaten" && position && (
                 <dd>
                   <AddressButton address={mapAddress(position[1], position[0])}>

@@ -64,7 +64,10 @@ class Filters:
         if self.unknown == "date":
             found.append(("taken_at = ?", [UNDATED]))
         if self.album:
-            found.append(("timeline.album = ?", [self.album]))
+            sql = """(timeline.album = ? OR timeline.id IN (SELECT photo FROM log.own_album_photo
+                JOIN log.own_album ON own_album.id = album
+                WHERE album = ? AND own_album.area = timeline.area AND deleted = 0))"""
+            found.append((sql, [self.album, self.album]))
         if self.box:
             west, south, east, north = self.box
             sql = """timeline.id IN (SELECT photo.id FROM photo JOIN file USING (area, path)

@@ -70,13 +70,28 @@ export interface Album {
   id: string;
   name: string;
   area: string;
-  folder: string;
+  /** null for albums made by hand */
+  folder: string | null;
   /** Only as precise as known, for example "2027-08" */
   date: string | null;
   photos: number;
-  /** The photo to show for it */
-  cover: string;
+  /** The photo to show for it, or null if the album is empty */
+  cover: string | null;
+  /** Made by hand, so it can be changed */
+  own: boolean;
 }
+
+/** For an album made by hand. Its number are 32 random hexadecimal digits. */
+export interface AlbumChange {
+  id: string;
+  action: "create" | "rename" | "add" | "remove" | "delete" | "restore";
+  name?: string;
+  /** At most MOST_PHOTOS */
+  photos?: string[];
+}
+
+/** For one request that changes many photos */
+export const MOST_PHOTOS = 500;
 
 /** All photos of a stack */
 export interface StackResult {
@@ -123,7 +138,7 @@ export interface Info {
   country: string | null;
   /** Which of the claims about the time counts */
   takenSource: string | null;
-  album: { id: string; name: string } | null;
+  albums: { id: string; name: string }[];
   claims: Claim[];
 }
 
@@ -250,6 +265,13 @@ export const api = {
     (await request("GET", "edits")).json(),
   change: async (change: Change): Promise<void> => {
     await request("POST", "changes", { body: change });
+  },
+  /** The same change for many photos. Even the last copy may go to the trash. */
+  changeMany: async (change: Omit<Change, "photo"> & { photos: string[] }): Promise<void> => {
+    await request("POST", "changes/many", { body: change });
+  },
+  changeAlbum: async (album: string, change: AlbumChange): Promise<void> => {
+    await request("POST", `albums/${album}`, { body: change });
   },
   info: async ([id]: Photo): Promise<Info> =>
     (await request("GET", `photos/${encodeURIComponent(id)}/info`)).json(),

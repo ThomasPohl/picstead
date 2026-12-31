@@ -23,6 +23,7 @@ export function AlbumsPage({ overview, onError }: Props) {
   const [problem, setProblem] = useState("");
   const [name, setName] = useState("");
   const run = overview.run?.id;
+  const { albumVersion } = edits;
 
   useEffect(() => {
     if (run === undefined) return;
@@ -38,7 +39,7 @@ export function AlbumsPage({ overview, onError }: Props) {
     return () => {
       current = false;
     };
-  }, [run, onError]);
+  }, [run, albumVersion, onError]);
 
   const loaded = found !== null;
   useLayoutEffect(() => {
@@ -48,7 +49,7 @@ export function AlbumsPage({ overview, onError }: Props) {
 
   const albums = found?.albums ?? [];
   const shown = useMemo(() => matching(albums, name), [albums, name]);
-  const tiles = useTiles(found?.run, shown.map(({ cover }) => cover));
+  const tiles = useTiles(found?.run, shown.flatMap(({ cover }) => cover ?? []));
   const areas = new Map(overview.areas.map((area) => [area.id, area.name]));
 
   return (
@@ -74,13 +75,13 @@ export function AlbumsPage({ overview, onError }: Props) {
       <p role="status" class={problem ? "warning" : "dim"}>
         {problem || (loaded && !shown.length && (albums.length ? "Kein Album gefunden." : NONE))}
       </p>
-      {byYear(shown).map(([year, list]) => (
-        <section key={year}>
-          <h2>{year || "Ohne Datum"}</h2>
+      {groups(shown).map(([title, list]) => (
+        <section key={title}>
+          <h2>{title}</h2>
           <ul>
             {list.map((album) => {
-              const url = tiles.get(album.cover);
-              const { rotation } = edits.get(album.cover);
+              const url = tiles.get(album.cover ?? "");
+              const { rotation } = edits.get(album.cover ?? "");
               return (
                 <li key={album.id}>
                   <a
@@ -107,7 +108,7 @@ export function AlbumsPage({ overview, onError }: Props) {
   );
 }
 
-const NONE = "Noch keine Alben. Sie entstehen aus Ordnern mit einem Namen.";
+const NONE = "Noch keine Alben. Sie entstehen aus Ordnern mit einem Namen oder über „Auswählen“ bei den Fotos.";
 
 function details({ date, photos, area }: Album, areas: Map<string, string>): string {
   const parts = [
@@ -127,11 +128,14 @@ export function matching(albums: Album[], text: string): Album[] {
   });
 }
 
-/** Keeps the order. Albums without a date have an empty year. */
-export function byYear(albums: Album[]): [year: string, albums: Album[]][] {
+/** Those made by hand first, the others by year. Keeps the order within a group. */
+export function groups(albums: Album[]): [title: string, albums: Album[]][] {
   const years = new Map<string, Album[]>();
+  const own = albums.filter((album) => album.own);
+  if (own.length) years.set("Eigene Alben", own);
   for (const album of albums) {
-    const year = album.date?.slice(0, 4) ?? "";
+    if (album.own) continue;
+    const year = album.date?.slice(0, 4) ?? "Ohne Datum";
     years.set(year, [...(years.get(year) ?? []), album]);
   }
   return [...years];

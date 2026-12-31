@@ -9,10 +9,12 @@ import {
   UNDATED,
   api,
 } from "./api";
+import { useEdits } from "./edits-hook";
 import { count, errorText, number } from "./format";
 import { useLibrary } from "./library-hook";
 import { mapAddress } from "./map-page";
 import { EMPTY, arrange, criteriaOf, parameters, searchAddress } from "./search";
+import { AlbumTools } from "./selection";
 import { Timeline } from "./timeline";
 
 /** Waits for a pause while typing. */
@@ -38,6 +40,7 @@ export function Search({ overview, onOutdated, onError }: Props) {
   const wanted = parameters(criteria);
   const suggestions = useSuggestions(overview.run?.id, onError);
   const run = overview.run?.id;
+  const { albumVersion } = useEdits();
   const album = found?.result.album;
   const hint = criteria.album ? "In diesem Album suchen" : "Ort, Datum oder Ereignis";
 
@@ -68,7 +71,7 @@ export function Search({ overview, onOutdated, onError }: Props) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [wanted, run, onError]);
+  }, [wanted, run, albumVersion, onError]);
 
   return (
     <main class="photos search">
@@ -113,6 +116,13 @@ export function Search({ overview, onOutdated, onError }: Props) {
           </button>
         </p>
       )}
+      {album?.own && (
+        <AlbumTools
+          key={album.id}
+          album={album}
+          onDeleted={() => location.replace(ALBUMS)}
+        />
+      )}
       <p role="status" class={problem ? "warning" : "dim"}>
         {problem || (found && wanted ? summary(found.result, wanted === `album=${criteria.album}`) : "")}
       </p>
@@ -138,7 +148,7 @@ export function Search({ overview, onOutdated, onError }: Props) {
 
 function summary({ total, photos }: SearchResult, wholeAlbum: boolean): string {
   if (wholeAlbum) {
-    return total ? count(total, "Aufnahme", "Aufnahmen") : "Dieses Album gibt es nicht mehr.";
+    return total ? count(total, "Aufnahme", "Aufnahmen") : "Dieses Album ist leer oder gelöscht.";
   }
   if (!total) return "Nichts gefunden. Versuche es mit weniger Wörtern oder Filtern.";
   const all = count(total, "Treffer", "Treffer");
@@ -147,7 +157,7 @@ function summary({ total, photos }: SearchResult, wholeAlbum: boolean): string {
 }
 
 interface ResultsProps extends Omit<Props, "overview"> {
-  result: SearchResult;
+  result: Found["result"];
 }
 
 function Results({ result, onOutdated, onError }: ResultsProps) {
@@ -156,7 +166,13 @@ function Results({ result, onOutdated, onError }: ResultsProps) {
   const library = useLibrary(result.run, source, onOutdated, onError);
   return (
     library && (
-      <Timeline months={months} library={library} position={position} onProblem={onOutdated} />
+      <Timeline
+        months={months}
+        library={library}
+        position={position}
+        onProblem={onOutdated}
+        album={result.album}
+      />
     )
   );
 }

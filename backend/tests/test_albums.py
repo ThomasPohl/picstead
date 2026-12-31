@@ -74,7 +74,7 @@ def test_albums(client: TestClient, library: Library) -> None:
     assert found["album"] == zoo
     ids = {photo[0] for photo in found["photos"]}
     info = client.get(f"/api/photos/{zoo['cover']}/info").json()
-    assert info["album"] == {"id": zoo["id"], "name": "Zoo"}
+    assert info["albums"] == [{"id": zoo["id"], "name": "Zoo"}]
     assert len(ids) == 2
 
     # A favorite becomes the cover, and the trash does not count.
@@ -89,3 +89,94 @@ def test_albums(client: TestClient, library: Library) -> None:
     assert (albums()["Zoo"]["cover"], albums()["Zoo"]["photos"]) == (zoo["cover"], 1)
     change(zoo["cover"], "trash")
     assert "Zoo" not in albums()
+
+
+def test_albums_made_by_hand(client: TestClient, library: Library) -> None:
+    run(library.config)
+    sign_in(client, "ben")
+    ids = [photo[0] for photo in client.get("/api/search?media=image").json()["photos"][:4]]
+    album = random.randbytes(16).hex()
+
+    def change(action: str, album: str = album, **more: object) -> int:
+        body = {"id": random.randbytes(16).hex(), "action": action, **more}
+        return client.post(f"/api/albums/{album}", json=body).status_code
+
+    def shown() -> dict[str, object] | None:
+        own = [entry for entry in client.get("/api/albums").json()["albums"] if entry["own"]]
+        return own[0] if own else None
+
+    def photos() -> set[str]:
+        return {photo[0] for photo in client.get(f"/api/search?album={album}").json()["photos"]}
+
+    assert change("create", name="Beste", photos=[]) == 422
+    assert change("create", name=" \n ", photos=ids[:2]) == 422
+    assert change("add", photos=ids[:1]) == 404
+    assert change("create", name="  Beste\n Bilder ", photos=ids[:2]) == 204
+    assert change("create", name="Noch einmal", photos=ids[:2]) == 409
+    entry = shown()
+    assert entry and (entry["name"], entry["photos"]) == ("Beste Bilder", 2)
+    assert photos() == set(ids[:2])
+    info = client.get(f"/api/photos/{ids[0]}/info").json()
+    assert {"id": album, "name": "Beste Bilder"} in info["albums"]
+
+    assert change("add", photos=ids[1:]) == 204
+    assert change("remove", photos=ids[:1]) == 204
+    assert photos() == set(ids[1:])
+    assert change("rename", name="Neu") == 204
+    assert change("add", photos=["unknown"]) == 404
+
+    # The next run does not touch them.
+    run(library.config)
+    assert photos() == set(ids[1:])
+
+    assert change("delete") == 204
+    assert (shown(), photos()) == (None, set())
+    assert change("restore") == 204
+    assert photos() == set(ids[1:])
+    assert change("remove", photos=ids[1:]) == 204
+    entry = shown()
+    assert entry and (entry["name"], entry["photos"], entry["cover"]) == ("Neu", 0, None)
+
+
+def test_albums_stay_in_their_area(client: TestClient, library: Library) -> None:
+    run(library.config)
+    sign_in(client, "anna")
+    [private, *_] = client.get("/api/search?area=privat-anna&media=image").json()["photos"]
+    [shared, *_] = client.get("/api/search?area=gemeinsam&media=image").json()["photos"]
+    album = random.randbytes(16).hex()
+
+    def change(action: str, *photos: str, **more: str) -> int:
+        body = {"id": random.randbytes(16).hex(), "action": action, "photos": photos, **more}
+        return client.post(f"/api/albums/{album}", json=body).status_code
+
+    assert change("create", private[0], shared[0], name="Beide") == 409
+    assert change("create", private[0], name="Privat") == 204
+    assert change("add", shared[0]) == 409
+
+    sign_in(client, "ben")
+    assert not any(entry["own"] for entry in client.get("/api/albums").json()["albums"])
+    assert client.get(f"/api/search?album={album}").json()["total"] == 0
+    assert change("rename", name="Fremd") == 404
+    assert change("add", private[0]) == 404
+
+
+def test_many_photos_at_once(client: TestClient, library: Library) -> None:
+    run(library.config)
+    sign_in(client, "ben")
+    photos = [photo[0] for photo in client.get("/api/search?media=image").json()["photos"][:3]]
+
+    def change(field: str, value: int, id: str, wanted: list[str] = photos) -> int:
+        body = {"id": id, "photos": wanted, "field": field, "value": value}
+        return client.post("/api/changes/many", json=body).status_code
+
+    first, second = (random.randbytes(16).hex() for _ in range(2))
+    assert change("favorite", 2, first) == 422
+    assert change("favorite", 1, first, [*photos, "unknown"]) == 404
+    assert client.get("/api/edits").json().keys().isdisjoint(photos)
+    assert change("favorite", 1, first) == 204
+    assert change("favorite", 0, second) == 204
+    assert change("favorite", 1, first) == 204  # a late repetition changes nothing
+    assert client.get("/api/edits").json().keys().isdisjoint(photos)
+    assert change("trash", 1, random.randbytes(16).hex()) == 204
+    trash = client.get("/api/cleanup").json()["trash"]["photos"]
+    assert {photo["id"] for photo in trash} == set(photos)
