@@ -8,6 +8,9 @@
 library = "/var/lib/picstead/library"
 # Schreibt nur der Dienst: Konten und Anmeldungen.
 service = "/var/lib/picstead/service"
+# Dorthin kopiert der Dienst laufend Favoriten, Alben und alles andere von Hand Eingegebene.
+# Am besten ein eigener Ordner auf dem Datenspeicher, nicht der mit den Fotos.
+# log_copy = "/mnt/handangaben"
 
 [server]
 # Nur lokal erreichbar, von außen führt der Weg über einen HTTPS-Proxy wie Caddy.

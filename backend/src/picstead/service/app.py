@@ -28,6 +28,7 @@ from picstead.service import (
     timeline,
 )
 from picstead.service.accounts import Session
+from picstead.service.log_copy import LogCopy
 from picstead.service.throttle import Throttle
 
 COOKIE = "picstead_session"
@@ -103,11 +104,17 @@ class AlbumChange(BaseModel):
 
 
 def create_app(config: Config) -> FastAPI:
+    log_copy = LogCopy(config.service_dir, config.log_copy_dir) if config.log_copy_dir else None
+
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         accounts.open_accounts(config.service_dir).close()  # upgrade the schema once
         changes.open_changes(config.service_dir).close()
+        if log_copy:
+            log_copy.start()
         yield
+        if log_copy:
+            log_copy.stop()
 
     app = FastAPI(title="Picstead", lifespan=lifespan, openapi_url=None)
     throttle = Throttle()
@@ -264,6 +271,7 @@ def create_app(config: Config) -> FastAPI:
             ],
             "months": timeline.months(snapshot, current_stacks(snapshot), ids) if snapshot else [],
             "run": run,
+            "logCopy": log_copy and {"at": log_copy.finished_at, "failed": log_copy.failed},
         }
 
     @app.get("/api/years/{year}")
@@ -493,13 +501,25 @@ def create_app(config: Config) -> FastAPI:
         photo: Annotated[str, Path(max_length=64)], current: SignedIn, snapshot: Library
     ) -> FileResponse:
         """All pixels of a photo, or a video. Supports requests for parts of the file."""
+        return original_file(photo, current, snapshot)
+
+    @app.get("/api/photos/{photo}/live")
+    def live_video(
+        photo: Annotated[str, Path(max_length=64)], current: SignedIn, snapshot: Library
+    ) -> FileResponse:
+        """The video of a Live Photo."""
+        return original_file(photo, current, snapshot, live=True)
+
+    def original_file(
+        photo: str, current: Session, snapshot: sqlite3.Connection | None, live: bool = False
+    ) -> FileResponse:
         areas = config.areas_for(current.user)
         try:
             # A storage that hangs must not occupy all threads, or the whole app would hang.
             if not reaching.acquire(blocking=False):
                 raise originals.Unreachable
             try:
-                source = snapshot and originals.find(snapshot, previews, areas, photo)
+                source = snapshot and originals.find(snapshot, previews, areas, photo, live=live)
             finally:
                 reaching.release()
         except originals.Unreachable as error:

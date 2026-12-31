@@ -4,7 +4,11 @@ set -eu
 options=/run/picstead-run.env
 
 case "${1:-}" in
-user)
+user | restore)
+	if [ "$1" = restore ] && systemctl is-active --quiet picstead.service; then
+		echo "Zuerst den Dienst anhalten: sudo systemctl stop picstead" >&2
+		exit 1
+	fi
 	exec sudo -u picstead-service /opt/picstead/venv/bin/picstead \
 		--config /etc/picstead/config.toml "$@"
 	;;
@@ -24,6 +28,7 @@ run)
 	;;
 *)
 	echo "Aufruf: picstead user list|add|password|remove [NAME]" >&2
+	echo "        picstead restore DATEI" >&2
 	echo "        picstead run [--max-minutes N] [--accept-missing]" >&2
 	exit 2
 	;;

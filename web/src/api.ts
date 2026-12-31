@@ -5,6 +5,8 @@ export interface Overview {
   areas: { id: string; name: string; images: number; videos: number }[];
   /** Months such as "2027-08" with their number of photos, newest first */
   months: [month: string, count: number][];
+  /** The copy of everything entered by hand. null if none is set up. */
+  logCopy: { at: string | null; failed: boolean } | null;
   /**
    * null until the first nightly run has finished. The id changes whenever photos appear or
    * disappear, also through the trash.
@@ -29,6 +31,8 @@ export type Photo = [
   duration: number | null,
   /** Number of photos in the stack below this one. 0 without a stack and outside the timeline. */
   stack: number,
+  /** Has a short video, see liveUrl */
+  isLive: 0 | 1,
 ];
 
 export interface Year {
@@ -226,6 +230,11 @@ export function previewUrl([id]: Photo): string {
 }
 
 /** All pixels of a photo, or a video */
+/** The video of a Live Photo */
+export function liveUrl([id]: Photo): string {
+  return `/api/photos/${encodeURIComponent(id)}/live`;
+}
+
 export function originalUrl([id]: Photo): string {
   return `/api/photos/${encodeURIComponent(id)}/original`;
 }
@@ -283,10 +292,10 @@ export const api = {
     signal: AbortSignal,
   ): Promise<{ run: string; years: { year: number; photo: string }[] }> =>
     (await request("GET", `memories?today=${today}`, { signal })).json(),
-  /** Status 200 if the original can be shown. Asks for a single byte only. */
-  originalStatus: async (photo: Photo): Promise<number> => {
+  /** Status 200 if an original or the video of a Live Photo can be shown. Asks for a single byte only. */
+  originalStatus: async (url: string): Promise<number> => {
     try {
-      const answer = await fetch(originalUrl(photo), { headers: { Range: "bytes=0-0" } });
+      const answer = await fetch(url, { headers: { Range: "bytes=0-0" } });
       return answer.ok ? 200 : answer.status;
     } catch {
       return 0;

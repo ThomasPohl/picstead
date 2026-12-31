@@ -3,7 +3,7 @@ import type { EditField } from "./api";
 import { useEdits } from "./edits-hook";
 import { photoDate, photoName } from "./format";
 import { Gestures } from "./gestures";
-import { Heart, Info, Rotate, Stack } from "./icons";
+import { Heart, Info, Play, Rotate, Stack } from "./icons";
 import { InfoSheet } from "./info";
 import { type Layout, type Position, neighbor } from "./layout";
 import type { Library } from "./library";
@@ -226,6 +226,7 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem, 
                   setBars(true);
                   setPlaying(true);
                 }}
+                onEnd={() => setPlaying(false)}
                 onProblem={onProblem}
               />
             </div>
@@ -242,6 +243,13 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem, 
         </p>
       </div>
       <div class="bar tools">
+        {photo?.[9] === 1 && (
+          <div class="choices">
+            <button type="button" onClick={() => setPlaying(true)}>
+              <Play /> Live abspielen
+            </button>
+          </div>
+        )}
         {photo && photo[8] > 0 && (
           <div class="choices">
             {/* Replaces the entry of this view, so that "back" leads to the timeline. */}

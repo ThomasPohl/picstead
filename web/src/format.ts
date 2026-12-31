@@ -81,6 +81,13 @@ export function runSummary(run: Overview["run"]): string {
   }
 }
 
+/** Favorites, albums and everything else entered by hand */
+export function copySummary({ at, failed }: NonNullable<Overview["logCopy"]>): string {
+  const last = at ? `Zuletzt vollständig: ${dateTime(at)}.` : "";
+  if (failed) return `Favoriten und Alben lassen sich gerade nicht sichern. ${last}`.trim();
+  return at ? `Favoriten und Alben gesichert: ${dateTime(at)}` : "Favoriten und Alben: noch keine Kopie.";
+}
+
 /** A short device name from the User-Agent, which is untrusted text and often misleading. */
 export function deviceName(agent: string): string {
   const devices: [RegExp, string][] = [

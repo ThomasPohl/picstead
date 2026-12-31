@@ -72,6 +72,10 @@ Die App zeichnet nur die sichtbaren Bilder und bricht Abrufe ab, die nach einem 
 
 `/api/photos/{nummer}/info` nennt alle Angaben zu einem Bild mit ihrer Quelle.
 
+## Live Photos
+
+Handys speichern ein Live Photo als Bild und kurzes Video mit gleichem Namen. `nightly/live.py` verbindet beide, wenn sie im selben Ordner liegen, das Video höchstens 5 Sekunden dauert und die Aufnahmezeiten sich nicht widersprechen. Das Video hat dann keinen eigenen Eintrag: Zeitachse, Alben und Papierkorb behandeln beide als eine Aufnahme. `/api/photos/…/live` liefert es zum Abspielen. Ohne FFmpeg ist die Dauer unbekannt, dann bleiben beide getrennt.
+
 ## Videos
 
 Picstead ruft ein getrennt installiertes FFmpeg auf. Ohne FFmpeg laufen nur Videos, die der Browser ohnehin kennt, und sie haben kein Standbild. Wird es später installiert, liest der nächste Lauf die Videos noch einmal.
@@ -117,6 +121,8 @@ Favoriten, Drehungen und der Papierkorb stehen in `changes.db`, die nur der Dien
 - **Favoriten gelten je Bild**, also für alle Mitglieder des Bereichs. Das Protokoll hält fest, von wem sie stammen.
 
 Die App zeigt eine Änderung sofort und nimmt sie zurück, wenn sie sich nicht speichern lässt. Die Drehung kommt zu der aus EXIF hinzu, und erst der Browser wendet sie an.
+
+Ist `storage.log_copy` gesetzt, kopiert der Dienst die Datei höchstens einmal je Minute dorthin, sobald sich etwas geändert hat. Er schreibt zuerst eine vollständige Kopie auf dem eigenen Gerät, denn eine Datenbank darf nicht über eine Netzwerkfreigabe benutzt werden. `picstead restore` setzt eine Kopie wieder ein. Hat ein neuer Index andere Bildnummern vergeben, findet es die Bilder über Bereich, Pfad und Fingerabdruck.
 
 ## Duplikate und Papierkorb
 
@@ -168,5 +174,3 @@ Die Karte braucht keinen Kartendienst. Niemand außerhalb erfährt also, wo Foto
 
 - Papierkorb auf dem Datenspeicher, Leeren von Hand frühestens nach 30 Tagen
 - Zugeschnittene oder bearbeitete Kopien beim Aufräumen erkennen
-- Laufende Kopie des Änderungsprotokolls auf den Datenspeicher
-- Zusammengehörige Dateien wie Bild und Video eines Live Photos erkennen

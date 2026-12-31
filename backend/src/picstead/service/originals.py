@@ -34,10 +34,18 @@ class Source:
 
 
 def find(
-    snapshot: sqlite3.Connection, previews: PreviewStore, areas: Sequence[Area], photo: str
+    snapshot: sqlite3.Connection,
+    previews: PreviewStore,
+    areas: Sequence[Area],
+    photo: str,
+    *,
+    live: bool = False,
 ) -> Source | None:
-    """None if the photo is unknown, in a foreign area, or in a format browsers cannot show."""
-    row = _row(snapshot, areas, photo)
+    """The file of a photo, or the video of a Live Photo.
+
+    None if the photo is unknown, in a foreign area, or in a format browsers cannot show.
+    """
+    row = (_live_row if live else _row)(snapshot, areas, photo)
     if row is None:
         return None
     if row["media"] == "video" and (converted := previews.video(row["sha256"])):
@@ -91,6 +99,18 @@ def describe(
         "albums": albums.of_photo(snapshot, [area.id for area in areas], photo),
         "claims": [dict(claim) for claim in claims],
     }
+
+
+def _live_row(
+    snapshot: sqlite3.Connection, areas: Sequence[Area], photo: str
+) -> sqlite3.Row | None:
+    row: sqlite3.Row | None = snapshot.execute(
+        f"""SELECT file.* FROM timeline JOIN photo ON photo.id = timeline.live
+        JOIN file ON file.area = photo.area AND file.path = photo.path
+        WHERE timeline.id = ? AND timeline.area IN ({", ".join("?" * len(areas))})""",  # noqa: S608
+        (photo, *(area.id for area in areas)),
+    ).fetchone()
+    return row
 
 
 def _row(snapshot: sqlite3.Connection, areas: Sequence[Area], photo: str) -> sqlite3.Row | None:

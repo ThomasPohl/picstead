@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preac
 import { ALBUMS, AlbumsPage } from "./albums-page";
 import { ApiError, api, type Device, type Overview } from "./api";
 import { CleanupPage } from "./cleanup";
-import { dateTime, deviceName, errorText, mediaSummary, runSummary } from "./format";
+import { copySummary, dateTime, deviceName, errorText, mediaSummary, runSummary } from "./format";
 import { Edits } from "./edits";
 import { EditsContext } from "./edits-hook";
 import { useLibrary } from "./library-hook";
@@ -263,6 +263,9 @@ function Account({ overview, onError }: Pick<HomeProps, "overview" | "onError">)
         </a>
       </header>
       <p class={overview.run?.state === "failed" ? "warning" : "dim"}>{runSummary(overview.run)}</p>
+      {overview.logCopy && (
+        <p class={overview.logCopy.failed ? "warning" : "dim"}>{copySummary(overview.logCopy)}</p>
+      )}
       <section>
         <h2>Bereiche</h2>
         <ul>

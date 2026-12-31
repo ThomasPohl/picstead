@@ -41,6 +41,7 @@ class Config:
     port: int = 8420
     secure_cookies: bool = True
     web_dir: Path | None = None
+    log_copy_dir: Path | None = None
     settle_seconds: int = 120
     image_timeout_seconds: int = 60
 
@@ -100,6 +101,7 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
         return Path(os.path.abspath(base / Path(value).expanduser()))  # noqa: PTH100
 
     web = server.take("web", str, "")
+    log_copy = storage.take("log_copy", str, "")
     config = Config(
         library_dir=path(storage.take("library", str)),
         service_dir=path(storage.take("service", str)),
@@ -107,6 +109,7 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
         port=server.take("port", int, 8420),
         secure_cookies=server.take("secure_cookies", bool, True),
         web_dir=path(web) if web else None,
+        log_copy_dir=path(log_copy) if log_copy else None,
         settle_seconds=run.take("settle_seconds", int, 120),
         image_timeout_seconds=run.take("image_timeout_seconds", int, 60),
         areas=tuple(_parse_area(_Table("areas", item), path) for item in area_tables),
@@ -144,6 +147,8 @@ def _check(config: Config) -> None:
     folders = [(f"area {area.id}", area.path.resolve()) for area in config.areas]
     folders.append(("storage.library", config.library_dir.resolve()))
     folders.append(("storage.service", config.service_dir.resolve()))
+    if config.log_copy_dir:
+        folders.append(("storage.log_copy", config.log_copy_dir.resolve()))
     for index, (name, folder) in enumerate(folders):
         for other_name, other in folders[index + 1 :]:
             if folder.is_relative_to(other) or other.is_relative_to(folder):

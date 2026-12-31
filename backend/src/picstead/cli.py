@@ -1,4 +1,4 @@
-"""Command line: `picstead serve`, `picstead run`, `picstead user`, `picstead testdata`."""
+"""Command line: `picstead serve`, `run`, `user`, `restore` and `testdata`."""
 
 import argparse
 import getpass
@@ -30,6 +30,9 @@ def _parser() -> argparse.ArgumentParser:
     for action in ("add", "password", "remove"):
         actions.add_parser(action).add_argument("name")
 
+    restore = commands.add_parser("restore", help="put a copy of the change log back in place")
+    restore.add_argument("copy", type=Path, help="file such as changes-2027-08-14.db")
+
     testdata = commands.add_parser("testdata", help="create a folder with artificial photos")
     testdata.add_argument("folder", type=Path, help="new or empty folder")
     testdata.add_argument("--count", type=int, default=200, help="number of ordinary photos")
@@ -51,6 +54,8 @@ def main(arguments: list[str] | None = None) -> int:
                 return _run(options)
             case "user":
                 return _user(options)
+            case "restore":
+                return _restore(options)
             case _:
                 return _testdata(options)
     except (ConfigError, DatabaseError) as error:
@@ -110,6 +115,19 @@ def _user(options: argparse.Namespace) -> int:
         return _fail(error)
     finally:
         connection.close()
+    return 0
+
+
+def _restore(options: argparse.Namespace) -> int:
+    from picstead.service.restore import RestoreError, restore
+
+    try:
+        photos, unknown = restore(load_config(options.config), options.copy)
+    except RestoreError as error:
+        return _fail(error)
+    print(f"Restored the entries of {photos} photos.")
+    if unknown:
+        print(f"{unknown} of them are not in the index. If they appear later, restore again.")
     return 0
 
 

@@ -174,6 +174,15 @@ MIGRATIONS = (
     ALTER TABLE timeline ADD COLUMN album TEXT;
     CREATE INDEX timeline_album ON timeline (album)
     """,
+    """
+    -- Picture and video of a Live Photo, both as numbers of photos. See nightly/live.py.
+    CREATE TABLE live (
+        photo TEXT PRIMARY KEY,
+        video TEXT NOT NULL UNIQUE
+    ) WITHOUT ROWID;
+    -- The video of a Live Photo has no entry of its own.
+    ALTER TABLE timeline ADD COLUMN live TEXT
+    """,
 )
 
 
@@ -198,11 +207,12 @@ def publish(connection: sqlite3.Connection, folder: Path, run_id: int) -> None:
         connection.execute("DELETE FROM album")
         connection.execute(
             """INSERT INTO timeline (area, taken_at, id, sha256, media, color, width, height,
-                place, folders, camera, taken_source, duration, path, album)
+                place, folders, camera, taken_source, duration, path, album, live)
             SELECT area, coalesce(taken_at, ?), id, file.sha256, media, color, width, height,
                 place, folder_text(path), camera, taken_source, duration, path,
-                album_id(area, path)
-            FROM photo JOIN file USING (area, path) WHERE missing_since IS NULL""",
+                album_id(area, path), live.video
+            FROM photo JOIN file USING (area, path) LEFT JOIN live ON live.photo = photo.id
+            WHERE missing_since IS NULL AND id NOT IN (SELECT video FROM live)""",
             (UNDATED,),
         )
         connection.executemany(

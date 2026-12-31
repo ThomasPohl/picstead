@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
-import { type Photo, api, originalUrl, previewUrl } from "./api";
+import { type Photo, api, liveUrl, originalUrl, previewUrl } from "./api";
 import { photoName } from "./format";
 import { Play } from "./icons";
 import { type Size, fit } from "./zoom";
@@ -19,17 +19,19 @@ interface Props {
   sharp: boolean;
   playing: boolean;
   onPlay: () => void;
+  /** The video of a Live Photo has finished. */
+  onEnd: () => void;
   onProblem: () => void;
 }
 
 /** One photo or video of the full-screen view */
-export function Slide({ photo, screen, margin, playing, onPlay, ...rest }: Props) {
+export function Slide({ photo, screen, margin, playing, onPlay, onEnd, ...rest }: Props) {
   if (!photo) return null;
   const isVideo = photo[3] === 1;
   if (!photo[2] && !isVideo) return <p>Dieses Bild ist nicht lesbar.</p>;
   if (playing) {
     const room = { width: screen.width, height: screen.height - 2 * margin };
-    return <Player photo={photo} rotation={rest.rotation} screen={room} />;
+    return <Player photo={photo} rotation={rest.rotation} screen={room} onEnd={onEnd} />;
   }
   return (
     <>
@@ -43,7 +45,7 @@ export function Slide({ photo, screen, margin, playing, onPlay, ...rest }: Props
   );
 }
 
-type PictureProps = Omit<Props, "photo" | "margin" | "playing" | "onPlay"> & { photo: Photo };
+type PictureProps = Omit<Props, "photo" | "margin" | "playing" | "onPlay" | "onEnd"> & { photo: Photo };
 
 /**
  * The tile stands in until the preview is there. It shows the middle of the photo.
@@ -100,7 +102,16 @@ function Picture({ photo, rotation, tile, screen, sharp, onProblem }: PicturePro
   );
 }
 
-function Player({ photo, rotation, screen }: { photo: Photo; rotation: number; screen: Size }) {
+interface PlayerProps {
+  photo: Photo;
+  rotation: number;
+  screen: Size;
+  onEnd: () => void;
+}
+
+function Player({ photo, rotation, screen, onEnd }: PlayerProps) {
+  const live = photo[3] === 0;
+  const url = live ? liveUrl(photo) : originalUrl(photo);
   const [problem, setProblem] = useState("");
   const [measured, setMeasured] = useState<Size | null>(null);
   // Set only while mounted, so that a closed video never answers.
@@ -108,13 +119,13 @@ function Player({ photo, rotation, screen }: { photo: Photo; rotation: number; s
   useEffect(() => {
     if (!failed) return;
     let gone = false;
-    void api.originalStatus(photo).then((status) => {
+    void api.originalStatus(url).then((status) => {
       if (!gone) setProblem(problemText(status));
     });
     return () => {
       gone = true;
     };
-  }, [failed, photo]);
+  }, [failed, url]);
   useLayoutEffect(() => setFailed(false), [photo[0]]);
 
   if (failed) return <p role="alert">{problem}</p>;
@@ -123,11 +134,13 @@ function Player({ photo, rotation, screen }: { photo: Photo; rotation: number; s
   return (
     <div class="frame" style={{ width: `${size.width}px`, height: `${size.height}px` }}>
       <video
-        src={originalUrl(photo)}
+        src={url}
         poster={photo[2] ? previewUrl(photo) : undefined}
         aria-label={photoName(photo)}
         style={turned(size, rotation)}
-        controls
+        controls={!live}
+        onEnded={live ? onEnd : undefined}
+        onClick={live ? onEnd : undefined}
         autoplay
         playsInline
         onLoadedMetadata={({ currentTarget: { videoWidth: width, videoHeight: height } }) => {
