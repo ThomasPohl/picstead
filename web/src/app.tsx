@@ -178,7 +178,7 @@ function Photos({ overview, position, onOutdated, onError }: PhotosProps) {
         <p class="dim">{run ? "Noch keine Bilder." : runSummary(run)}</p>
       )}
       {months.length > 0 && library && (
-        <Timeline months={months} library={library} position={position} />
+        <Timeline months={months} library={library} position={position} onProblem={onOutdated} />
       )}
     </main>
   );

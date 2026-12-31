@@ -14,7 +14,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.spyOn(api, "year").mockResolvedValue({
     run: 1,
-    photos: [["a", "2027-08-01", "ffffff", 0]],
+    photos: [["a", "2027-08-01", "ffffff", 0, 4, 3]],
     packs: { "2027-08": Array.from({ length: 60 }, (_, number) => `v${number}`) },
   });
   vi.spyOn(api, "pack").mockImplementation(async () => packOf(3, 0));

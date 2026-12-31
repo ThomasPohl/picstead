@@ -106,7 +106,7 @@ button {
   cursor: pointer;
 }
 
-button:disabled {
+button:disabled:not(.cell) {
   opacity: 0.5;
 }
 
@@ -205,6 +205,9 @@ main.photos > p,
 .cell {
   position: relative;
   aspect-ratio: 1;
+  min-height: 0;
+  padding: 0;
+  border-radius: 0;
   background: var(--soft);
 }
 
@@ -282,4 +285,103 @@ main.photos > p,
   background: var(--background);
   font-size: 13px;
   font-weight: 600;
+}
+
+.cell:focus-visible {
+  z-index: 1;
+  outline-offset: -3px;
+}
+
+.viewer {
+  --shade: 1;
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  overflow: hidden;
+  background: rgb(0 0 0 / var(--shade));
+  color: #fff;
+  color-scheme: dark;
+  outline: none;
+}
+
+.track,
+.slide {
+  position: absolute;
+  inset: 0;
+}
+
+.track {
+  /* All gestures are handled by gestures.ts. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.slide {
+  right: auto;
+  display: grid;
+  width: 100%;
+  place-items: center;
+}
+
+.frame {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.frame img {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.frame img.loading {
+  opacity: 0;
+}
+
+.bar {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: max(8px, env(safe-area-inset-top)) 12px 8px;
+  background: rgb(0 0 0 / 60%);
+}
+
+.bar p {
+  margin: 0;
+}
+
+.viewer button {
+  background: rgb(60 60 60 / 80%);
+}
+
+.viewer.bare .bar,
+.viewer.bare .side {
+  visibility: hidden;
+}
+
+.side {
+  position: absolute;
+  top: calc(50% - 22px);
+  display: none;
+}
+
+.previous {
+  left: 12px;
+}
+
+.next {
+  right: 12px;
+}
+
+@media (hover: hover) {
+  .side {
+    display: block;
+  }
 }

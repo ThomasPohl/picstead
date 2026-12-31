@@ -37,7 +37,7 @@ Der Lauf erzeugt je Bild zwei JPEG-Dateien und eine Durchschnittsfarbe. Er liest
 | --- | --- | --- |
 | Farbe | 6 Zeichen im Index | Sofort sichtbar, bis die Kachel da ist |
 | Kachel | 320 × 320 Pixel | Zeitachse |
-| Vorschau | höchstens 2016 Pixel | Großansicht, wird noch nicht ausgeliefert |
+| Vorschau | höchstens 2016 Pixel | Großansicht |
 
 - Die Dateien heißen nach dem Fingerabdruck des Originals. Verschobene Bilder werden deshalb nicht neu berechnet, und exakte Duplikate teilen sich die Vorschau.
 - Vorschaubilder enthalten keine Metadaten, also auch keinen Ort. Farben sind nach sRGB umgerechnet.
@@ -46,16 +46,23 @@ Der Lauf erzeugt je Bild zwei JPEG-Dateien und eine Durchschnittsfarbe. Er liest
 ## Zeitachse
 
 1. `/api/overview` nennt die Anzahl der Bilder je Monat. Damit steht die Höhe der ganzen Zeitachse sofort fest.
-2. `/api/years/{jahr}` liefert Nummer, Zeit und Farbe der Bilder eines Jahres.
+2. `/api/years/{jahr}` liefert Nummer, Zeit, Farbe und Maße der Bilder eines Jahres.
 3. `/api/packs/{monat}/{nummer}/{version}` liefert bis zu 100 Kacheln auf einmal.
 
 Der Dienst stellt die Pakete beim Abruf zusammen. Die Version ergibt sich aus dem Inhalt: Der Browser darf ein Paket dauerhaft behalten, und nach einem Lauf lädt er nur geänderte Monate neu. Passt die Version nicht mehr, antwortet der Dienst mit 409, und die App holt den neuen Stand.
 
 Die App zeichnet nur die sichtbaren Bilder und bricht Abrufe ab, die nach einem Sprung nicht mehr gebraucht werden.
 
+## Großansicht
+
+`/api/photos/{nummer}/preview` liefert die große Vorschau. Der Browser fragt jedes Mal nach, ob sie noch gilt, und lädt sie nur bei einer Änderung neu.
+
+`gestures.ts` deutet Finger, Maus und Trackpad, `zoom.ts` rechnet. Beide kennen die Oberfläche nicht und lassen sich ohne Browser testen. Im Dokument liegen immer nur das gezeigte Bild und seine Nachbarn.
+
 ## Was noch fehlt
 
-- Großansicht und Suche
+- Suche
+- Originale für starkes Zoomen. Bisher vergrößert die Großansicht nur die Vorschau.
 - Standbilder für Videos. Videos und nicht lesbare Bilder erscheinen als graue Kachel mit Symbol.
 - Ortsnamen zu GPS-Angaben
 - Änderungsprotokoll für alles, was von Hand eingegeben wird. Bildnummern stehen bisher nur in der Hauptdatenbank. Das Protokoll muss deshalb zu jeder Nummer auch Fingerabdruck und Pfad festhalten, damit sich die Zuordnung wiederherstellen lässt.

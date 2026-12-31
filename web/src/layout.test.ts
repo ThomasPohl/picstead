@@ -1,5 +1,13 @@
 import { expect, test } from "vitest";
-import { HEADER, anchorAt, anchorTop, createLayout, visibleRanges } from "./layout";
+import {
+  HEADER,
+  anchorAt,
+  anchorTop,
+  createLayout,
+  neighbor,
+  scrollTo,
+  visibleRanges,
+} from "./layout";
 import { yearMarks } from "./scrubber";
 import { packsIn } from "./timeline";
 
@@ -63,4 +71,21 @@ test("packs are found across their borders", () => {
 
 test("each year is marked once", () => {
   expect(yearMarks(layout, layout.height, 500).map(({ year }) => year)).toEqual(["2027", "2026"]);
+});
+
+test("neighbors continue in the next month and end at the edges", () => {
+  expect(neighbor(layout, { month: "2027-08", index: 249 }, 1)).toEqual({
+    month: "2027-03",
+    index: 0,
+  });
+  expect(neighbor(layout, { month: "2027-03", index: 0 }, -1)?.index).toBe(249);
+  expect(neighbor(layout, { month: "2027-08", index: 0 }, -1)).toBeNull();
+  expect(neighbor(layout, { month: "2026-12", index: 6 }, 1)).toBeNull();
+});
+
+test("the timeline only scrolls if the photo is hidden", () => {
+  const photo = { month: "2027-08", index: 120 };
+  const row = HEADER + 102 * 40;
+  expect(scrollTo(layout, photo, row - 200, 600)).toBeNull();
+  expect(scrollTo(layout, photo, 0, 600)).toBe(row - 249);
 });

@@ -27,11 +27,18 @@ def months(snapshot: sqlite3.Connection, areas: Sequence[str]) -> list[tuple[str
 
 
 def year(snapshot: sqlite3.Connection, areas: Sequence[str], value: str) -> dict[str, Any]:
-    """Photos as compact rows [id, time, color, is video], newest first."""
+    """Photos as compact rows [id, time, color, is video, width, height], newest first."""
     photos = _photos(snapshot, areas, value)
     return {
         "photos": [
-            [row["id"], row["taken_at"], row["color"], int(row["media"] == "video")]
+            [
+                row["id"],
+                row["taken_at"],
+                row["color"],
+                int(row["media"] == "video"),
+                row["width"],
+                row["height"],
+            ]
             for row in photos
         ],
         "packs": {
@@ -58,6 +65,16 @@ def pack(
         return None
     tiles = (previews.tile(row["sha256"]) if row["color"] else b"" for row in batches[number])
     return b"".join(struct.pack(">I", len(tile)) + tile for tile in tiles)
+
+
+def content_of(snapshot: sqlite3.Connection, areas: Sequence[str], photo: str) -> str | None:
+    """Fingerprint of a photo with previews. None if it is unknown or in a foreign area."""
+    row = snapshot.execute(
+        f"""SELECT sha256 FROM timeline
+        WHERE id = ? AND color IS NOT NULL AND area IN ({_marks(areas)})""",  # noqa: S608
+        (photo, *areas),
+    ).fetchone()
+    return str(row["sha256"]) if row else None
 
 
 def _photos(snapshot: sqlite3.Connection, areas: Sequence[str], period: str) -> list[sqlite3.Row]:

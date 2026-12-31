@@ -1,18 +1,22 @@
-import type { RefObject } from "preact";
+import { type RefObject, createPortal } from "preact/compat";
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "preact/hooks";
 import type { Overview } from "./api";
 import { monthName, photoName } from "./format";
 import {
   type Anchor,
   type Layout,
+  type Position,
   type Range,
   anchorAt,
   anchorTop,
   createLayout,
+  neighbor,
+  scrollTo,
   visibleRanges,
 } from "./layout";
 import { type Library, PACK_SIZE, type PackKey } from "./library";
 import { Scrubber } from "./scrubber";
+import { Viewer } from "./viewer";
 
 const COLUMNS = { narrow: [2, 3, 5, 8], wide: [4, 6, 9, 12] };
 const WIDE = 900;
@@ -34,9 +38,11 @@ interface Props {
   library: Library;
   /** Survives a visit to the account page */
   position: RefObject<number | null>;
+  /** A photo could not be loaded. The session may have ended. */
+  onProblem: () => void;
 }
 
-export function Timeline({ months, library, position }: Props) {
+export function Timeline({ months, library, position, onProblem }: Props) {
   const list = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [zoom, setZoom] = useState(storedZoom);
@@ -111,7 +117,25 @@ export function Timeline({ months, library, position }: Props) {
 
   const screen = window.innerHeight;
   const drawn = width ? visibleRanges(layout, top - screen / 2, top + screen * 1.5) : [];
-  useLoading(library, layout, width ? top : null);
+  const [open, setOpen] = useOpenPhoto(library);
+  const close = () => {
+    if (!open) return;
+    const target = scrollTo(layout, open, top, screen);
+    if (target !== null) window.scrollTo(0, target + start);
+    setOpen(null);
+  };
+  useLoading(library, layout, width ? top : null, open);
+
+  // The photo that was open last keeps the focus for keyboards and screen readers.
+  const last = useRef<Position | null>(null);
+  useEffect(() => {
+    if (!open && last.current) {
+      const { month, index } = last.current;
+      const selector = `[data-photo="${month}/${index}"]`;
+      list.current?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+    }
+    last.current = open;
+  }, [open]);
 
   return (
     <>
@@ -137,7 +161,13 @@ export function Timeline({ months, library, position }: Props) {
       </div>
       <div ref={list} class="timeline" style={{ height: `${layout.height}px` }}>
         {drawn.map((range) => (
-          <Month key={range.section.month} range={range} layout={layout} library={library} />
+          <Month
+            key={range.section.month}
+            range={range}
+            layout={layout}
+            library={library}
+            onOpen={setOpen}
+          />
         ))}
       </div>
       {layout.height > screen * 2 && (
@@ -148,11 +178,58 @@ export function Timeline({ months, library, position }: Props) {
           onJump={(y) => window.scrollTo(0, y + start)}
         />
       )}
+      {open &&
+        createPortal(
+          <Viewer
+            layout={layout}
+            library={library}
+            position={open}
+            onMove={setOpen}
+            onClose={close}
+            onProblem={onProblem}
+          />,
+          document.body,
+        )}
     </>
   );
 }
 
-function Month({ range, layout, library }: { range: Range; layout: Layout; library: Library }) {
+/** The photo in the full-screen view. The back gesture of the device closes it. */
+function useOpenPhoto(library: Library) {
+  const [open, setOpen] = useState<Position | null>(null);
+  const isOpen = open !== null;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    history.pushState({ viewer: true }, "");
+    let gone = false;
+    const back = () => {
+      gone = true;
+      setOpen(null);
+    };
+    window.addEventListener("popstate", back);
+    const app = document.getElementById("app");
+    if (app) app.inert = true;
+    return () => {
+      window.removeEventListener("popstate", back);
+      if (app) app.inert = false;
+      if (!gone) history.back();
+    };
+  }, [isOpen]);
+
+  // A newer index may count differently, so the position would show another photo.
+  useEffect(() => () => setOpen(null), [library]);
+  return [open, setOpen] as const;
+}
+
+interface MonthProps {
+  range: Range;
+  layout: Layout;
+  library: Library;
+  onOpen: (position: Position) => void;
+}
+
+function Month({ range, layout, library, onOpen }: MonthProps) {
   const { section, first, end } = range;
   const cells = [];
   for (let index = first; index < end; index++) {
@@ -160,14 +237,22 @@ function Month({ range, layout, library }: { range: Range; layout: Layout; libra
     const url = library.tile(section.month, index);
     const name = photo ? photoName(photo) : "";
     cells.push(
-      <div key={index} class="cell" style={{ backgroundColor: photo?.[2] ? `#${photo[2]}` : "" }}>
+      <button
+        key={index}
+        type="button"
+        class="cell"
+        data-photo={`${section.month}/${index}`}
+        disabled={!photo}
+        style={{ backgroundColor: photo?.[2] ? `#${photo[2]}` : "" }}
+        onClick={() => onOpen({ month: section.month, index })}
+      >
         {url && <img src={url} alt={name} decoding="async" draggable={false} />}
         {photo && !photo[2] && (
           <span role="img" aria-label={name}>
             {photo[3] ? "▶" : "?"}
           </span>
         )}
-      </div>,
+      </button>,
     );
   }
   return (
@@ -187,13 +272,20 @@ function Month({ range, layout, library }: { range: Range; layout: Layout; libra
 }
 
 /** Asks for the packs around the visible area, but not at every step of a fast scroll. */
-function useLoading(library: Library, layout: Layout, top: number | null) {
+function useLoading(
+  library: Library,
+  layout: Layout,
+  top: number | null,
+  open: Position | null,
+) {
   const latest = useRef<() => void>(() => {});
   latest.current = () => {
     if (top === null) return;
     const screen = window.innerHeight;
+    const around = open ? [open, neighbor(layout, open, 1), neighbor(layout, open, -1)] : [];
     // The visible part first, then a little more than is drawn.
     library.want([
+      ...around.flatMap((place) => (place ? [packOf(place)] : [])),
       ...packsIn(visibleRanges(layout, top, top + screen)),
       ...packsIn(visibleRanges(layout, top + screen, top + screen * 2.5)),
       ...packsIn(visibleRanges(layout, top - screen, top)),
@@ -205,8 +297,12 @@ function useLoading(library: Library, layout: Layout, top: number | null) {
       timer.current = undefined;
       latest.current();
     }, LOAD_DELAY);
-  }, [library, layout, top]);
+  }, [library, layout, top, open]);
   useEffect(() => () => clearTimeout(timer.current), []);
+}
+
+function packOf({ month, index }: Position): PackKey {
+  return { month, number: Math.floor(index / PACK_SIZE) };
 }
 
 export function packsIn(ranges: Range[]): PackKey[] {

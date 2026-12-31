@@ -89,6 +89,12 @@ MIGRATIONS = (
         PRIMARY KEY (area, taken_at, id)
     ) WITHOUT ROWID
     """,
+    """
+    -- The size lets the app reserve the right frame before a photo is loaded.
+    ALTER TABLE timeline ADD COLUMN width INTEGER;
+    ALTER TABLE timeline ADD COLUMN height INTEGER;
+    CREATE INDEX timeline_id ON timeline (id)
+    """,
 )
 
 
@@ -101,8 +107,8 @@ def publish(connection: sqlite3.Connection, folder: Path, run_id: int) -> None:
     with transaction(connection):
         connection.execute("DELETE FROM timeline")
         connection.execute(
-            """INSERT INTO timeline (area, taken_at, id, sha256, media, color)
-            SELECT area, taken_at, id, file.sha256, media, color
+            """INSERT INTO timeline (area, taken_at, id, sha256, media, color, width, height)
+            SELECT area, taken_at, id, file.sha256, media, color, width, height
             FROM photo JOIN file USING (area, path) WHERE missing_since IS NULL"""
         )
     snapshots = folder / SNAPSHOTS

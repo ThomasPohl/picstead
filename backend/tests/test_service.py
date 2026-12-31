@@ -1,8 +1,10 @@
+import io
 from collections.abc import Iterator
 from dataclasses import replace
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from picstead.library import open_library
 from picstead.nightly.run import run
@@ -33,7 +35,13 @@ def sign_in(client: TestClient, name: str, password: str = PASSWORD) -> int:
 
 
 def test_everything_needs_a_sign_in(client: TestClient) -> None:
-    paths = ("/api/overview", "/api/devices", "/api/years/2027", "/api/packs/2027-08/0/x")
+    paths = (
+        "/api/overview",
+        "/api/devices",
+        "/api/years/2027",
+        "/api/packs/2027-08/0/x",
+        "/api/photos/x/preview",
+    )
     for path in paths:
         assert client.get(path).status_code == 401
     assert client.get("/api/health").status_code == 200
@@ -84,7 +92,7 @@ def test_packs_match_the_year(client: TestClient, library: Library) -> None:
     assert answer.headers["vary"] == "Cookie"
     tiles = unpack(answer.content)
     assert len(tiles) == len(august)
-    for (_, _, color, video), tile in zip(august, tiles, strict=True):
+    for (_, _, color, video, *_), tile in zip(august, tiles, strict=True):
         assert bool(color) == tile.startswith(b"\xff\xd8")
         assert not (video and tile)
     assert any(tiles)
@@ -100,6 +108,30 @@ def test_packs_never_contain_foreign_photos(client: TestClient, library: Library
     # Even with the right address, Ben does not get the pack that includes private photos.
     (version,) = private["packs"]["2027-08"]
     assert client.get(f"/api/packs/2027-08/0/{version}").status_code == 409
+
+
+def test_large_previews(client: TestClient, library: Library) -> None:
+    run(library.config)
+    sign_in(client, "anna")
+    private = client.get("/api/years/2027").json()["photos"]
+    photo = next(photo for photo in private if photo[2])
+    answer = client.get(f"/api/photos/{photo[0]}/preview")
+    assert answer.content.startswith(b"\xff\xd8")
+    assert Image.open(io.BytesIO(answer.content)).size == (photo[4], photo[5])
+    again = client.get(
+        f"/api/photos/{photo[0]}/preview", headers={"If-None-Match": answer.headers["etag"]}
+    )
+    assert (again.status_code, again.content) == (304, b"")
+
+    video = next(photo for photo in private if photo[3])
+    assert client.get(f"/api/photos/{video[0]}/preview").status_code == 404
+
+    sign_in(client, "ben")
+    shared = client.get("/api/years/2027").json()["photos"]
+    hidden = {photo[0] for photo in private} - {photo[0] for photo in shared}
+    assert len(hidden) == 2
+    for number in hidden:
+        assert client.get(f"/api/photos/{number}/preview").status_code == 404
 
 
 def test_outdated_packs_are_refused(client: TestClient, library: Library) -> None:
@@ -118,7 +150,8 @@ def test_outdated_packs_are_refused(client: TestClient, library: Library) -> Non
 def test_long_months_are_split(library: Library) -> None:
     connection = open_library(library.config.library_dir)
     connection.executemany(
-        "INSERT INTO timeline VALUES ('a', '2027-08-01T00:00:00', ?, 'x', 'image', NULL)",
+        "INSERT INTO timeline (area, taken_at, id, sha256, media)"
+        " VALUES ('a', '2027-08-01T00:00:00', ?, 'x', 'image')",
         [(f"{number:04}",) for number in range(250)],
     )
     packs = timeline.year(connection, ["a"], "2027")["packs"]

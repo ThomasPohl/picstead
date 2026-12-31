@@ -21,12 +21,21 @@ export function monthName(month: string): string {
   return date.toLocaleDateString("de-DE", { month: "long", year: "numeric" });
 }
 
-/** Description for screen readers. The time may be as short as "2027-08". */
-export function photoName([, takenAt, color, isVideo]: Photo): string {
+/** Only as precise as the source, which may be as short as "2027-08". */
+export function photoDate([, takenAt]: Photo): string {
+  if (takenAt.length < 10) return monthName(takenAt);
+  if (takenAt.length > 10) {
+    const time = new Date(takenAt);
+    return time.toLocaleString("de-DE", { dateStyle: "long", timeStyle: "short" });
+  }
+  return new Date(`${takenAt}T12:00:00`).toLocaleDateString("de-DE", { dateStyle: "long" });
+}
+
+/** Description for screen readers */
+export function photoName(photo: Photo): string {
+  const [, , color, isVideo] = photo;
   const kind = isVideo ? "Video" : color ? "Bild" : "Nicht lesbares Bild";
-  if (takenAt.length < 10) return `${kind}, ${monthName(takenAt)}`;
-  const day = new Date(`${takenAt.slice(0, 10)}T12:00:00`);
-  return `${kind}, ${day.toLocaleDateString("de-DE", { dateStyle: "long" })}`;
+  return `${kind}, ${photoDate(photo)}`;
 }
 
 export function dateTime(iso: string): string {

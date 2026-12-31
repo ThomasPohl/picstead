@@ -99,3 +99,36 @@ export function anchorTop(layout: Layout, anchor: Anchor): number {
   const row = Math.floor(Math.min(anchor.photo, section.count - 1) / layout.columns);
   return section.top + HEADER + (row + anchor.rest) * layout.row;
 }
+
+/** A photo by month and number within the month */
+export interface Position {
+  month: string;
+  index: number;
+}
+
+/** The photo before (-1) or after (1) another one, also across months. */
+export function neighbor(
+  { sections }: Layout,
+  { month, index }: Position,
+  step: -1 | 1,
+): Position | null {
+  const current = sections.findIndex((section) => section.month === month);
+  const section = sections[current];
+  if (!section) return null;
+  const next = index + step;
+  if (next >= 0 && next < section.count) return { month, index: next };
+  const other = sections[current + step];
+  return other ? { month: other.month, index: step > 0 ? 0 : other.count - 1 } : null;
+}
+
+/** Scroll position that shows a photo, or null if it is already visible. */
+export function scrollTo(
+  layout: Layout,
+  { month, index }: Position,
+  top: number,
+  screen: number,
+): number | null {
+  const row = anchorTop(layout, { month, photo: index, rest: 0 });
+  if (row >= top + HEADER && row + layout.row <= top + screen) return null;
+  return row - (screen - layout.row) / 2;
+}

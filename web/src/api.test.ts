@@ -58,6 +58,7 @@ test("devices get a readable name", () => {
 
 test("photos are described for screen readers", () => {
   expect(monthName("2027-03")).toBe("März 2027");
-  expect(photoName(["a", "2027-08-03T23:59:00", "ffffff", 0])).toBe("Bild, 3. August 2027");
-  expect(photoName(["a", "2027-08", null, 1])).toBe("Video, August 2027");
+  expect(photoName(["a", "2027-08-03", "ffffff", 0, 4, 3])).toBe("Bild, 3. August 2027");
+  expect(photoName(["a", "2027-08-03T23:59:00", "ffffff", 0, 4, 3])).toContain("23:59");
+  expect(photoName(["a", "2027-08", null, 1, null, null])).toBe("Video, August 2027");
 });

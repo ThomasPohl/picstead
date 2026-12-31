@@ -10,7 +10,14 @@ export interface Overview {
 }
 
 /** Color is null if there is no preview: videos and damaged photos. */
-export type Photo = [id: string, takenAt: string, color: string | null, isVideo: 0 | 1];
+export type Photo = [
+  id: string,
+  takenAt: string,
+  color: string | null,
+  isVideo: 0 | 1,
+  width: number | null,
+  height: number | null,
+];
 
 export interface Year {
   run: number;
@@ -59,6 +66,10 @@ async function request(
     throw new ApiError(response.status, Number(response.headers.get("Retry-After")) || 0);
   }
   return response;
+}
+
+export function previewUrl([id]: Photo): string {
+  return `/api/photos/${encodeURIComponent(id)}/preview`;
 }
 
 export const api = {

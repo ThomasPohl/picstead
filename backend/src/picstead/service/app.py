@@ -203,6 +203,26 @@ def create_app(config: Config) -> FastAPI:
         }
         return Response(content, media_type="application/octet-stream", headers=headers)
 
+    @app.get("/api/photos/{photo}/preview")
+    def preview(
+        photo: Annotated[str, Path(max_length=64)],
+        request: Request,
+        current: SignedIn,
+        snapshot: Library,
+    ) -> Response:
+        sha256 = snapshot and timeline.content_of(snapshot, area_ids(current), photo)
+        if not sha256:
+            raise HTTPException(404, "Unknown photo")
+        # A number keeps its address when the file is edited, so the browser has to ask again.
+        etag = f'"{sha256[:32]}"'
+        headers = {"Cache-Control": "private, no-cache", "ETag": etag, "Vary": "Cookie"}
+        if request.headers.get("If-None-Match") == etag:
+            return Response(status_code=304, headers=headers)
+        content = previews.preview(sha256)
+        if not content:
+            raise HTTPException(404, "No preview")
+        return Response(content, media_type="image/jpeg", headers=headers)
+
     if config.web_dir is not None:
         app.mount("/", StaticFiles(directory=config.web_dir, html=True))
     return app

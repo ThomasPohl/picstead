@@ -45,8 +45,15 @@ class PreviewStore:
 
     def tile(self, sha256: str) -> bytes:
         """The tile, or nothing if there is none."""
+        return self._read(sha256, _SUFFIXES[0])
+
+    def preview(self, sha256: str) -> bytes:
+        """The large preview, or nothing if there is none."""
+        return self._read(sha256, _SUFFIXES[1])
+
+    def _read(self, sha256: str, suffix: str) -> bytes:
         try:
-            return self._path(sha256, _SUFFIXES[0]).read_bytes()
+            return self._path(sha256, suffix).read_bytes()
         except FileNotFoundError:
             return b""
 
