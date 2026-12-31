@@ -48,7 +48,7 @@ test("counts read naturally", () => {
 test("the state of the index is visible", () => {
   expect(runSummary(null)).toContain("Noch kein Index");
   const finished_at = "2027-08-18T01:10:00+00:00";
-  expect(runSummary({ id: 1, finished_at, state: "failed" })).toContain("Problem");
+  expect(runSummary({ id: "1", finished_at, state: "failed" })).toContain("Problem");
 });
 
 test("devices get a readable name", () => {

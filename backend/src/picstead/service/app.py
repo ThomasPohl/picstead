@@ -1,6 +1,7 @@
 """The web service. It never writes to the originals or to the library."""
 
 import sqlite3
+import threading
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import asynccontextmanager
 from typing import Annotated, Any, Literal
@@ -13,7 +14,7 @@ from pydantic import BaseModel, Field
 from picstead.config import Config, normalize_user
 from picstead.library import open_snapshot
 from picstead.previews import PreviewStore
-from picstead.service import accounts, changes, search, timeline
+from picstead.service import accounts, changes, duplicates, search, timeline
 from picstead.service.accounts import Session
 from picstead.service.throttle import Throttle
 
@@ -94,7 +95,6 @@ def create_app(config: Config) -> FastAPI:
     def change_log() -> Iterator[sqlite3.Connection]:
         yield from connect(changes.DATABASE)
 
-    ChangeLog = Annotated[sqlite3.Connection, Depends(change_log)]
     Database = Annotated[sqlite3.Connection, Depends(database)]
 
     def session(request: Request, connection: Database) -> Session:
@@ -155,6 +155,8 @@ def create_app(config: Config) -> FastAPI:
 
     def library() -> Iterator[sqlite3.Connection | None]:
         with open_snapshot(config.library_dir) as snapshot:
+            if snapshot is not None:
+                changes.attach(snapshot, config.service_dir)
             yield snapshot
 
     Library = Annotated[sqlite3.Connection | None, Depends(library)]
@@ -163,8 +165,10 @@ def create_app(config: Config) -> FastAPI:
         """The only areas a request may touch. Every query on photos must use this."""
         return [area.id for area in config.areas_for(current.user)]
 
-    def current_run(snapshot: sqlite3.Connection) -> int:
-        return int(snapshot.execute("SELECT max(id) FROM run").fetchone()[0])
+    def current_state(snapshot: sqlite3.Connection) -> str:
+        """Changes with everything that adds or hides photos. The app then loads them anew."""
+        run = snapshot.execute("SELECT max(id) FROM run").fetchone()[0]
+        return f"{run}-{changes.trash_version(snapshot)}"
 
     @app.get("/api/overview")
     def overview(current: SignedIn, snapshot: Library) -> dict[str, Any]:
@@ -175,11 +179,12 @@ def create_app(config: Config) -> FastAPI:
         if snapshot is not None:
             run = dict(
                 snapshot.execute(
-                    "SELECT id, finished_at, state FROM run ORDER BY id DESC LIMIT 1"
-                ).fetchone()
+                    "SELECT finished_at, state FROM run ORDER BY id DESC LIMIT 1"
+                ).fetchone(),
+                id=current_state(snapshot),
             )
             rows = snapshot.execute(
-                "SELECT area, media, count(*) AS n FROM timeline GROUP BY area, media"
+                "SELECT area, media, count(*) AS n FROM visible GROUP BY area, media"
             )
             counts = {(row["area"], row["media"]): row["n"] for row in rows}
         return {
@@ -203,7 +208,7 @@ def create_app(config: Config) -> FastAPI:
     ) -> dict[str, Any]:
         if snapshot is None:
             raise HTTPException(404, "Nothing indexed yet")
-        return {"run": current_run(snapshot), **timeline.year(snapshot, area_ids(current), year)}
+        return {"run": current_state(snapshot), **timeline.year(snapshot, area_ids(current), year)}
 
     @app.get("/api/packs/{month}/{number}/{version}")
     def pack(
@@ -232,7 +237,6 @@ def create_app(config: Config) -> FastAPI:
     def find(
         current: SignedIn,
         snapshot: Library,
-        log: ChangeLog,
         q: Annotated[str, Query(max_length=search.MAX_LENGTH)] = "",
         area: Annotated[str | None, Query(max_length=50)] = None,
         camera: Annotated[str | None, Query(max_length=300)] = None,
@@ -242,40 +246,63 @@ def create_app(config: Config) -> FastAPI:
         if snapshot is None:
             raise HTTPException(404, "Nothing indexed yet")
         filters = search.Filters(area, camera, media, unknown)
-        total, photos = search.find(snapshot, area_ids(current), q, changes.favorites(log), filters)
+        total, photos = search.find(snapshot, area_ids(current), q, filters)
         return {
-            "run": current_run(snapshot),
+            "run": current_state(snapshot),
             "total": total,
             "photos": timeline.compact(photos),
         }
 
     @app.get("/api/tiles/{run}")
     def tiles(
-        run: int,
+        run: str,
         ids: Annotated[str, Query(max_length=40 * timeline.PACK_SIZE)],
         current: SignedIn,
         snapshot: Library,
     ) -> Response:
-        if snapshot is None or current_run(snapshot) != run:
+        if snapshot is None or current_state(snapshot) != run:
             raise HTTPException(409, "The index has changed")
         wanted = ids.split(",")[: timeline.PACK_SIZE]
         content = timeline.tiles(snapshot, previews, area_ids(current), wanted)
         return Response(content, media_type="application/octet-stream", headers=FOREVER)
 
     @app.get("/api/edits")
-    def edits(current: SignedIn, snapshot: Library, log: ChangeLog) -> dict[str, dict[str, int]]:
-        return changes.edits(log, snapshot, area_ids(current)) if snapshot else {}
+    def edits(current: SignedIn, snapshot: Library) -> dict[str, dict[str, int]]:
+        return changes.edits(snapshot, area_ids(current)) if snapshot else {}
+
+    @app.get("/api/cleanup")
+    def cleanup(current: SignedIn, snapshot: Library) -> dict[str, Any]:
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        ids = area_ids(current)
+        return {
+            "run": current_state(snapshot),
+            "duplicates": duplicates.find(snapshot, ids),
+            "trash": duplicates.trash(snapshot, ids),
+        }
+
+    trashing = threading.Lock()
 
     @app.post("/api/changes", status_code=204)
-    def change(body: Change, current: SignedIn, snapshot: Library, log: ChangeLog) -> None:
+    def change(
+        body: Change,
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> None:
         if body.value not in changes.ALLOWED[body.field]:
             raise HTTPException(422, "Value not allowed")
         photo = snapshot and changes.find_photo(snapshot, area_ids(current), body.photo)
-        if not photo:
+        if not snapshot or not photo:
             raise HTTPException(404, "Unknown photo")
-        changes.add(
-            log, id=body.id, user=current.user, photo=photo, field=body.field, value=body.value
-        )
+        to_trash = body.field == "trash" and body.value == 1
+        # Two people could each choose another copy at the same moment.
+        with trashing:
+            if to_trash and not duplicates.has_visible_copy(snapshot, photo):
+                raise HTTPException(409, "This is the last copy")
+            changes.add(
+                log, id=body.id, user=current.user, photo=photo, field=body.field, value=body.value
+            )
 
     @app.get("/api/photos/{photo}/preview")
     def preview(

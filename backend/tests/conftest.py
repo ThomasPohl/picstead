@@ -1,5 +1,6 @@
 import json
 import shutil
+import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -8,6 +9,8 @@ import pytest
 
 from picstead import testdata
 from picstead.config import Config, load_config
+from picstead.library import DATABASE
+from picstead.service import changes
 
 
 @dataclass
@@ -24,6 +27,14 @@ class Library:
             (self.folder / "manifest.json").read_text(encoding="utf-8")
         )
         return entries
+
+
+def connect_with_log(library: Path, service: Path) -> sqlite3.Connection:
+    """The main database as the service sees a snapshot, for tests without a run."""
+    connection = sqlite3.connect((library / DATABASE).as_uri(), uri=True)
+    connection.row_factory = sqlite3.Row
+    changes.attach(connection, service)
+    return connection
 
 
 @pytest.fixture(scope="session")

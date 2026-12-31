@@ -78,7 +78,7 @@ Die Ortsdaten belegen beim Nachschlagen einige hundert MB Arbeitsspeicher. Der L
 
 ## Änderungen von Hand
 
-Favoriten und Drehungen stehen in `changes.db`, die nur der Dienst schreibt. Originale und Index bleiben unverändert.
+Favoriten, Drehungen und der Papierkorb stehen in `changes.db`, die nur der Dienst schreibt. Originale und Index bleiben unverändert.
 
 - **Das Protokoll ist die Wahrheit.** Die Tabelle `change` wächst nur. Der aktuelle Stand in `edit` lässt sich daraus jederzeit neu erzeugen. Rückgängig ist einfach eine weitere Änderung.
 - **Die letzte Änderung gilt.** Es zählt die Reihenfolge beim Dienst, nicht die Uhr des Geräts.
@@ -88,9 +88,20 @@ Favoriten und Drehungen stehen in `changes.db`, die nur der Dienst schreibt. Ori
 
 Die App zeigt eine Änderung sofort und nimmt sie zurück, wenn sie sich nicht speichern lässt. Die Drehung kommt zu der aus EXIF hinzu, und erst der Browser wendet sie an.
 
+## Duplikate und Papierkorb
+
+`/api/cleanup` nennt Bilder, die im selben Bereich mehrfach mit genau demselben Inhalt liegen. Vorgeschlagen wird, einen Favoriten zu behalten, sonst die Kopie in einem Ereignisordner.
+
+- **Der Papierkorb ist nur eine Markierung.** Der Dienst blendet markierte Bilder überall aus. Die Datei bleibt an ihrem Ort, bis es ein Backup und das Verschieben durch den nächtlichen Lauf gibt.
+- **Die letzte Kopie bleibt sichtbar.** Der Dienst lehnt es ab, sie in den Papierkorb zu legen.
+- **Abfragen nach Bildern nutzen die Sicht `visible`**, nicht die Tabelle `timeline`. Nur so bleibt der Papierkorb ausgeblendet.
+- Der Stand, den die App vergleicht, besteht aus der Nummer des Laufs und der letzten Änderung am Papierkorb. Ändert er sich, lädt die App neu.
+
 ## Was noch fehlt
 
 - Originale für starkes Zoomen. Bisher vergrößert die Großansicht nur die Vorschau.
 - Standbilder für Videos. Videos und nicht lesbare Bilder erscheinen als graue Kachel mit Symbol.
+- Papierkorb auf dem Datenspeicher, Leeren von Hand frühestens nach 30 Tagen
+- Ähnliche Bilder erkennen. Bisher zählen nur exakte Kopien.
 - Laufende Kopie des Änderungsprotokolls auf den Datenspeicher
 - Zusammengehörige Dateien wie Bild und Video eines Live Photos erkennen

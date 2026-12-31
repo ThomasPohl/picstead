@@ -27,21 +27,21 @@ test("results are grouped like the library", async () => {
     photo("b", "2027-01-02"),
     photo("c", "2025-12"),
   ];
-  const { months, source } = arrange({ run: 7, total: 152, photos });
+  const { months, source } = arrange({ run: "7", total: 152, photos });
   expect(months).toEqual([
     ["2027-08", 150],
     ["2027-01", 1],
     ["2025-12", 1],
   ]);
   const year = await source.year("2027", signal);
-  expect(year.run).toBe(7);
+  expect(year.run).toBe("7");
   expect(year.photos).toHaveLength(151);
   expect(year.packs["2027-08"]).toHaveLength(2);
   expect(year.packs["2025-12"]).toBeUndefined();
 
   const tiles = vi.spyOn(api, "tiles").mockResolvedValue(new ArrayBuffer(0));
   await source.pack("2027-08", 1, "found", signal);
-  expect(tiles.mock.calls[0]?.[0]).toBe(7);
+  expect(tiles.mock.calls[0]?.[0]).toBe("7");
   expect(tiles.mock.calls[0]?.[1]).toHaveLength(50);
   expect(tiles.mock.calls[0]?.[1][0]).toBe("a100");
 });

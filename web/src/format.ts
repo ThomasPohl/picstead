@@ -22,13 +22,17 @@ export function monthName(month: string): string {
 }
 
 /** Only as precise as the source, which may be as short as "2027-08". */
-export function photoDate([, takenAt]: Photo): string {
-  if (takenAt.length < 10) return monthName(takenAt);
-  if (takenAt.length > 10) {
-    const time = new Date(takenAt);
+export function takenAt(value: string): string {
+  if (value.length < 10) return monthName(value);
+  if (value.length > 10) {
+    const time = new Date(value);
     return time.toLocaleString("de-DE", { dateStyle: "long", timeStyle: "short" });
   }
-  return new Date(`${takenAt}T12:00:00`).toLocaleDateString("de-DE", { dateStyle: "long" });
+  return new Date(`${value}T12:00:00`).toLocaleDateString("de-DE", { dateStyle: "long" });
+}
+
+export function photoDate(photo: Photo): string {
+  return takenAt(photo[1]);
 }
 
 /** Description for screen readers */

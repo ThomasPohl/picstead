@@ -1,6 +1,7 @@
 import type { RefObject } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { ApiError, api, type Device, type Overview } from "./api";
+import { CleanupPage } from "./cleanup";
 import { dateTime, deviceName, errorText, mediaSummary, runSummary } from "./format";
 import { Edits } from "./edits";
 import { EditsContext } from "./edits-hook";
@@ -12,6 +13,7 @@ import { Timeline } from "./timeline";
 /** After this time in the background, the app looks for new photos. */
 const REFRESH_AFTER = 5 * 60 * 1000;
 const ACCOUNT = "#konto";
+const CLEANUP = "#aufraeumen";
 
 type State =
   | { view: "loading" }
@@ -157,7 +159,9 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
   if (page === ACCOUNT) return <Account overview={overview} onError={onError} />;
   return (
     <EditsContext.Provider value={edits}>
-      {criteriaOf(page) ? (
+      {page === CLEANUP ? (
+        <CleanupPage state={run} onChanged={onRefresh} onError={onError} />
+      ) : criteriaOf(page) ? (
         <Search overview={overview} onOutdated={onRefresh} onError={onError} />
       ) : (
         <Photos
@@ -227,6 +231,14 @@ function Account({ overview, onError }: Pick<HomeProps, "overview" | "onError">)
             </li>
           ))}
         </ul>
+      </section>
+      <section>
+        <h2>Aufräumen</h2>
+        <p>
+          <a class="button" href={CLEANUP}>
+            Duplikate und Papierkorb
+          </a>
+        </p>
       </section>
       <Devices user={overview.user} onError={onError} />
       <p class="dim source">

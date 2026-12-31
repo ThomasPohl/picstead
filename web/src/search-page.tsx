@@ -211,7 +211,7 @@ interface SuggestionLists {
 }
 
 /** null while loading, so that nothing moves when the towns arrive */
-function useSuggestions(run: number | undefined, onError: (error: unknown) => void) {
+function useSuggestions(run: string | undefined, onError: (error: unknown) => void) {
   const [lists, setLists] = useState<SuggestionLists | null>(null);
   useEffect(() => {
     api.suggestions().then(setLists, (error) => {

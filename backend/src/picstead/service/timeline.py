@@ -35,7 +35,7 @@ def compact(photos: Sequence[sqlite3.Row]) -> list[list[Any]]:
 
 def months(snapshot: sqlite3.Connection, areas: Sequence[str]) -> list[tuple[str, int]]:
     rows = snapshot.execute(
-        f"""SELECT substr(taken_at, 1, 7) AS month, count(*) FROM timeline
+        f"""SELECT substr(taken_at, 1, 7) AS month, count(*) FROM visible
         WHERE area IN ({_marks(areas)}) GROUP BY month ORDER BY month DESC""",  # noqa: S608
         areas,
     )
@@ -104,7 +104,7 @@ def _photos(snapshot: sqlite3.Connection, areas: Sequence[str], period: str) -> 
     # "~" sorts after every character of a date, so this finds all times in the period.
     return snapshot.execute(
         f"""SELECT timeline.*, place.name AS place_name
-        FROM timeline LEFT JOIN place ON place.id = timeline.place
+        FROM visible AS timeline LEFT JOIN place ON place.id = timeline.place
         WHERE area IN ({_marks(areas)}) AND taken_at BETWEEN ? AND ?
         ORDER BY taken_at DESC, id DESC""",  # noqa: S608
         (*areas, period, f"{period}~"),

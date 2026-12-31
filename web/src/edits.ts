@@ -53,7 +53,9 @@ export class Edits {
       try {
         await send(photo, field, value);
         this.saves++;
-        this.saved.set(photo, { ...(this.saved.get(photo) ?? UNCHANGED), [field]: value });
+        if (field !== "trash") {
+          this.saved.set(photo, { ...(this.saved.get(photo) ?? UNCHANGED), [field]: value });
+        }
       } finally {
         // A later change of the same field may already wait.
         if (this.pending.get(key) === entry) this.pending.delete(key);

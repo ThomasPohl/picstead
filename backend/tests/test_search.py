@@ -7,8 +7,10 @@ import pytest
 from picstead.library import open_library
 from picstead.nightly import places
 from picstead.nightly.places import Gazetteer, look_up
-from picstead.service import search
+from picstead.service import changes, search
 from picstead.text import fold, folder_text, search_text
+
+from .conftest import connect_with_log
 
 PHOTOS = {
     "koeln": ("2027-08-03T12:00:00", 1, "2027/2027-08/a.jpg"),
@@ -33,6 +35,11 @@ def library(tmp_path: Path) -> Iterator[sqlite3.Connection]:
         VALUES ('a', ?, ?, 'x', 'image', ?, ?)""",
         [(time, id, place, folder_text(path)) for id, (time, place, path) in PHOTOS.items()],
     )
+    log = changes.open_changes(tmp_path)
+    log.execute("INSERT INTO edit VALUES ('koeln', 'favorite', 1), ('month', 'favorite', 1)")
+    log.close()
+    connection.close()
+    connection = connect_with_log(tmp_path, tmp_path)
     yield connection
     connection.close()
 
@@ -85,7 +92,7 @@ def test_queries(library: sqlite3.Connection, query: str, expected: str) -> None
 
 def test_favorites(library: sqlite3.Connection) -> None:
     def ids(query: str, area: str = "a") -> list[str]:
-        return [row["id"] for row in search.find(library, [area], query, ["koeln", "month"])[1]]
+        return [row["id"] for row in search.find(library, [area], query)[1]]
 
     assert ids("Favoriten") == ["koeln", "month"]
     assert ids("favoriten 2027") == ["koeln"]
@@ -149,6 +156,8 @@ def test_only_new_positions_are_looked_up(
             longitude) VALUES ('a', ?, 1, 1, 'x', 1, 'image', ?, ?)""",
         [("a.jpg", 47.5622, 13.6493), ("b.jpg", 45.0, -35.0), ("c.jpg", None, None)],
     )
+    library.commit()
+    library.isolation_level = None
     look_up(library)
     rows = library.execute("SELECT place FROM file ORDER BY path").fetchall()
     assert [row["place"] for row in rows] == [2776943, 0, None]

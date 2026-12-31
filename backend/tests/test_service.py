@@ -11,11 +11,11 @@ from PIL import Image
 from picstead.library import open_library
 from picstead.nightly.run import run
 from picstead.previews import PreviewStore
-from picstead.service import accounts, timeline
+from picstead.service import accounts, changes, timeline
 from picstead.service.app import COOKIE, create_app
 from picstead.service.throttle import Throttle
 
-from .conftest import Library
+from .conftest import Library, connect_with_log
 
 GUARD = {"X-Picstead": "1"}
 PASSWORD = "correct horse"
@@ -145,7 +145,7 @@ def test_search_delivers_photos_and_tiles(client: TestClient, library: Library) 
     address = f"/api/tiles/{result['run']}?ids={','.join([*ids, 'unknown'])}"
     tiles = unpack(client.get(address).content)
     assert [bool(tile) for tile in tiles] == [bool(p[2]) for p in result["photos"]] + [False]
-    assert client.get(f"/api/tiles/{result['run'] + 1}?ids=x").status_code == 409
+    assert client.get("/api/tiles/0-0?ids=x").status_code == 409
     assert "Hallstatt" in client.get("/api/suggestions").json()["places"]
 
     # The private photo was taken in Cologne. Ben finds neither it nor its tile.
@@ -172,7 +172,10 @@ def test_changes_are_logged_and_the_last_one_wins(client: TestClient, library: L
     assert change(client, photo, "rotation", 180) == 204
     assert change(client, photo, "rotation", 90, first) == 204  # sent again, no effect
     assert change(client, other, "favorite", 1) == 204
-    assert client.get("/api/edits").json() == {photo: {"rotation": 180}, other: {"favorite": 1}}
+    assert client.get("/api/edits").json() == {
+        photo: {"rotation": 180},
+        other: {"favorite": 1},
+    }
     found = client.get("/api/search", params={"q": "Favoriten"}).json()["photos"]
     assert [row[0] for row in found] == [other]
 
@@ -211,6 +214,64 @@ def test_filters(client: TestClient, library: Library) -> None:
     assert count(area="privat-anna") == 0
 
 
+def test_trash_hides_copies_but_never_the_last_one(client: TestClient, library: Library) -> None:
+    run(library.config)
+    sign_in(client, "anna")
+    before = client.get("/api/overview").json()
+    cleanup = client.get("/api/cleanup").json()
+    assert cleanup["trash"] == {"total": 0, "photos": []}
+    groups = cleanup["duplicates"]["groups"]
+    assert cleanup["duplicates"]["total"] == len(groups) > 0
+    keep, *copies = (copy["id"] for copy in groups[0])
+    for copy in copies:
+        assert change(client, copy, "trash", 1) == 204
+    assert change(client, keep, "trash", 1) == 409
+
+    after = client.get("/api/overview").json()
+    assert after["run"]["id"] != before["run"]["id"]  # tells the app to load everything anew
+    images = [sum(area["images"] for area in state["areas"]) for state in (before, after)]
+    assert images[0] - images[1] == len(copies)
+    assert sum(n for _, n in before["months"]) - sum(n for _, n in after["months"]) == len(copies)
+    year = client.get(f"/api/years/{groups[0][0]['takenAt'][:4]}").json()
+    assert not {photo[0] for photo in year["photos"]} & set(copies)
+    found = client.get("/api/search?media=image").json()
+    assert not {photo[0] for photo in found["photos"]} & set(copies)
+    assert client.get(f"/api/tiles/{before['run']['id']}?ids=x").status_code == 409
+
+    cleanup = client.get("/api/cleanup").json()
+    assert {photo["id"] for photo in cleanup["trash"]["photos"]} == set(copies)
+    tiles = client.get(f"/api/tiles/{cleanup['run']}?ids={copies[0]}")
+    assert unpack(tiles.content)[0]
+
+    assert change(client, copies[0], "trash", 0) == 204
+    assert change(client, keep, "trash", 1) == 204  # now the other one stays
+
+
+def test_duplicates_stay_in_their_area(client: TestClient, library: Library) -> None:
+    shared, private = library.photos / "gemeinsam", library.photos / "privat-anna"
+    picture = private / "nur einmal.png"
+    Image.new("RGB", (40, 30), "teal").save(picture)
+    (shared / picture.name).write_bytes(picture.read_bytes())
+    (private / "20250101_Neujahr").mkdir()
+    (private / "20250101_Neujahr" / "x (1).png").write_bytes(picture.read_bytes())
+    run(library.config)
+
+    def cleanup() -> list[list[dict[str, str]]]:
+        groups: list[list[dict[str, str]]] = client.get("/api/cleanup").json()["duplicates"]["groups"]
+        return groups
+
+    def names() -> list[list[str]]:
+        return [[f"{copy['folder']}/{copy['name']}" for copy in group] for group in cleanup()]
+
+    sign_in(client, "anna")
+    assert ["20250101_Neujahr/x (1).png", "/nur einmal.png"] in names()
+    copies = next(g for g in cleanup() if g[1]["name"] == picture.name)
+    assert change(client, copies[1]["id"], "favorite", 1) == 204
+    assert ["/nur einmal.png", "20250101_Neujahr/x (1).png"] in names()
+    sign_in(client, "ben")
+    assert not any(picture.name in name for group in names() for name in group)
+
+
 def test_only_known_changes_to_own_photos(client: TestClient, library: Library) -> None:
     run(library.config)
     sign_in(client, "anna")
@@ -240,19 +301,22 @@ def test_outdated_packs_are_refused(client: TestClient, library: Library) -> Non
     (library.photos / "gemeinsam/Eingang/IMG_kopie.JPG").unlink()
     run(library.config)
     after = client.get("/api/years/2027").json()
-    assert after["run"] == before["run"] + 1
+    assert (before["run"], after["run"]) == ("1-0", "2-0")
     assert after["packs"]["2027-07"] == before["packs"]["2027-07"]  # untouched month stays cached
     (old,) = before["packs"]["2027-08"]
     assert client.get(f"/api/packs/2027-08/0/{old}").status_code == 409
 
 
 def test_long_months_are_split(library: Library) -> None:
-    connection = open_library(library.config.library_dir)
-    connection.executemany(
+    filled = open_library(library.config.library_dir)
+    filled.executemany(
         "INSERT INTO timeline (area, taken_at, id, sha256, media)"
         " VALUES ('a', '2027-08-01T00:00:00', ?, 'x', 'image')",
         [(f"{number:04}",) for number in range(250)],
     )
+    filled.close()
+    changes.open_changes(library.config.service_dir).close()
+    connection = connect_with_log(library.config.library_dir, library.config.service_dir)
     packs = timeline.year(connection, ["a"], "2027")["packs"]
     store = PreviewStore(library.config.library_dir)
     sizes = [

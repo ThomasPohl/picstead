@@ -57,7 +57,7 @@ export class Library {
   private closed = false;
 
   constructor(
-    private readonly run: number,
+    private readonly run: string,
     private readonly source: Source,
     private readonly listener: Listener,
   ) {}

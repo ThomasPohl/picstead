@@ -5,8 +5,11 @@ export interface Overview {
   areas: { id: string; name: string; images: number; videos: number }[];
   /** Months such as "2027-08" with their number of photos, newest first */
   months: [month: string, count: number][];
-  /** null until the first nightly run has finished */
-  run: { id: number; finished_at: string; state: "ok" | "partial" | "failed" } | null;
+  /**
+   * null until the first nightly run has finished. The id changes whenever photos appear or
+   * disappear, also through the trash.
+   */
+  run: { id: string; finished_at: string; state: "ok" | "partial" | "failed" } | null;
 }
 
 /** Color is null if there is no preview: videos and damaged photos. */
@@ -21,7 +24,7 @@ export type Photo = [
 ];
 
 export interface Year {
-  run: number;
+  run: string;
   /** Newest first */
   photos: Photo[];
   /** Versions of the tile packs by month */
@@ -40,7 +43,7 @@ export interface Criteria {
 }
 
 export interface SearchResult {
-  run: number;
+  run: string;
   /** Number of all matches. There may be fewer photos than that. */
   total: number;
   /** Newest first */
@@ -53,7 +56,7 @@ export interface Edit {
   rotation: number;
 }
 
-export type EditField = keyof Edit;
+export type EditField = keyof Edit | "trash";
 
 export interface Change {
   /** 32 random hexadecimal digits */
@@ -61,6 +64,22 @@ export interface Change {
   photo: string;
   field: EditField;
   value: number;
+}
+
+/** One of several identical files */
+export interface Copy {
+  id: string;
+  takenAt: string;
+  /** Empty for the top folder of the area */
+  folder: string;
+  name: string;
+}
+
+export interface Cleanup {
+  run: string;
+  /** In each group, the copy worth keeping comes first. */
+  duplicates: { total: number; groups: Copy[][] };
+  trash: { total: number; photos: Copy[] };
 }
 
 export interface Device {
@@ -128,7 +147,7 @@ export const api = {
   /** `criteria` as the parameters of an address */
   search: async (criteria: string, signal: AbortSignal): Promise<SearchResult> =>
     (await request("GET", `search?${criteria}`, { signal })).json(),
-  tiles: async (run: number, ids: string[], signal: AbortSignal): Promise<ArrayBuffer> =>
+  tiles: async (run: string, ids: string[], signal: AbortSignal): Promise<ArrayBuffer> =>
     (await request("GET", `tiles/${run}?ids=${ids.join(",")}`, { signal })).arrayBuffer(),
   /** Towns and cameras with photos, the most frequent ones first */
   suggestions: async (): Promise<{ places: string[]; cameras: string[] }> =>
@@ -139,6 +158,7 @@ export const api = {
   change: async (change: Change): Promise<void> => {
     await request("POST", "changes", { body: change });
   },
+  cleanup: async (): Promise<Cleanup> => (await request("GET", "cleanup")).json(),
   devices: async (): Promise<Device[]> => (await request("GET", "devices")).json(),
   revoke: async (id: string): Promise<void> => {
     await request("DELETE", `devices/${encodeURIComponent(id)}`);

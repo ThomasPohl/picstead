@@ -5,7 +5,6 @@ be assigned again if the library with its photo numbers is ever lost. The table 
 holds the current values and can be rebuilt from the log at any time.
 """
 
-import json
 import sqlite3
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -17,8 +16,12 @@ from picstead.database import open_database, transaction
 DATABASE = "changes.db"
 
 # Rotation is clockwise in degrees, in addition to the one stored in the photo.
-Field = Literal["favorite", "rotation"]
-ALLOWED: dict[Field, tuple[int, ...]] = {"favorite": (0, 1), "rotation": (0, 90, 180, 270)}
+Field = Literal["favorite", "rotation", "trash"]
+ALLOWED: dict[Field, tuple[int, ...]] = {
+    "favorite": (0, 1),
+    "rotation": (0, 90, 180, 270),
+    "trash": (0, 1),
+}
 
 MIGRATIONS = (
     """
@@ -35,13 +38,15 @@ MIGRATIONS = (
         field TEXT NOT NULL,
         value INTEGER NOT NULL
     );
+    CREATE INDEX change_field ON change (field, number);
 
     CREATE TABLE edit (
         photo TEXT NOT NULL,
         field TEXT NOT NULL,
         value INTEGER NOT NULL,
         PRIMARY KEY (photo, field)
-    ) WITHOUT ROWID
+    ) WITHOUT ROWID;
+    CREATE INDEX edit_value ON edit (field, value)
     """,
 )
 
@@ -98,23 +103,33 @@ def find_photo(
     return row
 
 
-def edits(
-    connection: sqlite3.Connection, snapshot: sqlite3.Connection, areas: Sequence[str]
-) -> dict[str, dict[str, int]]:
-    """Changed values of all photos in these areas. Values of 0 are left out."""
-    found: dict[str, dict[str, int]] = {}
-    for row in connection.execute("SELECT * FROM edit WHERE value != 0"):
-        found.setdefault(row["photo"], {})[row["field"]] = row["value"]
-    marks = ", ".join("?" * len(areas))
-    visible = snapshot.execute(
-        f"""SELECT id FROM timeline
-        WHERE area IN ({marks}) AND id IN (SELECT value FROM json_each(?))""",  # noqa: S608
-        (*areas, json.dumps(list(found))),
+def attach(snapshot: sqlite3.Connection, folder: Path) -> None:
+    """Make the current edits available to queries on a snapshot, read-only.
+
+    Queries about photos use the view `visible`, which leaves out the trash.
+    """
+    snapshot.execute("ATTACH ? AS log", (f"{(folder / DATABASE).as_uri()}?mode=ro",))
+    snapshot.execute(
+        """CREATE TEMP VIEW visible AS SELECT * FROM main.timeline WHERE id NOT IN
+        (SELECT photo FROM log.edit WHERE field = 'trash' AND value = 1)"""
     )
-    return {row["id"]: found[row["id"]] for row in visible}
 
 
-def favorites(connection: sqlite3.Connection) -> list[str]:
-    """Numbers of all favorites in all areas. Callers must still check the area."""
-    rows = connection.execute("SELECT photo FROM edit WHERE field = 'favorite' AND value = 1")
-    return [row["photo"] for row in rows]
+def trash_version(snapshot: sqlite3.Connection) -> int:
+    """Changes whenever a photo enters or leaves the trash."""
+    row = snapshot.execute("SELECT max(number) FROM log.change WHERE field = 'trash'").fetchone()
+    return int(row[0] or 0)
+
+
+def edits(snapshot: sqlite3.Connection, areas: Sequence[str]) -> dict[str, dict[str, int]]:
+    """Favorites and rotations of all photos in these areas. Values of 0 are left out."""
+    marks = ", ".join("?" * len(areas))
+    rows = snapshot.execute(
+        f"""SELECT edit.* FROM log.edit JOIN visible ON visible.id = edit.photo
+        WHERE edit.value != 0 AND visible.area IN ({marks})""",  # noqa: S608
+        areas,
+    )
+    found: dict[str, dict[str, int]] = {}
+    for row in rows:
+        found.setdefault(row["photo"], {})[row["field"]] = row["value"]
+    return found

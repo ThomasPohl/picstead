@@ -4,7 +4,6 @@ Every word has to match, but a word may be several things at once: "Mai" is a
 month and the start of "Mainz", and "Sommer" is a season and part of "Sommerfest".
 """
 
-import json
 import re
 import sqlite3
 from collections.abc import Sequence
@@ -66,11 +65,10 @@ def find(
     snapshot: sqlite3.Connection,
     areas: Sequence[str],
     query: str,
-    favorites: Sequence[str] = (),
-    filters: Filters = Filters(),  # noqa: B008
+    filters: Filters = Filters(),
 ) -> tuple[int, list[sqlite3.Row]]:
     """Number of matches and the newest of them. Without any condition, nothing is found."""
-    conditions = parse(query, favorites) + filters.conditions()
+    conditions = parse(query) + filters.conditions()
     if not conditions:
         return 0, []
     marks = ", ".join("?" * len(areas))
@@ -78,7 +76,7 @@ def find(
     values = [*areas, *(value for _, values in conditions for value in values)]
     rows = snapshot.execute(
         f"""SELECT timeline.*, place.name AS place_name, count(*) OVER () AS total
-        FROM timeline LEFT JOIN place ON place.id = timeline.place
+        FROM visible AS timeline LEFT JOIN place ON place.id = timeline.place
         WHERE {where} ORDER BY taken_at DESC, timeline.id DESC LIMIT {MAX_RESULTS}""",  # noqa: S608
         values,
     ).fetchall()
@@ -90,7 +88,7 @@ def places(snapshot: sqlite3.Connection, areas: Sequence[str]) -> list[str]:
     marks = ", ".join("?" * len(areas))
     rows = snapshot.execute(
         f"""SELECT name
-        FROM timeline JOIN place ON place.id = timeline.place
+        FROM visible AS timeline JOIN place ON place.id = timeline.place
         WHERE area IN ({marks}) GROUP BY name ORDER BY count(*) DESC, name LIMIT 30""",  # noqa: S608
         areas,
     )
@@ -101,14 +99,14 @@ def cameras(snapshot: sqlite3.Connection, areas: Sequence[str]) -> list[str]:
     """Cameras with photos, those with the most photos first."""
     marks = ", ".join("?" * len(areas))
     rows = snapshot.execute(
-        f"""SELECT camera FROM timeline WHERE camera IS NOT NULL AND area IN ({marks})
+        f"""SELECT camera FROM visible WHERE camera IS NOT NULL AND area IN ({marks})
         GROUP BY camera ORDER BY count(*) DESC, camera LIMIT 100""",  # noqa: S608
         areas,
     )
     return [row["camera"] for row in rows]
 
 
-def parse(query: str, favorites: Sequence[str] = ()) -> list[Condition]:
+def parse(query: str) -> list[Condition]:
     """Translate a query to SQL conditions. Input only ever ends up in the values."""
     text = query[:MAX_LENGTH].casefold()
     for umlaut, letters in (("ä", "ae"), ("ö", "oe"), ("ü", "ue")):
@@ -136,7 +134,7 @@ def parse(query: str, favorites: Sequence[str] = ()) -> list[Condition]:
     words = fold(text).split()
     useful = [word for word in words if word not in _IGNORED]
     # "Die" is also a town in France.
-    conditions += [_word(word, favorites) for word in useful or (words if not conditions else [])]
+    conditions += [_word(word) for word in useful or (words if not conditions else [])]
     return conditions
 
 
@@ -163,7 +161,7 @@ def _months(word: str) -> tuple[int, ...]:
     return tuple(number for number, name in enumerate(_MONTHS, 1) if name.startswith(word))
 
 
-def _word(word: str, favorites: Sequence[str]) -> Condition:
+def _word(word: str) -> Condition:
     sql = """instr(folders, ?) > 0
         OR timeline.place IN (SELECT id FROM place WHERE instr(search, ?) > 0)"""
     values: list[Any] = [f" {word}", f" {word}"]
@@ -171,8 +169,8 @@ def _word(word: str, favorites: Sequence[str]) -> Condition:
         sql += f" OR substr(taken_at, 1, {len(word)}) = ?"
         values.append(word)
     if word in ("favorit", "favoriten"):
-        sql += " OR timeline.id IN (SELECT value FROM json_each(?))"
-        values.append(json.dumps(list(favorites)))
+        sql += """ OR timeline.id IN
+            (SELECT photo FROM log.edit WHERE field = 'favorite' AND value = 1)"""
     if months := _months(word):
         sql += f" OR substr(taken_at, 6, 2) IN ({', '.join('?' * len(months))})"
         values += [f"{month:02}" for month in months]
