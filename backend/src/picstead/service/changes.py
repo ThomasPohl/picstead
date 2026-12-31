@@ -87,6 +87,29 @@ MIGRATIONS = (
     ) WITHOUT ROWID;
     CREATE INDEX own_album_photo_photo ON own_album_photo (photo)
     """,
+    """
+    -- Dates by hand, see taken.py. This is the log, the other table follows from it.
+    CREATE TABLE taken_change (
+        number INTEGER PRIMARY KEY AUTOINCREMENT,
+        -- One request may change many photos.
+        id TEXT NOT NULL,
+        made_at TEXT NOT NULL,
+        user TEXT NOT NULL,
+        photo TEXT NOT NULL,
+        area TEXT NOT NULL,
+        path TEXT NOT NULL,
+        sha256 TEXT NOT NULL,
+        -- NULL: the file decides again.
+        value TEXT,
+        UNIQUE (id, photo)
+    );
+    CREATE INDEX taken_change_photo ON taken_change (photo, number);
+
+    CREATE TABLE taken (
+        photo TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+    ) WITHOUT ROWID
+    """,
 )
 
 
@@ -193,21 +216,32 @@ def find_photo(
 def attach(snapshot: sqlite3.Connection, folder: Path) -> None:
     """Make the current edits available to queries on a snapshot, read-only.
 
-    Queries about photos use the view `visible`, which leaves out the trash.
+    Queries about photos use the view `visible`, which leaves out the trash. The view
+    `dated` contains it. Both know the dates entered by hand.
     """
     snapshot.execute("ATTACH ? AS log", (f"{(folder / DATABASE).as_uri()}?mode=ro",))
     snapshot.execute(
-        """CREATE TEMP VIEW visible AS SELECT * FROM main.timeline WHERE id NOT IN
+        """CREATE TEMP VIEW dated AS
+        SELECT area, coalesce(taken.value, taken_at) AS taken_at, id, sha256, media, color, width,
+            height, place, folders, camera,
+            CASE WHEN taken.value IS NULL THEN taken_source ELSE 'hand' END AS taken_source,
+            duration, path, album, live, conflict AND taken.value IS NULL AS conflict
+        FROM main.timeline LEFT JOIN log.taken ON taken.photo = timeline.id"""
+    )
+    snapshot.execute(
+        """CREATE TEMP VIEW visible AS SELECT * FROM dated WHERE id NOT IN
         (SELECT photo FROM log.edit WHERE field = 'trash' AND value = 1)"""
     )
 
 
 def view_version(snapshot: sqlite3.Connection) -> int:
-    """Grows whenever a change by hand changes which photos a page shows."""
+    """Grows whenever a change by hand changes which photos a page shows, or their order."""
     row = snapshot.execute(
-        "SELECT max(number) FROM log.change WHERE field IN ('trash', 'cover', 'split', 'distinct')"
+        """SELECT (SELECT coalesce(max(number), 0) FROM log.change
+                WHERE field IN ('trash', 'cover', 'split', 'distinct'))
+            + (SELECT coalesce(max(number), 0) FROM log.taken_change)"""
     ).fetchone()
-    return int(row[0] or 0)
+    return int(row[0])
 
 
 def edits(snapshot: sqlite3.Connection, areas: Sequence[str]) -> dict[str, dict[str, int]]:

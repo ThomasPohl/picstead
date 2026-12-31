@@ -84,6 +84,10 @@ def describe(
         "SELECT field, source, value FROM claim WHERE area = ? AND path = ? ORDER BY field, source",
         (row["area"], row["path"]),
     )
+    if row["taken_source"] == "hand":
+        by_hand = [{"field": "taken_at", "source": "hand", "value": row["taken_at"]}]
+    else:
+        by_hand = []
     path = PurePosixPath(row["path"])
     return {
         "area": next(area.name for area in areas if area.id == row["area"]),
@@ -97,7 +101,7 @@ def describe(
         "country": row["country"],
         "takenSource": row["taken_source"],
         "albums": albums.of_photo(snapshot, [area.id for area in areas], photo),
-        "claims": [dict(claim) for claim in claims],
+        "claims": [*by_hand, *(dict(claim) for claim in claims)],
     }
 
 
@@ -118,7 +122,7 @@ def _row(snapshot: sqlite3.Connection, areas: Sequence[Area], photo: str) -> sql
     row: sqlite3.Row | None = snapshot.execute(
         f"""SELECT timeline.*, file.path, file.size, file.playable,
             place.name AS place_name, place.country
-        FROM timeline JOIN photo ON photo.id = timeline.id
+        FROM dated AS timeline JOIN photo ON photo.id = timeline.id
         JOIN file ON file.area = photo.area AND file.path = photo.path
         LEFT JOIN place ON place.id = timeline.place
         WHERE timeline.id = ? AND timeline.area IN ({marks})""",  # noqa: S608

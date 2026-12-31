@@ -985,6 +985,7 @@ main.map > header {
 
 .selection {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 8px 8px 8px 18px;
@@ -1016,6 +1017,13 @@ main.map > header {
 
 body:has(.selection) .toast {
   bottom: calc(84px + env(safe-area-inset-bottom));
+}
+
+/* With one more button, the bar needs a second row on phones. */
+@media (max-width: 540px) {
+  body:has(.selection > button:not(.round)) .toast {
+    bottom: calc(136px + env(safe-area-inset-bottom));
+  }
 }
 
 dialog {
@@ -1067,5 +1075,38 @@ main.photos > .choices {
 
 .sheet .link {
   display: block;
+  color: #f3f6f6;
   margin-top: 6px;
+}
+
+.date {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 12px;
+}
+
+.date label {
+  min-width: 0;
+}
+
+.date select {
+  margin-top: 4px;
+}
+
+dialog form + .choices {
+  margin-top: 12px;
+}
+
+.date p {
+  grid-column: 1 / -1;
+  margin: 12px 0 0;
+}
+
+.date .primary {
+  justify-self: start;
+}
+
+dialog h3 {
+  margin: 20px 0 0;
+  font-size: 16px;
 }

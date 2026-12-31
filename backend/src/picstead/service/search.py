@@ -47,7 +47,7 @@ class Filters:
     area: str | None = None
     camera: str | None = None
     media: Literal["image", "video"] | None = None
-    unknown: Literal["place", "date"] | None = None
+    unknown: Literal["place", "date", "conflict"] | None = None
     box: Box | None = None
     album: str | None = None
 
@@ -63,6 +63,8 @@ class Filters:
             found.append(("coalesce(timeline.place, 0) = 0", []))
         if self.unknown == "date":
             found.append(("taken_at = ?", [UNDATED]))
+        if self.unknown == "conflict":
+            found.append(("conflict", []))
         if self.album:
             sql = """(timeline.album = ? OR timeline.id IN (SELECT photo FROM log.own_album_photo
                 JOIN log.own_album ON own_album.id = album

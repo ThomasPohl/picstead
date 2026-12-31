@@ -1,10 +1,11 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { type Album, ApiError, type Photo, api } from "./api";
+import { DateDialog, useDateChange, withStacks } from "./date-dialog";
 import { randomId } from "./edits";
 import { useEdits } from "./edits-hook";
 import { count, errorText, number } from "./format";
-import { Album as AlbumIcon, Heart, Trash } from "./icons";
+import { Album as AlbumIcon, Calendar, Heart, Trash } from "./icons";
 import { useNotify } from "./notify";
 
 interface Props {
@@ -22,6 +23,8 @@ export function SelectionBar({ photos, album, onDone, onChanged }: Props) {
   const notify = useNotify();
   const [busy, setBusy] = useState(false);
   const [choosing, setChoosing] = useState(false);
+  const [dating, setDating] = useState(false);
+  const changeDates = useDateChange(onChanged);
   const ids = photos.map(([id]) => id);
   const favorites = ids.length > 0 && ids.every((id) => edits.get(id).favorite);
   const unusable = busy || !ids.length;
@@ -123,6 +126,15 @@ export function SelectionBar({ photos, album, onDone, onChanged }: Props) {
       <button
         type="button"
         class="round"
+        aria-label="Datum festlegen"
+        disabled={unusable}
+        onClick={() => setDating(true)}
+      >
+        <Calendar />
+      </button>
+      <button
+        type="button"
+        class="round"
         aria-label="In den Papierkorb"
         disabled={unusable}
         onClick={trash}
@@ -133,6 +145,16 @@ export function SelectionBar({ photos, album, onDone, onChanged }: Props) {
         <button type="button" disabled={unusable} onClick={() => remove(album)}>
           Aus Album
         </button>
+      )}
+      {dating && (
+        <DateDialog
+          photos={photos}
+          sources
+          onChange={async (change) => {
+            if (await changeDates(photos, change)) onDone();
+          }}
+          onClose={() => setDating(false)}
+        />
       )}
       {choosing && (
         <AlbumDialog
@@ -317,13 +339,4 @@ function problem(error: unknown): string {
     return "Ein Album kann nur Bilder aus einem Bereich enthalten.";
   }
   return errorText(error);
-}
-
-/** In the timeline, a photo with a number stands for its whole stack. */
-async function withStacks(photos: Photo[]): Promise<string[]> {
-  const ids = new Set(photos.map(([id]) => id));
-  for (const [id, , , , , , , , stack] of photos) {
-    if (stack) for (const [member] of (await api.stack(id)).photos) ids.add(member);
-  }
-  return [...ids];
 }

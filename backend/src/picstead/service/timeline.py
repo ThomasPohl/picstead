@@ -120,12 +120,17 @@ def _photos(
 ) -> list[sqlite3.Row]:
     """Without those that lie below the cover of a stack."""
     # "~" sorts after every character of a date, so this finds all times in the period.
+    between = (period, f"{period}~")
     rows = snapshot.execute(
+        # The inner query is only a fast preselection, because the view itself has no index.
         f"""SELECT timeline.*, place.name AS place_name
         FROM visible AS timeline LEFT JOIN place ON place.id = timeline.place
         WHERE area IN ({_marks(areas)}) AND taken_at BETWEEN ? AND ?
+            AND timeline.id IN (SELECT id FROM main.timeline
+                WHERE area IN ({_marks(areas)}) AND taken_at BETWEEN ? AND ?
+                UNION ALL SELECT photo FROM log.taken WHERE value BETWEEN ? AND ?)
         ORDER BY {NEWEST_FIRST}""",  # noqa: S608
-        (*areas, period, f"{period}~"),
+        (*areas, *between, *areas, *between, *between),
     )
     return [row for row in rows if row["id"] not in stacks.hidden]
 

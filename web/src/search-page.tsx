@@ -131,7 +131,7 @@ export function Search({ overview, onOutdated, onError }: Props) {
           overview={overview}
           places={suggestions.places}
           onPick={(q) => change({ q })}
-          onUndated={() => change({ unknown: "date" })}
+          onUnknown={(unknown) => change({ unknown })}
         />
       )}
       {wanted && found && found.result.photos.length > 0 && (
@@ -219,6 +219,7 @@ function Filters({ criteria, overview, cameras, onChange }: FiltersProps) {
         options={[
           ["place", "Ohne Ort"],
           ["date", "Ohne Datum"],
+          ["conflict", "Datum widersprüchlich"],
         ]}
         onChange={(unknown) => onChange({ unknown })}
       />
@@ -273,10 +274,10 @@ interface SuggestionsProps {
   overview: Overview;
   places: string[];
   onPick: (query: string) => void;
-  onUndated: () => void;
+  onUnknown: (unknown: Criteria["unknown"]) => void;
 }
 
-function Suggestions({ overview, places, onPick, onUndated }: SuggestionsProps) {
+function Suggestions({ overview, places, onPick, onUnknown }: SuggestionsProps) {
   const months = overview.months.map(([month]) => month);
   const dated = months.filter((month) => month !== UNDATED);
   const years = [...new Set(dated.map((month) => month.slice(0, 4)))];
@@ -285,8 +286,11 @@ function Suggestions({ overview, places, onPick, onUndated }: SuggestionsProps) 
     <>
       <Chips
         title="Sammlungen"
-        names={undated ? ["Favoriten", "Ohne Datum"] : ["Favoriten"]}
-        onPick={(name) => (name === "Ohne Datum" ? onUndated() : onPick(name))}
+        names={["Favoriten", ...(undated ? ["Ohne Datum"] : []), "Datum widersprüchlich"]}
+        onPick={(name) => {
+          if (name === "Favoriten") onPick(name);
+          else onUnknown(name === "Ohne Datum" ? "date" : "conflict");
+        }}
       />
       {places.length > 0 && (
         <section class="chips">

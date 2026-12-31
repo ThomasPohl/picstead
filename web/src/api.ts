@@ -50,8 +50,8 @@ export interface Criteria {
   area: string;
   camera: string;
   media: "" | "image" | "video";
-  /** Photos without a known place or with only a guessed date */
-  unknown: "" | "place" | "date";
+  /** Photos without a known place or date, or whose sources name very different dates */
+  unknown: "" | "place" | "date" | "conflict";
   /** Number of an album */
   album: string;
   /** Part of the map: west, south, east and north in degrees */
@@ -93,6 +93,18 @@ export interface AlbumChange {
   /** At most MOST_PHOTOS */
   photos?: string[];
 }
+
+/** What may name the date of a photo */
+export type TakenSource = "exif" | "video" | "filename" | "container" | "folder" | "file";
+
+/** How to change dates. At most MOST_PHOTOS in one request. */
+export type DateRequest =
+  /** "2005-08-14T15:30:00" or less precise. "2005-00" is the year alone. */
+  | { photos: string[]; value: string }
+  | { photos: string[]; source: TakenSource }
+  | { photos: string[]; reset: true }
+  /** The number of an earlier request */
+  | { undo: string };
 
 /** For one request that changes many photos */
 export const MOST_PHOTOS = 500;
@@ -279,6 +291,9 @@ export const api = {
   changeMany: async (change: Omit<Change, "photo"> & { photos: string[] }): Promise<void> => {
     await request("POST", "changes/many", { body: change });
   },
+  /** Returns the number of changed photos. */
+  changeDates: async (change: { id: string } & DateRequest): Promise<number> =>
+    (await (await request("POST", "dates", { body: change })).json()).changed,
   changeAlbum: async (album: string, change: AlbumChange): Promise<void> => {
     await request("POST", `albums/${album}`, { body: change });
   },

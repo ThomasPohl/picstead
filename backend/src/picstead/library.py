@@ -12,6 +12,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from picstead.albums import Album, album_of
+from picstead.conflicts import contradict
 from picstead.database import open_database, transaction
 from picstead.text import folder_text
 
@@ -20,8 +21,9 @@ SNAPSHOTS = "published"
 POINTER = "current.json"
 # Stands for the time of photos without one. Sorts below every real date.
 UNDATED = "0000-00"
-# Order of the timeline. Photos without a date come last, folder by folder.
-NEWEST_FIRST = f"taken_at DESC, CASE taken_at WHEN '{UNDATED}' THEN path END, timeline.id DESC"
+# Order of the timeline. Photos without a date come last. Those with the same date but without
+# a time are sorted folder by folder.
+NEWEST_FIRST = "taken_at DESC, CASE WHEN length(taken_at) < 11 THEN path END, timeline.id DESC"
 _KEEP_SNAPSHOTS = 2
 
 MIGRATIONS = (
@@ -183,6 +185,10 @@ MIGRATIONS = (
     -- The video of a Live Photo has no entry of its own.
     ALTER TABLE timeline ADD COLUMN live TEXT
     """,
+    """
+    -- Whether the sources of the date contradict each other. See conflicts.py.
+    ALTER TABLE timeline ADD COLUMN conflict INTEGER NOT NULL DEFAULT 0
+    """,
 )
 
 
@@ -202,15 +208,20 @@ def publish(connection: sqlite3.Connection, folder: Path, run_id: int) -> None:
         return album.id if album else None
 
     connection.create_function("album_id", 2, album_id, deterministic=True)
+    connection.create_function("contradict", 2, contradict, deterministic=True)
     with transaction(connection):
         connection.execute("DELETE FROM timeline")
         connection.execute("DELETE FROM album")
         connection.execute(
             """INSERT INTO timeline (area, taken_at, id, sha256, media, color, width, height,
-                place, folders, camera, taken_source, duration, path, album, live)
+                place, folders, camera, taken_source, duration, path, album, live,
+                conflict)
             SELECT area, coalesce(taken_at, ?), id, file.sha256, media, color, width, height,
                 place, folder_text(path), camera, taken_source, duration, path,
-                album_id(area, path), live.video
+                album_id(area, path), live.video,
+                EXISTS (SELECT 1 FROM claim WHERE claim.area = file.area
+                    AND claim.path = file.path AND field = 'taken_at'
+                    AND source NOT IN ('file', taken_source) AND contradict(value, taken_at))
             FROM photo JOIN file USING (area, path) LEFT JOIN live ON live.photo = photo.id
             WHERE missing_since IS NULL AND id NOT IN (SELECT video FROM live)""",
             (UNDATED,),

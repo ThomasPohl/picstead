@@ -17,13 +17,20 @@ export function mediaSummary({ images, videos }: { images: number; videos: numbe
 export function monthName(month: string): string {
   if (month === UNDATED) return "Ohne Datum";
   const [year, number] = month.split("-").map(Number);
+  if (!number) return `${year}, Monat unbekannt`;
   // Noon on the 15th is the same month in every time zone.
   const date = new Date(year ?? 0, (number ?? 1) - 1, 15, 12);
   return date.toLocaleDateString("de-DE", { month: "long", year: "numeric" });
 }
 
+export function monthNames(): string[] {
+  const format = new Intl.DateTimeFormat("de-DE", { month: "long" });
+  return Array.from({ length: 12 }, (_, month) => format.format(new Date(2001, month, 15, 12)));
+}
+
 /** Only as precise as the source, which may be as short as "2027-08". */
 export function takenAt(value: string): string {
+  if (value !== UNDATED && value.endsWith("-00") && value.length < 10) return value.slice(0, 4);
   if (value.length < 10) return monthName(value);
   if (value.length > 10) {
     const time = new Date(value);
@@ -81,11 +88,11 @@ export function runSummary(run: Overview["run"]): string {
   }
 }
 
-/** Favorites, albums and everything else entered by hand */
+/** Favorites, albums, dates and everything else entered by hand */
 export function copySummary({ at, failed }: NonNullable<Overview["logCopy"]>): string {
   const last = at ? `Zuletzt vollständig: ${dateTime(at)}.` : "";
-  if (failed) return `Favoriten und Alben lassen sich gerade nicht sichern. ${last}`.trim();
-  return at ? `Favoriten und Alben gesichert: ${dateTime(at)}` : "Favoriten und Alben: noch keine Kopie.";
+  if (failed) return `Eigene Eingaben wie Favoriten lassen sich gerade nicht sichern. ${last}`.trim();
+  return at ? `Eigene Eingaben gesichert: ${dateTime(at)}` : "Eigene Eingaben: noch keine Kopie.";
 }
 
 /** A short device name from the User-Agent, which is untrusted text and often misleading. */

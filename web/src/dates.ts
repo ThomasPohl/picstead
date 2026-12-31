@@ -1,0 +1,31 @@
+/** Dates as people enter them: in parts, of which only the year is needed. */
+
+import { UNDATED } from "./api";
+
+export interface DateParts {
+  year: string;
+  month: string;
+  day: string;
+  /** "15:30" */
+  time: string;
+}
+
+/** The parts of a date like "2005-08-14T15:30:00", without leading zeros. Unknown ones are empty. */
+export function partsOf(value: string): DateParts {
+  if (value === UNDATED) return { year: "", month: "", day: "", time: "" };
+  const part = (start: number, end: number) => String(Number(value.slice(start, end)) || "");
+  return { year: value.slice(0, 4), month: part(5, 7), day: part(8, 10), time: value.slice(11, 16) };
+}
+
+/** Like the service writes them: "2005-00" if only the year is known. null if this is no date. */
+export function dateOf({ year, month, day, time }: DateParts): string | null {
+  if (!/^\d{4}$/.test(year.trim())) return null;
+  const number = Number(year);
+  if (number < 1800 || number > new Date().getFullYear() + 1) return null;
+  const two = (value: string) => value.padStart(2, "0");
+  if (!month) return `${number}-00`;
+  if (!day) return `${number}-${two(month)}`;
+  // The day before the first of the next month
+  if (Number(day) > new Date(number, Number(month), 0).getDate()) return null;
+  return `${number}-${two(month)}-${two(day)}${time ? `T${time}:00` : ""}`;
+}

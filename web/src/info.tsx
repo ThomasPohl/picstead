@@ -1,11 +1,13 @@
 import { Fragment } from "preact";
 import { useEffect, useState } from "preact/hooks";
-import { type Info, type Photo, api } from "./api";
+import { type Info, type Photo, type TakenSource, api } from "./api";
+import { DateDialog, useDateChange } from "./date-dialog";
 import { mapAddress } from "./map-page";
 import { EMPTY, searchAddress } from "./search";
 import { fileSize, number, playTime, takenAt } from "./format";
 
 const SOURCES: Record<string, string> = {
+  hand: "Von Hand",
   exif: "Kamera",
   video: "Kamera",
   gps: "GPS",
@@ -17,8 +19,15 @@ const SOURCES: Record<string, string> = {
 /** From the most to the least trusted source, see backend/nightly/run.py */
 const ORDER = Object.keys(SOURCES);
 
+interface Props {
+  photo: Photo;
+  onClose: () => void;
+  /** The photo now has another place in the timeline. */
+  onChanged: () => void;
+}
+
 /** Everything known about a photo and where it comes from */
-export function InfoSheet({ photo, onClose }: { photo: Photo; onClose: () => void }) {
+export function InfoSheet({ photo, onClose, onChanged }: Props) {
   const [info, setInfo] = useState<Info | "failed" | null>(null);
   useEffect(() => {
     let gone = false;
@@ -41,7 +50,7 @@ export function InfoSheet({ photo, onClose }: { photo: Photo; onClose: () => voi
         </button>
       </header>
       {info === "failed" && <p>Die Angaben lassen sich gerade nicht laden.</p>}
-      {info && info !== "failed" && <Details info={info} />}
+      {info && info !== "failed" && <Details photo={photo} info={info} onChanged={onChanged} />}
     </section>
   );
 }
@@ -56,7 +65,20 @@ function AddressButton({ address, children }: { address: string; children: strin
   );
 }
 
-function Details({ info }: { info: Info }) {
+interface DetailsProps extends Omit<Props, "onClose"> {
+  info: Info;
+}
+
+function Details({ photo, info, onChanged }: DetailsProps) {
+  const [dating, setDating] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const changeDates = useDateChange(onChanged);
+
+  async function use(source: string) {
+    setBusy(true);
+    await changeDates([photo], { source: source as TakenSource });
+    setBusy(false);
+  }
   const claim = (field: string) => info.claims.find((item) => item.field === field)?.value;
   const position = claim("position")?.split(",").map(Number);
   const taken = info.claims
@@ -88,8 +110,28 @@ function Details({ info }: { info: Info }) {
             {SOURCES[source] ?? source}
             {source === info.takenSource && taken.length > 1 && ", gilt"}
           </small>
+          {source !== info.takenSource && source !== "hand" && (
+            <button type="button" class="link" disabled={busy} onClick={() => void use(source)}>
+              Diese Angabe verwenden
+            </button>
+          )}
         </dd>
       ))}
+      <dd>
+        <button type="button" class="link" onClick={() => setDating(true)}>
+          Datum festlegen
+        </button>
+        {dating && (
+          <DateDialog
+            photos={[photo]}
+            sources={false}
+            onChange={async (change) => {
+              if (await changeDates([photo], change)) setDating(false);
+            }}
+            onClose={() => setDating(false)}
+          />
+        )}
+      </dd>
       {info.albums.length > 0 && <dt>{info.albums.length > 1 ? "Alben" : "Album"}</dt>}
       {info.albums.map(({ id, name }) => (
         <dd key={id}>

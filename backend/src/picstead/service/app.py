@@ -25,6 +25,7 @@ from picstead.service import (
     review,
     search,
     stacks,
+    taken,
     timeline,
 )
 from picstead.service.accounts import Session
@@ -80,6 +81,32 @@ class Changes(BaseModel):
     photos: list[Annotated[str, Field(max_length=64)]] = Field(min_length=1, max_length=MAX_PHOTOS)
     field: changes.Field
     value: int
+
+
+class DateChange(BaseModel):
+    """Exactly one of the four ways to change the date of photos."""
+
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    photos: list[Annotated[str, Field(max_length=64)]] = Field([], max_length=MAX_PHOTOS)
+    value: str | None = None
+    source: Literal["exif", "video", "filename", "container", "folder", "file"] | None = None
+    # The file decides again.
+    reset: Literal[True] | None = None
+    # Number of an earlier change. It names the photos.
+    undo: str | None = Field(None, pattern=r"^[0-9a-f]{32}$")
+
+    @field_validator("value")
+    @classmethod
+    def clean(cls, value: str | None) -> str | None:
+        return value and taken.clean(value)
+
+    @model_validator(mode="after")
+    def complete(self) -> Self:
+        if sum(way is not None for way in (self.value, self.source, self.reset, self.undo)) != 1:
+            raise ValueError("Exactly one way is needed")
+        if bool(self.photos) == bool(self.undo):
+            raise ValueError("Photos do not fit to this change")
+        return self
 
 
 class AlbumChange(BaseModel):
@@ -333,7 +360,7 @@ def create_app(config: Config) -> FastAPI:
         area: Annotated[str | None, Query(max_length=50)] = None,
         camera: Annotated[str | None, Query(max_length=300)] = None,
         media: Literal["image", "video"] | None = None,
-        unknown: Literal["place", "date"] | None = None,
+        unknown: Literal["place", "date", "conflict"] | None = None,
         box: Annotated[str | None, Query(pattern=_BOX)] = None,
         album: Annotated[str | None, Query(max_length=50)] = None,
     ) -> dict[str, Any]:
@@ -442,6 +469,36 @@ def create_app(config: Config) -> FastAPI:
                 field=body.field,
                 value=body.value,
             )
+
+    @app.post("/api/dates")
+    def change_dates(
+        body: DateChange,
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> dict[str, int]:
+        """Answers with the number of changed photos."""
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        if body.undo:
+            # A run may have removed some of them meanwhile.
+            photos = changes.find_photos(
+                snapshot, area_ids(current), taken.changed_by(log, body.undo)
+            )
+            changed = taken.undo(
+                log, id=body.id, user=current.user, photos=photos, change=body.undo
+            )
+            return {"changed": changed}
+        photos = known_photos(snapshot, current, body.photos)
+        if body.source:
+            changed = taken.use_source(
+                log, snapshot, id=body.id, user=current.user, photos=photos, source=body.source
+            )
+        else:
+            changed = taken.set_all(
+                log, id=body.id, user=current.user, photos=photos, value=body.value
+            )
+        return {"changed": changed}
 
     @app.post("/api/albums/{album}", status_code=204)
     def change_album(

@@ -327,7 +327,12 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem, 
           ),
       )}
       {details && photo && (
-        <InfoSheet key={photo[0]} photo={photo} onClose={() => setDetails(false)} />
+        <InfoSheet
+          key={photo[0]}
+          photo={photo}
+          onClose={() => setDetails(false)}
+          onChanged={onProblem}
+        />
       )}
     </div>
   );

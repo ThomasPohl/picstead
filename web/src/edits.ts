@@ -1,6 +1,6 @@
 /** What people changed by hand. Shown at once, while the service still saves it. */
 
-import { type AlbumChange, ApiError, type Edit, type EditField, MOST_PHOTOS, api } from "./api";
+import { type AlbumChange, ApiError, type DateRequest, type Edit, type EditField, MOST_PHOTOS, type TakenSource, api } from "./api";
 
 export const UNCHANGED: Edit = { favorite: 0, rotation: 0 };
 const ATTEMPTS = 3;
@@ -81,6 +81,27 @@ export class Edits {
       this.albumVersion++;
       this.notify();
     }
+  }
+
+  /** Changes when photos were taken. If it fails, some of them may have changed. */
+  async changeDates(
+    photos: string[],
+    change: { value: string } | { source: TakenSource } | { reset: true },
+  ): Promise<{ changed: number; undo: () => Promise<void> }> {
+    const done: string[] = [];
+    let changed = 0;
+    const save = (body: DateRequest) =>
+      this.enqueue(async (id) => {
+        changed += await api.changeDates({ id, ...body });
+        done.push(id);
+      });
+    for (const part of chunks(photos)) await save({ photos: part, ...change });
+    return {
+      changed,
+      undo: async () => {
+        for (const id of [...done].reverse()) await save({ undo: id });
+      },
+    };
   }
 
   private apply(

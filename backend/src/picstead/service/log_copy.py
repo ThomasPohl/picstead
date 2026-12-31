@@ -24,7 +24,8 @@ _INTERVAL = 60  # seconds
 _AFTER_FAILURE = 10 * 60  # a storage that is off answers slowly
 _NAME = re.compile(r"changes-\d{4}-\d\d-\d\d\.db")
 
-State = tuple[int, int]
+_NOTHING = (0, 0, 0)
+State = tuple[int, int, int]
 
 
 class LogCopy:
@@ -57,7 +58,7 @@ class LogCopy:
         try:
             with closing(sqlite3.connect(self._source, timeout=10)) as connection:
                 state = _state(connection)
-                if state != self._copied and state != (0, 0):
+                if state != self._copied and state != _NOTHING:
                     self._copy(connection)
             self._copied = state
         except (OSError, sqlite3.Error) as error:
@@ -68,7 +69,7 @@ class LogCopy:
         if self.failed:
             log.info("The change log can be copied again")
         self.failed = False
-        if state != (0, 0):
+        if state != _NOTHING:
             self.finished_at = datetime.now(UTC).isoformat(timespec="seconds")
 
     def _copy(self, connection: sqlite3.Connection) -> None:
@@ -92,8 +93,9 @@ class LogCopy:
 
 def _state(connection: sqlite3.Connection) -> State:
     """Grows with every change."""
-    first, second = connection.execute(
+    photos, albums, dates = connection.execute(
         """SELECT (SELECT coalesce(max(number), 0) FROM change),
-            (SELECT coalesce(max(number), 0) FROM album_change)"""
+            (SELECT coalesce(max(number), 0) FROM album_change),
+            (SELECT coalesce(max(number), 0) FROM taken_change)"""
     ).fetchone()
-    return int(first), int(second)
+    return int(photos), int(albums), int(dates)

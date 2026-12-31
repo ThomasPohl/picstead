@@ -93,11 +93,11 @@ def versions(snapshot: sqlite3.Connection, areas: Sequence[str]) -> dict[str, An
 def trash(snapshot: sqlite3.Connection, areas: Sequence[str]) -> dict[str, Any]:
     marks = ", ".join("?" * len(areas))
     rows = snapshot.execute(
-        f"""SELECT timeline.id, timeline.taken_at, photo.path, count(*) OVER () AS total
-        FROM timeline JOIN photo ON photo.id = timeline.id
-        WHERE timeline.area IN ({marks})
-            AND timeline.id IN (SELECT photo FROM log.edit WHERE field = 'trash' AND value = 1)
-        ORDER BY timeline.taken_at DESC, timeline.id LIMIT {MAX_TRASH}""",  # noqa: S608
+        f"""SELECT dated.id, dated.taken_at, photo.path, count(*) OVER () AS total
+        FROM dated JOIN photo ON photo.id = dated.id
+        WHERE dated.area IN ({marks})
+            AND dated.id IN (SELECT photo FROM log.edit WHERE field = 'trash' AND value = 1)
+        ORDER BY dated.taken_at DESC, dated.id LIMIT {MAX_TRASH}""",  # noqa: S608
         areas,
     ).fetchall()
     return {

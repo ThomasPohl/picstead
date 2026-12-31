@@ -34,7 +34,7 @@ export function criteriaOf(hash: string): Criteria | null {
     media: media === "image" || media === "video" ? media : "",
     box: found.get("box") ?? "",
     album: found.get("album") ?? "",
-    unknown: unknown === "place" || unknown === "date" ? unknown : "",
+    unknown: unknown === "place" || unknown === "date" || unknown === "conflict" ? unknown : "",
   };
 }
 
