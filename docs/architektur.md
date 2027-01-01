@@ -192,6 +192,7 @@ Alben entstehen aus Ordnern, siehe `picstead/albums.py`. Aus `20270802_Urlaub_Ha
 - Die Kennung entsteht aus Bereich und Ordner. Wird ein Ordner umbenannt, ist es ein neues Album.
 - Die App öffnet ein Album als Suche mit `album=`. Titelbild ist ein Favorit, sonst das erste Bild.
 - **Eigene Alben** stehen in `changes.db`: `album_change` ist das Protokoll, `own_album` und `own_album_photo` folgen daraus. Ein eigenes Album gehört zu dem Bereich seiner Bilder. Alle, die den Bereich sehen, können es ändern. Dateien bleiben, wo sie sind.
+- **Die Auswahl bleibt beim Wechsel der Seite** (`collecting-hook.tsx`), damit sich Bilder aus mehreren Ansichten sammeln lassen. Erst eine Aktion, „Fertig“ oder ein Neuladen beendet sie. Was nur zu einer Seite passt, etwa „Aus Album“, gibt es nur, wenn alle Bilder dort ausgewählt wurden.
 - `/api/changes/many` ändert bis zu 500 ausgewählte Bilder auf einmal, entweder alle oder keines. Weil jemand die Bilder ausgewählt hat, darf dabei auch die letzte Kopie in den Papierkorb. Bei einem Stapel in der Zeitachse schickt die App für Album und Papierkorb alle seine Bilder.
 
 ## Reisen

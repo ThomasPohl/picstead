@@ -8,6 +8,7 @@ import { ApiError, api, type Device, type Overview } from "./api";
 import { themeOf } from "./collage";
 import { CollagePage, HiddenThemes } from "./collage-page";
 import { CLEANUP, CleanupPage, TRASH } from "./cleanup";
+import { CollectingProvider } from "./collecting-hook";
 import { CollectionsPage } from "./collections-page";
 import { backupSummary, copySummary, dateTime, deviceName, errorText, mediaSummary, runSummary, warnings } from "./format";
 import { DATE_CONFLICTS } from "./date-conflicts";
@@ -203,6 +204,7 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
       <AreasContext.Provider value={overview.areas}>
       <Navigation page={page || "#"} overview={overview} waiting={cleanup.found ? tasksIn(cleanup.found).length : 0} />
       <Notices>
+      <CollectingProvider run={run} onChanged={() => void onRefresh()}>
       {page === ACCOUNT ? (
         <Account overview={overview} onError={onError} />
       ) : page === ADMIN && overview.admin ? (
@@ -261,6 +263,7 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
           onError={onError}
         />
       )}
+      </CollectingProvider>
       </Notices>
       </AreasContext.Provider>
     </EditsContext.Provider>

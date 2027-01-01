@@ -1020,6 +1020,16 @@ main.map > header {
   white-space: nowrap;
 }
 
+.selection .collected {
+  min-height: 44px;
+  padding: 0 12px;
+  margin-left: -10px;
+}
+
+dialog .tiles + .choices {
+  margin-top: 12px;
+}
+
 .selection .round {
   font-size: 22px;
 }
@@ -1032,12 +1042,12 @@ main.map > header {
 }
 
 body:has(.selection) .toast {
-  bottom: calc(84px + env(safe-area-inset-bottom));
+  bottom: calc(max(12px, env(safe-area-inset-bottom), var(--below) + 12px) + 72px);
 }
 
 /* With one more button, the bar needs a second row on phones. */
 @media (max-width: 540px) {
-  .selection > p > span {
+  .collected > span {
     position: absolute;
     overflow: hidden;
     width: 1px;
@@ -1046,7 +1056,7 @@ body:has(.selection) .toast {
   }
 
   body:has(.selection > button:not(.round)) .toast {
-    bottom: calc(136px + env(safe-area-inset-bottom));
+    bottom: calc(max(12px, env(safe-area-inset-bottom), var(--below) + 12px) + 124px);
   }
 }
 
@@ -1720,17 +1730,6 @@ a.account {
 
 :root:has(.sections) {
   --below: calc(57px + env(safe-area-inset-bottom));
-}
-
-@media (max-width: 899px) {
-  /* The tools for the selection take the place of the tabs. */
-  :root:has(.selection) {
-    --below: 0px;
-  }
-
-  :root:has(.selection) .sections {
-    display: none;
-  }
 }
 
 @media (min-width: 900px) {

@@ -2,33 +2,33 @@ import type { ComponentChildren } from "preact";
 import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { type Album, ApiError, type Photo, api } from "./api";
 import { AreaDialog, AreasContext, useAreaChange } from "./area-dialog";
+import type { Place } from "./collecting";
 import { Compare, pixels } from "./compare";
 import { DateDialog, useDateChange, withStacks } from "./date-dialog";
 import { randomId } from "./edits";
 import { useEdits } from "./edits-hook";
-import { count, errorText, number, photoDate } from "./format";
+import { count, errorText, number, photoDate, photoName } from "./format";
 import { Album as AlbumIcon, Heart, Pencil, Share, Trash } from "./icons";
 import { useNotify } from "./notify";
 import { PhotographerDialog, usePhotographerChange } from "./photographer-dialog";
 import { PlaceDialog, usePlaceChange } from "./place-dialog";
 import { ShareDialog } from "./share-dialog";
 import { TagDialog, changeTags } from "./tag-dialog";
+import { useTiles } from "./tiles-hook";
 
-interface Props {
+interface Props extends Place {
+  /** The index from which tiles can be loaded */
+  run: string | undefined;
   photos: Photo[];
-  /** The album whose page this is */
-  album: Album | null | undefined;
-  /** The tag that all photos on this page have */
-  tag: string | undefined;
-  /** The person that all photos on this page show */
-  person: string | undefined;
+  /** This photo is not selected anymore. */
+  onRemove: (photo: Photo) => void;
   onDone: () => void;
   /** The timeline now has other photos. */
   onChanged: () => void;
 }
 
 /** What can be done with the selected photos */
-export function SelectionBar({ photos, album, tag, person, onDone, onChanged }: Props) {
+export function SelectionBar({ run, photos, album, tag, person, onRemove, onDone, onChanged }: Props) {
   const edits = useEdits();
   const notify = useNotify();
   const [busy, setBusy] = useState(false);
@@ -41,6 +41,7 @@ export function SelectionBar({ photos, album, tag, person, onDone, onChanged }: 
   const [sharing, setSharing] = useState(false);
   const [moving, setMoving] = useState(false);
   const [comparing, setComparing] = useState(false);
+  const [looking, setLooking] = useState(false);
   const areas = useContext(AreasContext);
   const changeArea = useAreaChange(onChanged);
   const changePlace = usePlaceChange();
@@ -154,9 +155,24 @@ export function SelectionBar({ photos, album, tag, person, onDone, onChanged }: 
   return (
     <div class="selection" role="toolbar" aria-label="Auswahl">
       <p role="status">
-        {ids.length ? number.format(ids.length) : "Bilder antippen"}
-        {ids.length > 0 && <span> ausgewählt</span>}
+        {ids.length ? (
+          <button type="button" class="collected" onClick={() => setLooking(true)}>
+            {number.format(ids.length)}
+            <span> ausgewählt</span>
+          </button>
+        ) : (
+          "Bilder antippen"
+        )}
       </p>
+      {looking && ids.length > 0 && (
+        <CollectedDialog
+          run={run}
+          photos={photos}
+          onRemove={onRemove}
+          onClear={onDone}
+          onClose={() => setLooking(false)}
+        />
+      )}
       <button
         type="button"
         class="round"
@@ -316,6 +332,57 @@ export function SelectionBar({ photos, album, tag, person, onDone, onChanged }: 
         />
       )}
     </div>
+  );
+}
+
+const SHOWN = 200;
+
+interface CollectedProps extends Pick<Props, "run" | "photos" | "onRemove"> {
+  onClear: () => void;
+  onClose: () => void;
+}
+
+/** Photos may come from several pages, so this is the only place that shows all of them. */
+function CollectedDialog({ run, photos, onRemove, onClear, onClose }: CollectedProps) {
+  const edits = useEdits();
+  // The latest ones first, because those are most likely a mistake.
+  const shown = [...photos].reverse().slice(0, SHOWN);
+  const tiles = useTiles(run, shown.map(([id]) => id));
+  return (
+    <Dialog title="Auswahl" onClose={onClose}>
+      <p class="dim">
+        {pictures(photos.length)}. Antippen nimmt ein Bild heraus. Die Auswahl bleibt, wenn du zu anderen
+        Seiten gehst.
+      </p>
+      <div class="tiles">
+        {shown.map((photo) => (
+          <button
+            key={photo[0]}
+            type="button"
+            class="cell"
+            aria-label={`${photoName(photo)} herausnehmen`}
+            style={{ backgroundColor: `#${photo[2]}` }}
+            onClick={() => onRemove(photo)}
+          >
+            {tiles.get(photo[0]) && (
+              <img
+                src={tiles.get(photo[0])}
+                alt=""
+                style={{ transform: `rotate(${edits.get(photo[0]).rotation}deg)` }}
+              />
+            )}
+          </button>
+        ))}
+      </div>
+      {photos.length > SHOWN && (
+        <p class="dim">{number.format(photos.length - SHOWN)} weitere sind nicht zu sehen.</p>
+      )}
+      <p class="choices">
+        <button type="button" onClick={onClear}>
+          Auswahl aufheben
+        </button>
+      </p>
+    </Dialog>
   );
 }
 
