@@ -91,6 +91,8 @@ Unter `[[areas]]` für jeden Bereich Ordner und Mitglieder eintragen. Die übrig
 picstead user add anna
 ```
 
+Das erste Konto darf Picstead in der App verwalten. Weitere Personen bekommen das Recht dort oder mit `picstead user admin NAME`.
+
 ## 4. Klein anfangen
 
 Für den ersten Versuch als `path` einen einzelnen Ordner mit einigen Hundert Fotos eintragen.
@@ -107,7 +109,7 @@ Stellt man `path` später auf den übergeordneten Ordner um, ändern sich alle P
 ## 5. Starten
 
 ```sh
-sudo systemctl enable --now picstead.service picstead-run.timer
+sudo systemctl enable --now picstead.service picstead-run.timer picstead-run.path
 curl http://127.0.0.1:8420/api/health
 ```
 
@@ -124,6 +126,16 @@ OnCalendar=*-*-* 03:00:00
 Der Dienst antwortet nur auf dem Pi selbst. Für Handy und PC braucht er einen Proxy mit HTTPS, sonst funktioniert die Anmeldung nicht. [deploy/Caddyfile.example](../deploy/Caddyfile.example) ist eine Vorlage für Caddy. Sie lässt nur Heimnetz und VPN zu.
 
 Wer keine Ports öffnen möchte, holt das Zertifikat über DNS. Dazu braucht Caddy eine [Erweiterung für den eigenen DNS-Anbieter](https://caddyserver.com/docs/automatic-https#dns-challenge). Der Name der App steht mit dem Zertifikat in einem öffentlichen Verzeichnis und sollte deshalb nichts Privates verraten.
+
+## In der App verwalten
+
+Unter „Konto“, „Verwaltung“ lassen sich Benutzer und Speicherorte anlegen, ändern und entfernen. Dort stehen auch der Stand der Indexierung und das Protokoll der Läufe, und „Jetzt einlesen“ startet einen Lauf sofort. Vor Änderungen fragt die App noch einmal nach dem Passwort.
+
+- **Speicherorte** liegen unterhalb der Ordner in `photo_roots`. Entfernt man einen, verschwinden nur seine Bilder aus der App. Die Dateien bleiben, und fügt man den Ordner wieder hinzu, sind auch Favoriten und Alben wieder da.
+- **Eine weitere Netzwerkfreigabe** muss zuerst das System verbinden, denn Picstead darf das nicht. Dazu wie in Schritt 2 eine eigene `.mount`-Datei anlegen, zum Beispiel für `/mnt/fotos2`, und diesen Ordner in `photo_roots` ergänzen. Mit `sudo systemctl edit picstead picstead-run` bei beiden unter `[Unit]` `Wants=mnt-fotos2.mount` und `After=mnt-fotos2.mount` eintragen.
+- **Private Bereiche bleiben privat.** Wer verwaltet, kann sich nicht selbst zu einem Speicherort anderer Personen hinzufügen. Dateinamen daraus zeigt auch das Protokoll nicht. Wer allerdings auf dem Gerät selbst Administratorrechte hat oder das Passwort einer anderen Person neu setzt, kommt an ihre Bilder.
+
+Ab der ersten Änderung in der App gelten die `[[areas]]` der Konfigurationsdatei nicht mehr. Um zu ihnen zurückzukehren, `/var/lib/picstead/settings/areas.json` löschen.
 
 ## Arbeitsspeicher begrenzen
 
@@ -143,7 +155,14 @@ deploy/install.sh
 picstead run
 ```
 
-Konfiguration, Konten und Index bleiben erhalten. Eine eigene Kopie von `mnt-fotos.mount` ändert das Skript nicht. Stehen darin noch `file_mode=0400` und `StopWhenUnneeded`, die neue Vorlage übernehmen, sonst lassen sich Videos und Originale nicht öffnen. Nach manchen Updates zeigt die App erst wieder Bilder, wenn ein Lauf fertig ist.
+Konfiguration, Konten und Index bleiben erhalten. Wer vor der Verwaltung in der App installiert hat, ergänzt aus [config.example.toml](../config.example.toml) die Zeilen `settings`, `photo_roots` und `on_request` und führt einmal aus:
+
+```sh
+picstead user admin anna
+sudo systemctl enable --now picstead-run.path
+```
+
+Eine eigene Kopie von `mnt-fotos.mount` ändert das Skript nicht. Stehen darin noch `file_mode=0400` und `StopWhenUnneeded`, die neue Vorlage übernehmen, sonst lassen sich Videos und Originale nicht öffnen. Nach manchen Updates zeigt die App erst wieder Bilder, wenn ein Lauf fertig ist.
 
 ## Handangaben laufend kopieren
 
@@ -223,7 +242,7 @@ Vorschaubilder lassen sich neu erzeugen. Konten, Konfiguration, Bildnummern und 
 ```sh
 sudo systemctl stop picstead
 sudo sh -c 'umask 077; tar -czf /root/picstead-sicherung.tar.gz -C / \
-  etc/picstead var/lib/picstead/service var/lib/picstead/library/published'
+  etc/picstead var/lib/picstead/service var/lib/picstead/settings var/lib/picstead/library/published'
 sudo systemctl start picstead
 ```
 
@@ -237,7 +256,7 @@ sudo tar -xzf /root/picstead-sicherung.tar.gz -C /
 sudo sh -c 'cd /var/lib/picstead/library &&
   cp "$(ls published/library-*.db | tail -n 1)" library.db &&
   chown -R picstead-run:picstead . &&
-  chown -R picstead-service:picstead ../service'
+  chown -R picstead-service:picstead ../service ../settings'
 picstead run
 sudo systemctl start picstead
 ```
@@ -264,6 +283,7 @@ sudo systemctl start picstead
 | Kopie der Handangaben | lesen und schreiben | nur lesen, wenn die Rechte es erlauben |
 | Index und Vorschaubilder | nur lesen | lesen und schreiben |
 | Konten, Anmeldungen und Änderungsprotokoll | lesen und schreiben | kein Zugriff |
+| Speicherorte aus der App | lesen und schreiben | nur lesen |
 | Passwort der Freigabe | kein Zugriff | kein Zugriff |
 | Netz | nur auf dem Pi selbst | keines |
 
@@ -272,7 +292,7 @@ Bildprogramme und FFmpeg laufen im nächtlichen Lauf und haben damit ebenfalls k
 ## Entfernen
 
 ```sh
-sudo systemctl disable --now picstead.service picstead-run.timer
+sudo systemctl disable --now picstead.service picstead-run.timer picstead-run.path
 sudo rm -r /opt/picstead /usr/local/bin/picstead /etc/systemd/system/picstead*
 sudo systemctl daemon-reload
 ```

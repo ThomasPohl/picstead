@@ -14,6 +14,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 
+from picstead.areas import with_current_areas
 from picstead.config import Area, Config
 from picstead.database import transaction
 from picstead.library import open_library, publish
@@ -33,9 +34,11 @@ from picstead.nightly import (
 )
 from picstead.nightly.analyzer import Facts
 from picstead.nightly.identity import Known, match
+from picstead.nightly.progress import progress
 from picstead.nightly.scan import Found, fingerprint, list_area
 from picstead.nightly.worker import ImageWorker
 from picstead.previews import PreviewStore
+from picstead.run_status import LOCK, RunLog, shorten_log
 
 log = logging.getLogger(__name__)
 
@@ -57,7 +60,9 @@ class RunError(Exception):
 def run(config: Config, *, max_minutes: float | None = None, accept_missing: bool = False) -> str:
     """Index all areas and return the final state: ok, partial or failed."""
     deadline = time.monotonic() + max_minutes * 60 if max_minutes is not None else None
-    with _only_run(config.library_dir):
+    # The areas must not change in the middle of a run.
+    config = with_current_areas(config)
+    with _only_run(config.library_dir), _reported(config):
         connection = open_library(config.library_dir)
         try:
             return _run(connection, config, deadline, accept_missing)
@@ -66,10 +71,34 @@ def run(config: Config, *, max_minutes: float | None = None, accept_missing: boo
 
 
 @contextmanager
+def _reported(config: Config) -> Iterator[None]:
+    """Messages and progress for the page that shows them"""
+    shorten_log(config.library_dir)
+    handler = RunLog(config.library_dir, config.areas)
+    main = logging.getLogger("picstead")
+    level = main.level
+    main.setLevel(logging.INFO)
+    main.addHandler(handler)
+    progress.open(config.library_dir)
+    try:
+        log.info("The run has started")
+        yield
+        log.info("The run has ended")
+    except BaseException:
+        log.exception("The run was cut short")
+        raise
+    finally:
+        progress.close()
+        main.removeHandler(handler)
+        main.setLevel(level)
+
+
+@contextmanager
 def _only_run(folder: Path) -> Iterator[None]:
     """Hold an SQLite lock. Unlike a lock file, it vanishes if the process dies."""
     folder.mkdir(parents=True, exist_ok=True)
-    lock = sqlite3.connect(folder / "run-lock.db", timeout=0, isolation_level=None)
+    # Waits a moment, because the service looks at the lock to see whether a run is active.
+    lock = sqlite3.connect(folder / LOCK, timeout=2, isolation_level=None)
     try:
         try:
             lock.execute("BEGIN EXCLUSIVE")
@@ -111,10 +140,12 @@ def _run(
             seconds = time.monotonic() - started
             log.info("Area %s after %.0f s: %s", area.id, seconds, dict(counts))
 
+    progress.step("sort")
     _update_name_dates(connection)
     places.look_up(connection)
     places.write_towns(config.library_dir)
     live.join(connection)
+    progress.step("compare")
     stacks.build(connection, previews)
     versions.find_all(connection, previews, deadline)
     sharpness.measure_all(connection, previews, deadline)
@@ -168,6 +199,7 @@ def _index_area(
     deadline: float | None,
     accept_missing: bool,
 ) -> None:
+    progress.step("list", area=area.id)
     listing = list_area(area.path)
     counts["others"] = listing.others.total()
     counts["unusable"] = listing.unusable
@@ -183,7 +215,9 @@ def _index_area(
         expected["video"].add(_WITHOUT_FFMPEG)
     undecided: set[str] = set()
     now_ns = time.time_ns()
-    for item in listing.found:
+    progress.step("read", len(listing.found), area.id)
+    for number, item in enumerate(listing.found):
+        progress.done(number)
         size, mtime_ns, version = known.get(item.path, (None, None, None))
         if (size, mtime_ns) == (item.size, item.mtime_ns) and version in expected[item.media]:
             continue

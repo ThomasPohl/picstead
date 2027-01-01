@@ -106,6 +106,16 @@ Eine Schätzung ist in der App als „vermutlich“ gekennzeichnet, erscheint ni
 
 Zur Auswahl stehen alle 235.000 Orte aus GeoNames. Der Lauf schreibt sie einmal nach `towns.db`, damit der Dienst die Ortsdaten nicht laden muss. Haben mehrere Orte eines Landes denselben Namen, nennt die App eine große Stadt in der Nähe. Die Sicherung der Handangaben enthält die verwendeten Orte selbst.
 
+## Verwaltung
+
+Die Routen stehen in `service/admin.py`, die Seite in `web/src/admin-page.tsx`.
+
+- **Recht und Passwort.** Nur Konten mit `admin` kommen heran. Jede Änderung braucht zusätzlich das Passwort, das 15 Minuten lang gilt. Das eigene Konto kann sich das Recht nicht nehmen, so bleibt immer jemand übrig.
+- **Speicherorte** liegen in `settings/areas.json`, siehe `picstead/areas.py`. Nur der Dienst schreibt die Datei. Der Lauf liest sie und prüft noch einmal, ob jeder Ordner in der Konfiguration oder unterhalb von `photo_roots` steht. Ist sie beschädigt, hören beide auf, statt zu den alten Mitgliedern zurückzukehren.
+- **Nur Mitglieder ändern einen Bereich.** Entfernte Bereiche bleiben in der Datei. So bekommt ein Ordner seine alte Kennung zurück, und niemand holt sich den entfernten privaten Ordner einer anderen Person.
+- **Stand und Protokoll** schreibt der Lauf nach `progress.json` und `run-log.jsonl`, siehe `run_status.py`. Ob er noch lebt, zeigt seine Sperre. Jede Meldung trägt die Bereiche, deren Pfade sie nennt. Wer nicht dazugehört, sieht nur, dass es eine Meldung gab.
+- **„Jetzt einlesen“** ändert nur die Datei `settings/run-request`. Den Lauf startet systemd über `picstead-run.path`, mit denselben Grenzen wie nachts.
+
 ## Schnittstelle für KI-Programme
 
 `/mcp` spricht das [Model Context Protocol](https://modelcontextprotocol.io/specification/2026-07-28) in der Fassung vom 28. Juli 2026 und in den älteren ab März 2025. Das Protokoll steht in `service/mcp.py`, die vier Abfragen in `service/mcp_tools.py`.

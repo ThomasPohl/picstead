@@ -20,6 +20,8 @@ StateDirectory=picstead/service
 StateDirectoryMode=0700
 # Hier liegt die Kopie der Handangaben, falls storage.log_copy gesetzt ist.
 ReadWritePaths=-/mnt/handangaben
+# Speicherorte, die in der App eingerichtet wurden. Der Lauf liest sie.
+ReadWritePaths=-/var/lib/picstead/settings
 IPAddressDeny=any
 IPAddressAllow=localhost
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX

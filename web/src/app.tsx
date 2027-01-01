@@ -1,6 +1,7 @@
 import type { RefObject } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { ProgramAccess } from "./access";
+import { ADMIN, AdminPage, OwnPassword } from "./admin-page";
 import { ALBUMS, AlbumsPage } from "./albums-page";
 import { ApiError, api, type Device, type Overview } from "./api";
 import { CleanupPage } from "./cleanup";
@@ -169,6 +170,9 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
   const stack = stackOf(page);
   const review = reviewOf(page);
   if (page === ACCOUNT) return <Account overview={overview} onError={onError} />;
+  if (page === ADMIN && overview.admin) {
+    return <AdminPage user={overview.user} onChanged={onRefresh} onError={onError} />;
+  }
   return (
     <EditsContext.Provider value={edits}>
       <Notices>
@@ -292,7 +296,18 @@ function Account({ overview, onError }: Pick<HomeProps, "overview" | "onError">)
           </a>
         </p>
       </section>
+      {overview.admin && (
+        <section>
+          <h2>Verwaltung</h2>
+          <p>
+            <a class="button" href={ADMIN}>
+              Benutzer, Speicherorte und Protokoll
+            </a>
+          </p>
+        </section>
+      )}
       <Devices user={overview.user} onError={onError} />
+      <OwnPassword onError={onError} />
       <ProgramAccess areas={overview.areas} onError={onError} />
       <p class="dim source">
         Ortsdaten:{" "}

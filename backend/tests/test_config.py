@@ -3,6 +3,7 @@ from typing import Any
 
 import pytest
 
+from picstead.areas import AreaStore
 from picstead.config import ConfigError, load_config, parse_config
 
 
@@ -15,7 +16,7 @@ def test_example_is_valid() -> None:
     config = load_config(Path(__file__).parents[2] / "config.example.toml")
     assert config.secure_cookies
     assert config.host == "127.0.0.1"
-    assert [area.id for area in config.areas_for("ben")] == ["gemeinsam"]
+    assert [area.id for area in config.areas if "ben" in area.members] == ["gemeinsam"]
 
 
 def test_paths_are_relative_to_the_file(tmp_path: Path) -> None:
@@ -25,14 +26,17 @@ def test_paths_are_relative_to_the_file(tmp_path: Path) -> None:
 
 def test_user_names_ignore_case(tmp_path: Path) -> None:
     config = parse_config(settings(), tmp_path)
-    assert config.areas_for(" ANNA ")
-    assert not config.areas_for("ben")
+    assert AreaStore(config).for_user(" ANNA ")
+    assert not AreaStore(config).for_user("ben")
 
 
 @pytest.mark.parametrize(
     "changes",
     [
         {"areas": []},
+        {"storage": {"library": "lib", "service": "srv", "settings": "photos/a"}},
+        {"storage": {"library": "lib", "service": "srv", "photo_roots": [1]}},
+        {"run": {"on_request": True}},
         {"storage": {"library": "lib"}},
         {"storage": {"library": "photos/a/lib", "service": "srv"}},
         {"server": {"port": "8420"}},

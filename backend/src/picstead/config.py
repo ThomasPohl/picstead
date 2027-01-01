@@ -11,7 +11,7 @@ from typing import Any, TypeVar
 
 ENV_VAR = "PICSTEAD_CONFIG"
 T = TypeVar("T")
-_AREA_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,40}")
+AREA_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,40}")
 
 
 class ConfigError(Exception):
@@ -101,9 +101,16 @@ class Config:
     faces: Faces | None = None
     contents: Contents | None = None
     mcp: Mcp | None = None
+    # Where the service keeps the areas that were set up in the web app, see areas.py
+    settings_dir: Path | None = None
+    # The app may only choose folders in these.
+    photo_roots: tuple[Path, ...] = ()
+    # The run starts when the service asks for it, see deploy/picstead-run.path.
+    run_on_request: bool = False
 
-    def areas_for(self, user: str) -> tuple[Area, ...]:
-        return tuple(area for area in self.areas if normalize_user(user) in area.members)
+    def own_folders(self) -> list[Path]:
+        folders = (self.library_dir, self.service_dir, self.log_copy_dir, self.settings_dir)
+        return [folder for folder in folders if folder]
 
 
 def load_config(path: Path | None = None) -> Config:
@@ -153,7 +160,7 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
     faces = _Table("faces", root.take("faces", dict, {}))
     contents = _Table("contents", root.take("contents", dict, {}))
     mcp = _Table("mcp", root.take("mcp", dict, {}))
-    area_tables = root.take("areas", list)
+    area_tables = root.take("areas", list, [])
     root.done()
 
     def path(value: str) -> Path:
@@ -162,6 +169,10 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
 
     web = server.take("web", str, "")
     log_copy = storage.take("log_copy", str, "")
+    settings = storage.take("settings", str, "")
+    roots = storage.take("photo_roots", list, [])
+    if not all(isinstance(folder, str) and folder for folder in roots):
+        raise ConfigError("storage.photo_roots must be a list of folders")
     config = Config(
         library_dir=path(storage.take("library", str)),
         service_dir=path(storage.take("service", str)),
@@ -175,6 +186,9 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
         faces=_parse_faces(faces, path),
         contents=_parse_contents(contents),
         mcp=_parse_mcp(mcp),
+        settings_dir=path(settings) if settings else None,
+        photo_roots=tuple(path(folder) for folder in roots),
+        run_on_request=run.take("on_request", bool, False),
         areas=tuple(_parse_area(_Table("areas", item), path) for item in area_tables),
     )
     for table in (storage, server, run, faces, contents, mcp):
@@ -232,13 +246,13 @@ def _parse_area(table: _Table, path: Any) -> Area:
         members=frozenset(normalize_user(member) for member in members),
     )
     table.done()
-    if not _AREA_ID.fullmatch(area.id):
+    if not AREA_ID.fullmatch(area.id):
         raise ConfigError(f"Area id {area.id!r} may only contain a-z, 0-9 and hyphens")
     return area
 
 
 def _check(config: Config) -> None:
-    if not config.areas:
+    if not config.areas and not config.settings_dir:
         raise ConfigError("At least one [[areas]] entry is required")
     if len({area.id for area in config.areas}) != len(config.areas):
         raise ConfigError("Area ids must be unique")
@@ -250,6 +264,10 @@ def _check(config: Config) -> None:
     folders.append(("storage.service", config.service_dir.resolve()))
     if config.log_copy_dir:
         folders.append(("storage.log_copy", config.log_copy_dir.resolve()))
+    if config.settings_dir:
+        folders.append(("storage.settings", config.settings_dir.resolve()))
+    if config.run_on_request and not config.settings_dir:
+        raise ConfigError("run.on_request needs storage.settings")
     for index, (name, folder) in enumerate(folders):
         for other_name, other in folders[index + 1 :]:
             if folder.is_relative_to(other) or other.is_relative_to(folder):

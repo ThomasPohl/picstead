@@ -31,6 +31,9 @@ def _parser() -> argparse.ArgumentParser:
     actions.add_parser("list")
     for action in ("add", "password", "remove"):
         actions.add_parser(action).add_argument("name")
+    admin = actions.add_parser("admin", help="let an account manage Picstead in the web app")
+    admin.add_argument("name")
+    admin.add_argument("--off", action="store_true", help="take this right away again")
 
     restore = commands.add_parser("restore", help="put a copy of the change log back in place")
     restore.add_argument("copy", type=Path, help="file such as changes-2027-08-14.db")
@@ -117,24 +120,36 @@ def _models(options: argparse.Namespace) -> int:
 
 
 def _user(options: argparse.Namespace) -> int:
+    from picstead.areas import AreaStore
     from picstead.service import accounts
 
     config = load_config(options.config)
+    store = AreaStore(config)
     connection = accounts.open_accounts(config.service_dir)
     try:
         if options.action == "list":
-            print("\n".join(accounts.list_users(connection)))
+            for row in accounts.all_accounts(connection):
+                print(row["name"] + (" (admin)" if row["admin"] else ""))
+        elif options.action == "admin":
+            accounts.set_admin(connection, options.name, not options.off)
         elif options.action == "remove":
             accounts.remove_user(connection, options.name)
+            store.forget_user(options.name)
         else:
             password = getpass.getpass("Password: ")
             if password != getpass.getpass("Repeat password: "):
                 return _fail("The passwords differ")
-            change = accounts.add_user if options.action == "add" else accounts.set_password
-            change(connection, options.name, password)
-            if not config.areas_for(options.name):
-                name = normalize_user(options.name)
-                print(f"Note: {name} is not a member of any area in the configuration yet.")
+            name = normalize_user(options.name)
+            if options.action == "add":
+                # Whoever sets Picstead up creates the first account.
+                first = not accounts.list_users(connection)
+                accounts.add_user(connection, name, password, admin=first)
+                if first:
+                    print(f"{name} can manage Picstead in the web app.")
+            else:
+                accounts.set_password(connection, name, password)
+            if not store.for_user(name):
+                print(f"Note: {name} is not a member of any area yet.")
     except accounts.AccountError as error:
         return _fail(error)
     finally:

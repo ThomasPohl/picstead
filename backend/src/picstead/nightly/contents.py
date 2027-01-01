@@ -24,6 +24,7 @@ from PIL import Image
 from picstead.config import Config
 from picstead.database import open_database, transaction
 from picstead.nightly.models import Model, ModelError, find, need_libraries
+from picstead.nightly.progress import progress
 from picstead.previews import PreviewStore
 from picstead.text import search_text
 
@@ -136,7 +137,9 @@ def describe_all(
     if not waiting:
         return
     describer = start()
+    progress.step("contents", len(waiting))
     for first in range(0, len(waiting), _BATCH):
+        progress.done(first)
         if time.monotonic() >= end:
             log.info("The contents of %s photos are not known yet", len(waiting) - first)
             return

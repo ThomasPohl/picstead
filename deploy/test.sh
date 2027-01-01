@@ -9,7 +9,7 @@ fail() {
 	exit 1
 }
 
-sudo systemd-analyze verify /etc/systemd/system/picstead{.service,-run.service,-run.timer}
+sudo systemd-analyze verify /etc/systemd/system/picstead{.service,-run.service,-run.timer,-run.path}
 
 photos=$(mktemp -d)
 (cd backend && uv run --quiet --no-default-groups picstead testdata "$photos/test" \
@@ -64,6 +64,33 @@ if command -v ffmpeg >/dev/null; then
 		fail "Das alte Video wurde nicht umgewandelt."
 fi
 
+# Verwaltung: ein neuer Speicherort, den ein Lauf aus der App heraus einliest.
+send() {
+	curl -sS --fail -b "$cookies" -H 'X-Picstead: 1' -H 'Content-Type: application/json' \
+		-d "$2" "$server/api/admin/$1"
+}
+sudo cp -r /mnt/fotos/gemeinsam /mnt/fotos/zweitkopie
+sudo chown -R picstead-run:picstead /mnt/fotos/zweitkopie
+sudo systemctl start picstead-run.path
+send unlock '{"password":"test-passwort"}'
+send areas '{"name":"Zweitkopie","path":"/mnt/fotos/zweitkopie","members":["anna"]}'
+if send areas '{"name":"Falsch","path":"/var/lib/picstead","members":["anna"]}' 2>/dev/null; then
+	fail "Die App kann beliebige Ordner einlesen."
+fi
+send run ''
+for _ in $(seq 90); do
+	if curl -sS --fail -b "$cookies" "$server/api/overview" |
+		python3 -c 'import json, sys; sys.exit(not json.load(sys.stdin)["areas"][-1]["images"])'; then
+		found=yes
+		break
+	fi
+	sleep 1
+done
+[ "${found:-}" = yes ] || fail "Der Lauf aus der App hat den neuen Speicherort nicht eingelesen."
+curl -sS --fail -b "$cookies" "$server/api/admin/run" | grep -q 'The run has started' ||
+	fail "Das Protokoll des Laufs fehlt in der App."
+while [ "$(systemctl is-active picstead-run.service)" = activating ]; do sleep 1; done
+
 # Handangaben landen in der Kopie, auch wenn der Ordner erst nach dem Start verbunden wird.
 sudo mount -t tmpfs -o "uid=$(id -u picstead-service),mode=0700" tmpfs /mnt/handangaben
 curl -sS --fail -b "$cookies" -H 'X-Picstead: 1' -H 'Content-Type: application/json' \
@@ -96,6 +123,8 @@ def refused(action):
 assert os.listdir("/mnt/fotos")
 assert refused(lambda: open("/mnt/fotos/neu", "w"))
 assert refused(lambda: os.listdir("/var/lib/picstead/service"))
+assert open("/var/lib/picstead/settings/areas.json").read()
+assert refused(lambda: open("/var/lib/picstead/settings/neu", "w"))
 assert refused(lambda: socket.socket(socket.AF_INET))
 PYTHON
 sudo mkdir -p "$override"

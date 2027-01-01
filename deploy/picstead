@@ -32,7 +32,7 @@ run)
 	sudo systemctl start picstead-run.service
 	;;
 *)
-	echo "Aufruf: picstead user list|add|password|remove [NAME]" >&2
+	echo "Aufruf: picstead user list|add|password|remove|admin [NAME]" >&2
 	echo "        picstead restore DATEI" >&2
 	echo "        picstead models" >&2
 	echo "        picstead run [--max-minutes N] [--accept-missing]" >&2

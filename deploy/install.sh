@@ -53,6 +53,7 @@ sudo install -d -m 0755 /etc/picstead /opt/picstead /opt/picstead/web /var/lib/p
 	/mnt/handangaben
 sudo install -d -m 0700 -o picstead-service -g picstead /var/lib/picstead/service
 sudo install -d -m 0750 -o picstead-run -g picstead /var/lib/picstead/library
+sudo install -d -m 0750 -o picstead-service -g picstead /var/lib/picstead/settings
 
 running=$(systemctl is-active picstead.service || true)
 sudo systemctl stop picstead.service 2>/dev/null || true
@@ -68,7 +69,7 @@ sudo chmod -R u=rwX,go=rX /opt/picstead/web/dist
 
 sudo install -m 0755 deploy/picstead /usr/local/bin/picstead
 sudo install -m 0644 deploy/picstead.service deploy/picstead-run.service \
-	deploy/picstead-run.timer /etc/systemd/system/
+	deploy/picstead-run.timer deploy/picstead-run.path /etc/systemd/system/
 first=no
 if ! sudo test -e /etc/picstead/config.toml; then
 	first=yes

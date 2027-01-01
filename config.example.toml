@@ -11,6 +11,12 @@ service = "/var/lib/picstead/service"
 # Dorthin kopiert der Dienst laufend Favoriten, Alben und alles andere von Hand Eingegebene.
 # Am besten ein eigener Ordner auf dem Datenspeicher, nicht der mit den Fotos.
 # log_copy = "/mnt/handangaben"
+# Hier merkt sich der Dienst Speicherorte, die in der App eingerichtet wurden. Ab der ersten
+# Änderung dort gelten sie statt der Abschnitte [[areas]] am Ende dieser Datei. Ohne diese
+# Zeile lassen sie sich nur hier ändern.
+settings = "/var/lib/picstead/settings"
+# Nur Ordner unterhalb von diesen lassen sich in der App auswählen.
+photo_roots = ["/mnt/fotos"]
 
 [server]
 # Nur lokal erreichbar, von außen führt der Weg über einen HTTPS-Proxy wie Caddy.
@@ -26,6 +32,8 @@ web = "/opt/picstead/web/dist"
 settle_seconds = 120
 # Nach so vielen Sekunden gilt ein Bild als nicht lesbar.
 image_timeout_seconds = 60
+# Erlaubt "Jetzt einlesen" in der App. Den Lauf startet picstead-run.path.
+on_request = true
 
 # Suche nach Personen. Die Merkmale der Gesichter bleiben auf diesem Gerät. Nach dem Einschalten
 # einmal "picstead models" ausführen. Wieder auf false gesetzt, löscht der nächste Lauf sie.

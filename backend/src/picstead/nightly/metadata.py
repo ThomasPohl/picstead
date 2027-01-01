@@ -14,6 +14,7 @@ from picstead.config import Config
 from picstead.database import transaction
 from picstead.metadata import DATABASE, SCHEMA, VERSION
 from picstead.nightly import videos
+from picstead.nightly.progress import progress
 from picstead.nightly.worker import ImageWorker
 
 log = logging.getLogger(__name__)
@@ -51,7 +52,9 @@ def read_all(
         ]
         batch: list[tuple[str, int, str]] = []
         unreachable: set[str] = set()
+        progress.step("metadata", len(wanted))
         for done, row in enumerate(wanted):
+            progress.done(done)
             if time.monotonic() >= end:
                 log.info("All metadata of %s files is still unknown", len(wanted) - done)
                 break

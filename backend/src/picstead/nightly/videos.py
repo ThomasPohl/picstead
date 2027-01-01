@@ -18,6 +18,7 @@ from typing import Any
 
 from picstead.config import Config
 from picstead.nightly.analyzer import Facts, clean_text
+from picstead.nightly.progress import progress
 from picstead.nightly.worker import ImageWorker
 from picstead.previews import PreviewStore
 
@@ -74,7 +75,9 @@ def convert_all(
         "SELECT sha256, area, path FROM file WHERE playable = 0 GROUP BY sha256 ORDER BY path"
     ).fetchall()
     waiting = [row for row in rows if not previews.has_video(row["sha256"])]
+    progress.step("videos", len(waiting))
     for index, row in enumerate(waiting):
+        progress.done(index)
         left = deadline - time.monotonic() if deadline is not None else _LONGEST_CONVERSION
         if left <= 0:
             log.info("%s videos still have to be converted", len(waiting) - index)
@@ -82,8 +85,8 @@ def convert_all(
         if shutil.disk_usage(config.library_dir).free < _FREE_SPACE:
             log.warning("Not enough space to convert %s videos", len(waiting) - index)
             return
-        source = folders[row["area"]] / row["path"]
-        if not source.is_file():
+        folder = folders.get(row["area"])
+        if folder is None or not (source := folder / row["path"]).is_file():
             continue
         limit = min(left, _LONGEST_CONVERSION)
         with previews.new_video(row["sha256"]) as target:

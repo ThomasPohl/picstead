@@ -13,11 +13,13 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, Field, field_validator, model_validator
 
 from picstead import metadata, towns
+from picstead.areas import AreaStore
 from picstead.config import Config, normalize_user
 from picstead.library import open_snapshot
 from picstead.previews import PreviewStore
 from picstead.service import (
     accounts,
+    admin,
     ai_access,
     albums,
     changes,
@@ -37,6 +39,7 @@ from picstead.service import (
     timeline,
 )
 from picstead.service.accounts import Session
+from picstead.service.admin import clean_name
 from picstead.service.log_copy import LogCopy
 from picstead.service.throttle import Throttle
 
@@ -70,13 +73,14 @@ _SECURITY_HEADERS = {
 T = TypeVar("T")
 
 
-def clean_name(name: str) -> str:
-    return " ".join("".join(char for char in name if char.isprintable()).split())
-
-
 class Credentials(BaseModel):
     name: str = Field(max_length=100)
     password: str = Field(max_length=accounts.MAX_PASSWORD)
+
+
+class NewPassword(BaseModel):
+    current: str = Field(max_length=accounts.MAX_PASSWORD)
+    new: str = Field(max_length=accounts.MAX_PASSWORD)
 
 
 class Change(BaseModel):
@@ -287,6 +291,7 @@ def create_app(config: Config) -> FastAPI:
 
     app = FastAPI(title="Picstead", lifespan=lifespan, openapi_url=None)
     throttle = Throttle()
+    area_store = AreaStore(config)
     previews = PreviewStore(config.library_dir)
     reaching = threading.BoundedSemaphore(8)
 
@@ -336,6 +341,8 @@ def create_app(config: Config) -> FastAPI:
 
     SignedIn = Annotated[Session, Depends(session)]
 
+    app.include_router(admin.routes(config, area_store, throttle, session, database))
+
     @app.get("/api/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
@@ -383,6 +390,13 @@ def create_app(config: Config) -> FastAPI:
         if not accounts.end_session(connection, current.user, device_id):
             raise HTTPException(404, "Unknown device")
 
+    @app.post("/api/password", status_code=204)
+    def change_password(body: NewPassword, current: SignedIn, connection: Database) -> None:
+        """Signs out all devices, this one too."""
+        admin.confirm(connection, throttle, current.user, body.current)
+        with admin.account_errors():
+            accounts.set_password(connection, current.user, body.new)
+
     def library() -> Iterator[sqlite3.Connection | None]:
         with open_snapshot(config.library_dir) as snapshot:
             if snapshot is not None:
@@ -393,12 +407,13 @@ def create_app(config: Config) -> FastAPI:
 
     def area_ids(current: Session) -> list[str]:
         """The only areas a request may touch. Every query on photos must use this."""
-        return [area.id for area in config.areas_for(current.user)]
+        return [area.id for area in area_store.for_user(current.user)]
 
     def current_state(snapshot: sqlite3.Connection) -> str:
         """Changes with everything that adds or hides photos. The app then loads them anew."""
         run = snapshot.execute("SELECT max(id) FROM run").fetchone()[0]
-        return f"{run}-{changes.view_version(snapshot)}"
+        areas = area_store.version
+        return f"{run}-{changes.view_version(snapshot)}" + (f"-{areas}" if areas else "")
 
     faces = people.Cache()
     newest_stacks: tuple[str, stacks.Stacks] = ("", stacks.Stacks())
@@ -432,6 +447,7 @@ def create_app(config: Config) -> FastAPI:
             counts = {(row["area"], row["media"]): row["n"] for row in rows}
         return {
             "user": current.user,
+            "admin": current.admin,
             "areas": [
                 {
                     "id": area.id,
@@ -439,7 +455,7 @@ def create_app(config: Config) -> FastAPI:
                     "images": counts.get((area.id, "image"), 0),
                     "videos": counts.get((area.id, "video"), 0),
                 }
-                for area in config.areas_for(current.user)
+                for area in area_store.for_user(current.user)
             ],
             "months": timeline.months(snapshot, current_stacks(snapshot), ids) if snapshot else [],
             "run": run,
@@ -496,7 +512,9 @@ def create_app(config: Config) -> FastAPI:
             "address": f"{config.mcp.address}/mcp" if config.mcp else None,
             "access": ai_access.of_user(connection, current.user),
             # Shared with others, so these are a reasonable choice. Private ones need a decision.
-            "shared": [area.id for area in config.areas_for(current.user) if len(area.members) > 1],
+            "shared": [
+                area.id for area in area_store.for_user(current.user) if len(area.members) > 1
+            ],
         }
 
     @app.post("/api/access", status_code=201)
@@ -553,7 +571,7 @@ def create_app(config: Config) -> FastAPI:
                 raise mcp_tools.ToolError("Too many requests. Wait a minute.")
             if snapshot is None or config.mcp is None:
                 raise mcp_tools.ToolError("Nothing is indexed yet.")
-            areas = [area for area in config.areas_for(access.user) if area.id in access.areas]
+            areas = [area for area in area_store.for_user(access.user) if area.id in access.areas]
             context = mcp_tools.Context(snapshot, areas, faces.get(snapshot), config.mcp.address)
             found = mcp_tools.TOOLS[tool].run(context, arguments)
             asked = arguments.model_dump(exclude_defaults=True)
@@ -955,7 +973,7 @@ def create_app(config: Config) -> FastAPI:
         photo: Annotated[str, Path(max_length=64)], current: SignedIn, snapshot: Library
     ) -> FileResponse:
         """The file itself with its name and everything it contains, to be saved elsewhere."""
-        areas = config.areas_for(current.user)
+        areas = area_store.for_user(current.user)
         path = reach(lambda: snapshot and originals.untouched(snapshot, areas, photo))
         if not path:
             raise HTTPException(404, "Unknown photo")
@@ -979,7 +997,7 @@ def create_app(config: Config) -> FastAPI:
     def original_file(
         photo: str, current: Session, snapshot: sqlite3.Connection | None, live: bool = False
     ) -> FileResponse:
-        areas = config.areas_for(current.user)
+        areas = area_store.for_user(current.user)
         source = reach(
             lambda: snapshot and originals.find(snapshot, previews, areas, photo, live=live)
         )
@@ -1009,7 +1027,7 @@ def create_app(config: Config) -> FastAPI:
     def info(
         photo: Annotated[str, Path(max_length=64)], current: SignedIn, snapshot: Library
     ) -> dict[str, Any]:
-        found = snapshot and originals.describe(snapshot, config.areas_for(current.user), photo)
+        found = snapshot and originals.describe(snapshot, area_store.for_user(current.user), photo)
         if not found or snapshot is None:
             raise HTTPException(404, "Unknown photo")
         sha256 = found.pop("sha256")

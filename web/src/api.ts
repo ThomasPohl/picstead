@@ -2,6 +2,8 @@
 
 export interface Overview {
   user: string;
+  /** Whether this account may manage Picstead */
+  admin: boolean;
   areas: { id: string; name: string; images: number; videos: number }[];
   /** Months such as "2027-08" with their number of photos, newest first */
   months: [month: string, count: number][];
@@ -308,11 +310,52 @@ export interface Device {
   current: boolean;
 }
 
+export interface AreaSettings {
+  name: string;
+  path: string;
+  members: string[];
+}
+
+export interface Admin {
+  users: { name: string; admin: boolean; lastSeen: string | null }[];
+  /** `mine`: this account may change it. */
+  areas: (AreaSettings & { id: string; mine: boolean })[];
+  /** Whether the configuration allows to change areas here */
+  editable: boolean;
+  /** Folders that may contain areas */
+  roots: string[];
+  canStart: boolean;
+  /** Seconds left for changes without entering the password again */
+  unlocked: number;
+}
+
+export interface Folders {
+  path: string;
+  folders: { path: string; name: string; open: boolean }[];
+}
+
+export interface RunState {
+  running: {
+    step?: string;
+    area?: string | null;
+    done?: number;
+    total?: number;
+    since?: string;
+  } | null;
+  request: "waiting" | "stuck" | null;
+  runs: { started_at: string; finished_at: string; state: "ok" | "partial" | "failed" }[];
+  /** Without a text, it is about an area of somebody else. */
+  messages: { at: string; level: string; text: string | null }[];
+  changes: { at: string; user: string; action: string; detail: string }[];
+}
+
 /** Status 0 means that the service could not be reached. */
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly retryAfter = 0,
+    /** Short reason, only for managing Picstead */
+    readonly code = "",
   ) {
     super(`Request failed with status ${status}`);
   }
@@ -336,7 +379,12 @@ async function request(
     throw new ApiError(0);
   }
   if (!response.ok) {
-    throw new ApiError(response.status, Number(response.headers.get("Retry-After")) || 0);
+    const wait = Number(response.headers.get("Retry-After")) || 0;
+    const detail = await response.json().then(
+      (body) => body?.detail,
+      () => "",
+    );
+    throw new ApiError(response.status, wait, typeof detail === "string" ? detail : "");
   }
   return response;
 }
@@ -411,6 +459,38 @@ export const api = {
   /** Returns the token, which cannot be shown again. */
   addAccess: async (name: string, areas: string[]): Promise<string> =>
     (await (await request("POST", "access", { body: { name, areas } })).json()).token,
+  changePassword: async (current: string, password: string): Promise<void> => {
+    await request("POST", "password", { body: { current, new: password } });
+  },
+  admin: async (): Promise<Admin> => (await request("GET", "admin")).json(),
+  unlock: async (password: string): Promise<void> => {
+    await request("POST", "admin/unlock", { body: { password } });
+  },
+  addUser: async (user: { name: string; password: string; admin: boolean }): Promise<void> => {
+    await request("POST", "admin/users", { body: user });
+  },
+  changeUser: async (
+    name: string,
+    change: { password?: string; admin?: boolean },
+  ): Promise<void> => {
+    await request("PUT", `admin/users/${encodeURIComponent(name)}`, { body: change });
+  },
+  removeUser: async (name: string): Promise<void> => {
+    await request("DELETE", `admin/users/${encodeURIComponent(name)}`);
+  },
+  folders: async (path: string): Promise<Folders> =>
+    (await request("GET", `admin/folders?path=${encodeURIComponent(path)}`)).json(),
+  /** Without a number, the area is new. */
+  saveArea: async (id: string | null, area: AreaSettings): Promise<void> => {
+    await request(id ? "PUT" : "POST", id ? `admin/areas/${id}` : "admin/areas", { body: area });
+  },
+  removeArea: async (id: string): Promise<void> => {
+    await request("DELETE", `admin/areas/${id}`);
+  },
+  runState: async (): Promise<RunState> => (await request("GET", "admin/run")).json(),
+  startRun: async (): Promise<void> => {
+    await request("POST", "admin/run");
+  },
   endAccess: async (id: string): Promise<void> => {
     await request("DELETE", `access/${encodeURIComponent(id)}`);
   },

@@ -21,6 +21,7 @@ from PIL import Image
 from picstead.config import Config, Faces
 from picstead.database import open_database, transaction
 from picstead.nightly.models import Model, ModelError, find, fingerprint, need_libraries
+from picstead.nightly.progress import progress
 from picstead.previews import PreviewStore
 
 if TYPE_CHECKING:
@@ -168,7 +169,9 @@ def find_all(
     if not waiting:
         return
     finder = start()
+    progress.step("faces", len(waiting))
     for first in range(0, len(waiting), _BATCH):
+        progress.done(first)
         if time.monotonic() >= end:
             log.info("%s photos are not searched for faces yet", len(waiting) - first)
             return
