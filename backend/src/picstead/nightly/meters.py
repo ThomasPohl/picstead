@@ -9,15 +9,18 @@ import io
 import logging
 import sqlite3
 import time
+from typing import TYPE_CHECKING
 
 from PIL import Image
 
 from picstead.config import Config
 from picstead.database import transaction
-from picstead.nightly.meterreading import Reader, read_meter
 from picstead.nightly.models import Model, ModelError, find, need_libraries
 from picstead.nightly.progress import progress
 from picstead.previews import PreviewStore
+
+if TYPE_CHECKING:
+    from picstead.nightly.meterreading import Reader
 
 log = logging.getLogger(__name__)
 
@@ -92,10 +95,13 @@ def select(connection: sqlite3.Connection) -> list[str]:
 def read_all(
     connection: sqlite3.Connection,
     previews: PreviewStore,
-    reader: Reader,
+    reader: "Reader",
     waiting: list[str],
     end: float,
 ) -> None:
+    # Needs numpy, which is only there for the models.
+    from picstead.nightly.meterreading import read_meter
+
     progress.step("meters", len(waiting))
     for number, sha256 in enumerate(waiting):
         progress.done(number)
