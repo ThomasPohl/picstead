@@ -135,12 +135,14 @@ function Place({ photo, first }: { photo: Photo; first: Info }) {
         {name ? (info.estimated ? `Vermutlich ${name}` : name) : "Unbekannt"}
         {info.estimated && <small>Geschätzt nach anderen Bildern</small>}
         {info.placeByHand && <small>Von Hand</small>}
+        {info.placeNearby && <small>Eigener Ort in der Nähe</small>}
         <button type="button" class="link" onClick={() => setAsking(true)}>
           Ort festlegen
         </button>
       </dd>
       {asking && (
         <PlaceDialog
+          position={info.claims.find(({ field }) => field === "position")?.value.replace(",", ", ")}
           onTown={async (town) => {
             if (await change([photo], town, reload)) setAsking(false);
           }}

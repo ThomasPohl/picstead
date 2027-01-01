@@ -1,7 +1,7 @@
 /** Texts for managing Picstead */
 
-import { ApiError, type RunState } from "./api";
-import { dateTime, errorText, number } from "./format";
+import { ApiError, type RestoreTest, type RunState } from "./api";
+import { count, dateTime, errorText, number } from "./format";
 
 const PROBLEMS: Record<string, string> = {
   locked: "Bitte gib oben dein Passwort noch einmal ein.",
@@ -22,6 +22,20 @@ const PROBLEMS: Record<string, string> = {
 
 export function problemText(error: unknown): string {
   return (error instanceof ApiError && PROBLEMS[error.code]) || errorText(error);
+}
+
+/** What the latest trial with files from the backup has shown, one sentence each */
+export function restoreText(test: RestoreTest): string[] {
+  const { at, areas, same, different, unreadable, unknown, missing } = test;
+  const where = areas.length ? ` aus ${areas.join(" und ")}` : "";
+  const files = (value: number) => count(value, "Datei", "Dateien");
+  return [
+    `Probe-Rücksicherung vom ${dateTime(at)}: ${files(same)}${where} ${same === 1 ? "stimmt" : "stimmen"} mit dem Bestand überein.`,
+    different && `${files(different)} ${different === 1 ? "hat" : "haben"} einen anderen Inhalt.`,
+    unreadable && `${files(unreadable)} ${unreadable === 1 ? "lässt" : "lassen"} sich nicht lesen.`,
+    missing && `${files(missing)} aus denselben Ordnern ${missing === 1 ? "fehlt" : "fehlen"} in der Rücksicherung.`,
+    unknown && `${files(unknown)} ${unknown === 1 ? "ist" : "sind"} Picstead unbekannt.`,
+  ].filter((text) => typeof text === "string");
 }
 
 export const CHANGES: Record<string, string> = {

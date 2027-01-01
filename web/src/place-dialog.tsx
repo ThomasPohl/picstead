@@ -11,6 +11,12 @@ import { Dialog } from "./selection";
 /** Numbers of places made by hand start here, see backend/service/locations.py */
 const FIRST_OWN = 2 ** 40;
 const PAUSE = 200; // milliseconds after the last letter
+const RADII: [number, string][] = [
+  [500, "500 m"],
+  [1000, "1 km"],
+  [2000, "2 km"],
+  [5000, "5 km"],
+];
 
 /** Saves the town of these photos and offers to take it back. Resolves to whether it worked. */
 export function usePlaceChange() {
@@ -23,7 +29,9 @@ export function usePlaceChange() {
       const undo = await edits.changePlace(all, town && "id" in town ? town.id : town);
       const what = count(all.length, "Aufnahme", "Aufnahmen");
       notify({
-        text: town ? `${what} mit Ort ${town.name}.` : `Eigener Ort bei ${what} entfernt.`,
+        text: town
+          ? `${what} mit Ort ${town.name}.${"radius" in town ? " Er gilt auch im Umkreis." : ""}`
+          : `Eigener Ort bei ${what} entfernt.`,
         undo: () => void undo().then(refresh, failed),
       });
       refresh();
@@ -36,6 +44,8 @@ export function usePlaceChange() {
 }
 
 interface Props {
+  /** Where the photo was taken, as text */
+  position?: string | undefined;
   onTown: (town: Town | NewPlace | null) => Promise<void>;
   onClose: () => void;
 }
@@ -67,7 +77,7 @@ function useTowns(wanted: string): { towns: Town[] | null; problem: string } {
 }
 
 /** Asks for a town by its name */
-export function PlaceDialog({ onTown, onClose }: Props) {
+export function PlaceDialog({ position, onTown, onClose }: Props) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -81,7 +91,15 @@ export function PlaceDialog({ onTown, onClose }: Props) {
   }
 
   if (creating) {
-    return <NewPlaceDialog start={wanted} busy={busy} onPlace={save} onClose={() => setCreating(false)} />;
+    return (
+      <NewPlaceDialog
+        start={wanted}
+        position={position}
+        busy={busy}
+        onPlace={save}
+        onClose={() => setCreating(false)}
+      />
+    );
   }
   return createPortal(
     <Dialog title="Ort festlegen" onClose={onClose}>
@@ -138,15 +156,17 @@ function TownList({
 
 interface NewPlaceProps {
   start: string;
+  position?: string | undefined;
   busy: boolean;
   onPlace: (place: NewPlace) => Promise<void>;
   onClose: () => void;
 }
 
 /** For villages that the list does not know. The map needs to know roughly where they are. */
-function NewPlaceDialog({ start, busy, onPlace, onClose }: NewPlaceProps) {
+function NewPlaceDialog({ start, position: taken, busy, onPlace, onClose }: NewPlaceProps) {
   const [name, setName] = useState(start);
-  const [where, setWhere] = useState("");
+  const [where, setWhere] = useState(taken ?? "");
+  const [radius, setRadius] = useState(0);
   const position = positionOf(where);
   const { towns, problem } = useTowns(position ? "" : where.trim());
   const own = name.trim();
@@ -155,7 +175,7 @@ function NewPlaceDialog({ start, busy, onPlace, onClose }: NewPlaceProps) {
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (own && position) void onPlace({ name: own, ...position });
+          if (own && position) void onPlace({ name: own, ...position, ...(radius && { radius }) });
         }}
       >
         <label>
@@ -179,9 +199,32 @@ function NewPlaceDialog({ start, busy, onPlace, onClose }: NewPlaceProps) {
           />
         </label>
         <p class="dim">
-          Dort erscheint der Ort auf der Karte. Koordinaten sind genauer, Karten-Apps zeigen sie meist
-          nach langem Drücken auf die Stelle.
+          {taken && where === taken
+            ? "Das sind die Koordinaten dieser Aufnahme."
+            : "Dort erscheint der Ort auf der Karte. Koordinaten sind genauer, Karten-Apps zeigen sie meist nach langem Drücken auf die Stelle."}
         </p>
+        {position && (
+          <label>
+            Gilt für
+            <select
+              value={radius}
+              onChange={(event) => setRadius(Number(event.currentTarget.value))}
+            >
+              <option value={0}>nur diese Auswahl</option>
+              {RADII.map(([meters, text]) => (
+                <option key={meters} value={meters}>
+                  alle im Umkreis von {text}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {position && radius > 0 && (
+          <p class="dim">
+            Auch künftige Aufnahmen bekommen diesen Ort, wenn ihre Koordinaten passen und sie im
+            selben Bereich liegen.
+          </p>
+        )}
         {position && (
           <button type="submit" class="primary" disabled={busy || !own}>
             Speichern

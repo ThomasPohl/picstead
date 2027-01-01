@@ -14,6 +14,7 @@ from picstead.config import Area
 FILE = "progress.json"
 LOG = "run-log.jsonl"
 LOCK = "run-lock.db"
+RESTORE_TEST = "restore-test.json"
 _LOG_BYTES = 1_000_000
 
 
@@ -79,6 +80,15 @@ def messages(folder: Path, most: int) -> list[dict[str, Any]]:
             found.append(json.loads(line))
         except ValueError:
             continue  # cut off when the power failed
+    return found
+
+
+def restore_test(folder: Path) -> dict[str, Any] | None:
+    """The latest check of restored files, see nightly/restore_test.py"""
+    try:
+        found: dict[str, Any] = json.loads((folder / RESTORE_TEST).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
     return found
 
 

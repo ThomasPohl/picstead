@@ -12,10 +12,11 @@ user | restore)
 	exec sudo -u picstead-service /opt/picstead/venv/bin/picstead \
 		--config /etc/picstead/config.toml "$@"
 	;;
-models)
-	# Lädt die Modelle. Der Lauf selbst hat kein Netz.
+models | check-backup)
+	# Modelle lädt dieser Befehl, weil der Lauf kein Netz hat. Das Ergebnis der Prüfung liest
+	# der Dienst.
 	exec sudo -u picstead-run sh -c 'umask 027; exec "$@"' sh /opt/picstead/venv/bin/picstead \
-		--config /etc/picstead/config.toml models
+		--config /etc/picstead/config.toml "$@"
 	;;
 compare)
 	# Liest den Ordner und schreibt nichts. Die Tabelle landet dort, wohin der Aufruf sie lenkt.
@@ -41,6 +42,7 @@ run)
 	echo "        picstead restore DATEI" >&2
 	echo "        picstead models" >&2
 	echo "        picstead compare ORDNER [--csv]" >&2
+	echo "        picstead check-backup ORDNER" >&2
 	echo "        picstead run [--max-minutes N] [--accept-missing]" >&2
 	exit 2
 	;;

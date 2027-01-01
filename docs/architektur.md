@@ -133,6 +133,12 @@ Zur Auswahl stehen alle 235.000 Orte aus GeoNames. Der Lauf schreibt sie einmal 
 
 GeoNames kennt dort nur Orte ab 500 Einwohnern, und auch einige größere Gemeinden fehlen. Solche Orte lassen sich neu anlegen, mit einem Nachbarort oder Koordinaten für die Karte. Andere Personen sehen einen eigenen Ort nur, wenn er zu einem Bild gehört, das sie sehen dürfen.
 
+Ein eigener Ort mit Koordinaten gilt auf Wunsch auch für alle Aufnahmen im Umkreis, siehe `service/nearby.py`. Der Lauf kann Handangaben nicht lesen, deshalb ordnet der Dienst zu: einmal nach jedem Lauf und nach jeder Änderung an Orten oder Bereichen. Das Ergebnis steht in `near_place`.
+
+- **Nur im selben Bereich:** Der Umkreis gilt in den Bereichen, in denen jemand den Ort für ein Bild gewählt hat. Der Name aus einem privaten Bereich erscheint so nicht bei gemeinsamen Bildern.
+- **Der nächste eigene Ort gewinnt**, und ein Ort von Hand am einzelnen Bild zählt mehr. Hat kein Bild den Ort mehr von Hand, endet auch der Umkreis.
+- Geschätzte Orte von Bildern ohne Position richten sich weiter nach GeoNames.
+
 ## Verwaltung
 
 Die Routen stehen in `service/admin.py`, die Seite in `web/src/admin-page.tsx`.
@@ -327,6 +333,8 @@ Auch das ist ausgeschaltet, bis `[meters]` es einschaltet. Es braucht `[contents
 ## Vergleich mit einem fremden Ordner
 
 `picstead compare`, siehe `nightly/import_preview.py`, sagt vor einem Import, welche Bilder neu, doppelt oder besser als im Bestand sind. Es nutzt dieselben Regeln wie die Suche nach anderen Fassungen, liest nur und speichert nichts.
+
+`picstead check-backup`, siehe `nightly/restore_test.py`, vergleicht Dateien aus einer Probe-Rücksicherung mit den Prüfsummen im Index. Welche Stelle im Bestand zum Ordner gehört, zeigen die Dateien mit gleichem Inhalt und gleichem Namen. Das Ergebnis liegt ohne Dateinamen in `restore-test.json` und erscheint in der Verwaltung.
 
 ## Vorschau fürs Einsortieren
 

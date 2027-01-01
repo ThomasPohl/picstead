@@ -1,7 +1,7 @@
 import { type ComponentChildren } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useState } from "preact/hooks";
-import { type Admin, type AreaSettings, type Folders, type RunState, ApiError, api } from "./api";
-import { CHANGES, problemText, progressText, runText } from "./admin";
+import { type Admin, type AreaSettings, type Folders, type RestoreTest, type RunState, ApiError, api } from "./api";
+import { CHANGES, problemText, progressText, restoreText, runText } from "./admin";
 import { dateTime } from "./format";
 import { PageHeader } from "./page-header";
 
@@ -45,12 +45,34 @@ export function AdminPage({ user, onChanged, onError }: Props) {
         <>
           {!open && <Unlock onDone={load} onError={onError} />}
           <Runs canStart={admin.canStart && open} onError={onError}>
+            <Restored test={admin.restoreTest} />
             <Users admin={admin} user={user} open={open} onChanged={changed} onError={onError} />
             <AreaList admin={admin} user={user} open={open} onChanged={changed} onError={onError} />
           </Runs>
         </>
       )}
     </main>
+  );
+}
+
+/** Whether somebody has ever tried to bring photos back */
+function Restored({ test }: { test: RestoreTest | null }) {
+  return (
+    <section>
+      <h2>Backup der Fotos</h2>
+      {test ? (
+        restoreText(test).map((text, index) => (
+          <p key={text} class={!test.passed ? "warning" : index ? "dim" : undefined}>
+            {text}
+          </p>
+        ))
+      ) : (
+        <p class="dim">
+          Noch keine Probe-Rücksicherung geprüft. Hole dafür einen Ordner aus dem Backup zurück und
+          starte auf dem Gerät: picstead check-backup ORDNER
+        </p>
+      )}
+    </section>
   );
 }
 

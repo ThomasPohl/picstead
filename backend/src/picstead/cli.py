@@ -1,5 +1,5 @@
-"""Command line: `picstead serve`, `run`, `assist`, `models`, `user`, `restore`, `compare`
-and `testdata`."""
+"""Command line: `picstead serve`, `run`, `assist`, `models`, `user`, `restore`, `compare`,
+`check-backup` and `testdata`."""
 
 import argparse
 import csv
@@ -52,6 +52,11 @@ def _parser() -> argparse.ArgumentParser:
     compare.add_argument("folder", type=Path, help="for example an unpacked export from a cloud")
     compare.add_argument("--csv", action="store_true", help="print a table with all files")
 
+    check = commands.add_parser(
+        "check-backup", help="compare files brought back from a backup with the library"
+    )
+    check.add_argument("folder", type=Path, help="where the files were restored to")
+
     testdata = commands.add_parser("testdata", help="create a folder with artificial photos")
     testdata.add_argument("folder", type=Path, help="new or empty folder")
     testdata.add_argument("--count", type=int, default=200, help="number of ordinary photos")
@@ -81,6 +86,8 @@ def main(arguments: list[str] | None = None) -> int:
                 return _restore(options)
             case "compare":
                 return _compare(options)
+            case "check-backup":
+                return _check_backup(options)
             case _:
                 return _testdata(options)
     except (ConfigError, DatabaseError) as error:
@@ -235,6 +242,20 @@ def _compare(options: argparse.Namespace) -> int:
         return _fail(error)
     print(summary(checked), file=sys.stderr if table else sys.stdout)
     return 0
+
+
+def _check_backup(options: argparse.Namespace) -> int:
+    from picstead.nightly.restore_test import CheckError, check, summary
+
+    config = load_config(options.config)
+    if sys.platform != "win32":
+        os.nice(10)
+    try:
+        report = check(config, options.folder)
+    except (CheckError, OSError) as error:
+        return _fail(error)
+    print(summary(report))
+    return 0 if report.passed else 1
 
 
 def _testdata(options: argparse.Namespace) -> int:

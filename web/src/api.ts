@@ -197,7 +197,11 @@ export interface Town {
 }
 
 /** A place that the list of towns does not know */
-export type NewPlace = { name: string } & ({ near: number } | { latitude: number; longitude: number });
+export type NewPlace = { name: string } & (
+  | { near: number }
+  /** With a radius in meters it also counts for photos taken around it. */
+  | { latitude: number; longitude: number; radius?: number }
+);
 export type PlaceRequest =
   | { photos: string[]; town: number | null }
   | { photos: string[]; new: NewPlace }
@@ -275,6 +279,8 @@ export interface Info {
   estimated: boolean;
   /** Somebody entered the place. */
   placeByHand: boolean;
+  /** It comes from an own place around the position. */
+  placeNearby: boolean;
   /** Which of the claims about the time counts */
   takenSource: string | null;
   albums: { id: string; name: string }[];
@@ -473,6 +479,21 @@ export interface Admin {
   canStart: boolean;
   /** Seconds left for changes without entering the password again */
   unlocked: number;
+  restoreTest: RestoreTest | null;
+}
+
+/** The latest comparison of files from a backup with the library */
+export interface RestoreTest {
+  at: string;
+  passed: boolean;
+  files: number;
+  bytes: number;
+  same: number;
+  different: number;
+  unreadable: number;
+  unknown: number;
+  missing: number;
+  areas: string[];
 }
 
 export interface Folders {
