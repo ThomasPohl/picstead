@@ -14,6 +14,7 @@ Requests reach the run like those in moving.py, see service/trash_requests.py.
 
 import json
 import logging
+import os
 import sqlite3
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
@@ -217,7 +218,7 @@ def _check_number(connection: sqlite3.Connection, area: str, row: sqlite3.Row) -
 
 def _is_gone(root: Path, path: str) -> bool:
     """Not if the whole folder is missing, because then the storage may be disconnected."""
-    return root.is_dir() and not (root / path).exists(follow_symlinks=False)
+    return root.is_dir() and not os.path.lexists(root / path)
 
 
 def _delete_file(
