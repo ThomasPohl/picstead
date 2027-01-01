@@ -125,6 +125,14 @@ def describe(
         "placeByHand": bool(
             snapshot.execute("SELECT 1 FROM log.photo_place WHERE photo = ?", (photo,)).fetchone()
         ),
+        # An own place close by, see nearby.py
+        "placeNearby": bool(
+            snapshot.execute(
+                """SELECT 1 FROM log.near_place WHERE photo = ? AND area = ?
+                    AND photo NOT IN (SELECT photo FROM log.photo_place)""",
+                (photo, row["area"]),
+            ).fetchone()
+        ),
         "takenSource": row["taken_source"],
         "albums": albums.of_photo(snapshot, [area.id for area in areas], photo),
         "tags": tags.of_photo(snapshot, photo),

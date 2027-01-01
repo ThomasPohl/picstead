@@ -138,7 +138,15 @@ def routes(
             "roots": [str(root) for root in config.photo_roots],
             "canStart": config.run_on_request,
             "unlocked": unlocked.seconds(current.id),
+            "restoreTest": restore_test(),
         }
+
+    def restore_test() -> dict[str, Any] | None:
+        found = run_status.restore_test(config.library_dir)
+        if found:
+            names = {area.id: area.name for area in store.load().active}
+            found["areas"] = [names[area] for area in found["areas"] if area in names]
+        return found
 
     @router.post("/unlock", status_code=204)
     def unlock(body: Unlock, current: Admin, connection: Database) -> None:

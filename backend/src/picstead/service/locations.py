@@ -17,17 +17,26 @@ _FIRST_OWN = 1 << 40
 
 
 def create(
-    log: sqlite3.Connection, name: str, country: str, latitude: float, longitude: float
+    log: sqlite3.Connection,
+    name: str,
+    country: str,
+    latitude: float,
+    longitude: float,
+    radius: int | None = None,
 ) -> int:
-    """A place that the list of towns does not know. The same place keeps its number."""
+    """A place that the list of towns does not know. The same place keeps its number.
+
+    With a radius in meters it also counts for photos taken around it, see nearby.py.
+    """
     spot = f"{latitude:.4f},{longitude:.4f}"
     digest = hashlib.sha256(f"{fold(name)}\0{spot}".encode()).digest()
     number = _FIRST_OWN + int.from_bytes(digest[:5])
     with transaction(log):
         log.execute(
-            """INSERT OR REPLACE INTO town (id, name, country, search, latitude, longitude)
-            VALUES (?, ?, ?, ?, ?, ?)""",
-            (number, name, country, search_text([name, country]), latitude, longitude),
+            """INSERT OR REPLACE INTO town
+                (id, name, country, search, latitude, longitude, radius)
+            VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (number, name, country, search_text([name, country]), latitude, longitude, radius),
         )
     return number
 

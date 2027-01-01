@@ -30,6 +30,11 @@ sudo sed -i '/^\[faces\]/,/^enabled/s/^enabled = false/enabled = true/' /etc/pic
 
 picstead models
 picstead run
+# So, als kämen die Bilder aus einem Backup zurück. Der Dienst zeigt das Ergebnis.
+sudo cp -a /mnt/fotos /mnt/probe
+picstead check-backup /mnt/probe
+sudo -u picstead-service grep -q '"passed": true' /var/lib/picstead/library/restore-test.json ||
+	fail "Der Dienst kann das Ergebnis der Probe-Rücksicherung nicht lesen."
 sudo journalctl -u picstead-run | grep -q ' faces in ' || fail "Der Lauf hat keine Gesichter gesucht."
 printf 'test-passwort\ntest-passwort\n' | picstead user add anna 2>/dev/null
 sudo systemctl start picstead.service

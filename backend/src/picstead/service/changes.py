@@ -372,6 +372,17 @@ MIGRATIONS = (
         search TEXT NOT NULL
     ) WITHOUT ROWID
     """,
+    """
+    -- Meters around an own place in which it also counts for other photos, see nearby.py
+    ALTER TABLE town ADD COLUMN radius INTEGER;
+    -- Follows from the towns and the index
+    CREATE TABLE near_place (
+        photo TEXT PRIMARY KEY,
+        area TEXT NOT NULL,
+        town INTEGER NOT NULL
+    ) WITHOUT ROWID;
+    CREATE TABLE near_state (state TEXT NOT NULL)
+    """,
 )
 
 
@@ -482,14 +493,16 @@ def attach(snapshot: sqlite3.Connection, folder: Path) -> None:
         """CREATE TEMP VIEW dated AS
         SELECT coalesce(photo_area.area, timeline.area) AS area,
             coalesce(taken.value, taken_at) AS taken_at, id, sha256, media, color, width,
-            height, coalesce(photo_place.town, place) AS place, folders, camera,
+            height, coalesce(photo_place.town, near_place.town, place) AS place, folders, camera,
             CASE WHEN taken.value IS NULL THEN taken_source ELSE 'hand' END AS taken_source,
             duration, path, CASE WHEN photo_area.area IS NULL THEN album END AS album, live,
             conflict AND taken.value IS NULL AS conflict,
-            estimated AND photo_place.town IS NULL AS estimated, artist
+            estimated AND photo_place.town IS NULL AND near_place.town IS NULL AS estimated, artist
         FROM main.timeline LEFT JOIN log.taken ON taken.photo = timeline.id
         LEFT JOIN log.photo_place ON photo_place.photo = timeline.id
-        LEFT JOIN log.photo_area ON photo_area.photo = timeline.id"""
+        LEFT JOIN log.photo_area ON photo_area.photo = timeline.id
+        LEFT JOIN log.near_place ON near_place.photo = timeline.id
+            AND near_place.area = coalesce(photo_area.area, timeline.area)"""
     )
     # Hides the table of the library, which does not know the towns entered by hand.
     snapshot.execute(

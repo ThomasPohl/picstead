@@ -38,6 +38,7 @@ from picstead.service import (
     mcp_tools,
     memories,
     meters,
+    nearby,
     originals,
     people,
     photographers,
@@ -202,6 +203,8 @@ class NewPlace(BaseModel):
     near: int | None = Field(None, ge=1, lt=1 << 40)
     latitude: float | None = Field(None, ge=-90, le=90)
     longitude: float | None = Field(None, ge=-180, le=180)
+    # In meters. Photos taken around it then get this place as well.
+    radius: int | None = Field(None, ge=100, le=20_000)
 
     @field_validator("name")
     @classmethod
@@ -216,6 +219,8 @@ class NewPlace(BaseModel):
             raise ValueError("A position has two parts")
         if (self.near is None) == (self.latitude is None):
             raise ValueError("Exactly one way is needed")
+        if self.radius and self.near:
+            raise ValueError("The position of the town next to it is not exact enough")
         return self
 
 
@@ -532,6 +537,7 @@ def create_app(config: Config) -> FastAPI:
         with open_snapshot(config.library_dir) as snapshot:
             if snapshot is not None:
                 changes.attach(snapshot, config.service_dir)
+                nearby.update(snapshot, config.service_dir)
             yield snapshot
 
     Library = Annotated[sqlite3.Connection | None, Depends(library)]
@@ -1209,7 +1215,8 @@ def create_app(config: Config) -> FastAPI:
             if town is None:
                 raise HTTPException(404, "Unknown town")
             spot = town["latitude"], town["longitude"]
-        return locations.create(log, new.name, town["country"] if town else "", *spot)
+        country = town["country"] if town else ""
+        return locations.create(log, new.name, country, *spot, radius=new.radius)
 
     @app.post("/api/places", status_code=204)
     def change_place(

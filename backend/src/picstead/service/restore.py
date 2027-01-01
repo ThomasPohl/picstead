@@ -130,6 +130,9 @@ def _renumber(log: sqlite3.Connection, snapshot: sqlite3.Connection) -> tuple[in
             found[photo] = free[area, sha256].pop(next(iter(free[area, sha256])))
     with transaction(log):
         _replace(log, found.items())
+        # Made anew with the new numbers
+        log.execute("DELETE FROM near_place")
+        log.execute("DELETE FROM near_state")
     return len(entries) - len(lost) + len(found), len(lost) - len(found)
 
 

@@ -41,6 +41,7 @@ Der Dienst ist nur auf dem eigenen Gerät erreichbar. Für andere Geräte im Hei
 | `picstead assist` | Auf einem schnelleren Rechner die aufwendigen Schritte vorab erledigen, siehe [Anleitung](docs/raspberry-pi.md#aufwendige-schritte-auslagern) |
 | `picstead models` | Die Modelle für die Suche nach Personen und Bildinhalten und für Zählerstände laden, siehe [Anleitung](docs/raspberry-pi.md#personen-und-bildinhalte-finden) |
 | `picstead user add NAME` | Konto anlegen, ebenso `list`, `password`, `remove` und `admin`, das die Verwaltung in der App erlaubt |
+| `picstead check-backup ORDNER` | Prüfen, ob aus dem Backup zurückgeholte Dateien mit dem Bestand übereinstimmen, siehe [Anleitung](docs/raspberry-pi.md#die-rücksicherung-proben) |
 | `picstead compare ORDNER` | Zeigen, was ein Import dieses Ordners brächte, ohne etwas zu ändern, siehe [Anleitung](docs/raspberry-pi.md#vorab-prüfen-was-ein-import-brächte) |
 | `picstead testdata ORDNER` | Künstliche Testbilder erzeugen |
 

@@ -363,6 +363,24 @@ days = 8
 
 Ist die Datei älter als acht Tage, erscheint in der App ein Hinweis. Ob sich das Backup wirklich zurückspielen lässt, zeigt nur ein Versuch.
 
+### Die Rücksicherung proben
+
+1. Mit dem Backup-Programm einen Ordner an einen **anderen** Ort zurückholen, zum Beispiel ein Jahr nach `/mnt/probe`. Nicht über die vorhandenen Bilder.
+2. Auf dem Pi vergleichen. Der Befehl liest nur den zurückgeholten Ordner und vergleicht Prüfsummen mit dem Index:
+
+   ```sh
+   picstead check-backup /mnt/probe
+   ```
+
+3. Das Ergebnis steht danach auch in der App unter „Verwaltung“. Den Ordner wieder löschen.
+
+Der Ordner muss für den Benutzer `picstead-run` lesbar sein. Wie tief er liegt, ist egal, Picstead findet die passende Stelle im Bestand selbst. Zwei Hinweise:
+
+- **Andere Inhalte** bei gleichem Namen heißen: Das Backup ist beschädigt, oder jemand hat das Bild seit dem Backup geändert. Beide Dateien ansehen.
+- **Fehlende Dateien** sind normal, wenn sie nach dem Backup dazukamen oder nur ein Teil eines Ordners zurückgeholt wurde.
+
+Den Ordner nicht über einen zweiten Weg auf die Originale zeigen lassen, etwa eine weitere Freigabe. Dann vergliche Picstead die Originale mit sich selbst.
+
 ## Wenn etwas nicht klappt
 
 | Anzeichen | Nächster Schritt |
