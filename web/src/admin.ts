@@ -52,6 +52,7 @@ export const CHANGES: Record<string, string> = {
 
 const STEPS: Record<string, string> = {
   list: "Sucht neue Dateien",
+  move: "Sortiert Dateien ein",
   read: "Liest Dateien ein",
   sort: "Ordnet Orte und Daten zu",
   compare: "Vergleicht ähnliche Bilder",

@@ -136,6 +136,8 @@ class Config:
     photo_roots: tuple[Path, ...] = ()
     # The run starts when the service asks for it, see deploy/picstead-run.path.
     run_on_request: bool = False
+    # Areas whose files may be moved into other folders, see nightly/moving.py
+    sorting: frozenset[str] = frozenset()
 
     def own_folders(self) -> list[Path]:
         folders = [self.library_dir, self.service_dir, self.log_copy_dir, self.settings_dir]
@@ -194,6 +196,7 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
     mcp = _Table("mcp", root.take("mcp", dict, {}))
     helper = _Table("helper", root.take("helper", dict, {}))
     backup = _Table("backup", root.take("backup", dict, {}))
+    sorting = _Table("sorting", root.take("sorting", dict, {}))
     area_tables = root.take("areas", list, [])
     root.done()
 
@@ -226,9 +229,10 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
         settings_dir=path(settings) if settings else None,
         photo_roots=tuple(path(folder) for folder in roots),
         run_on_request=run.take("on_request", bool, False),
+        sorting=_parse_sorting(sorting),
         areas=tuple(_parse_area(_Table("areas", item), path) for item in area_tables),
     )
-    for table in (storage, server, run, faces, contents, meters, mcp, helper, backup):
+    for table in (storage, server, run, faces, contents, meters, mcp, helper, backup, sorting):
         table.done()
     _check(config)
     return config
@@ -296,6 +300,13 @@ def _parse_backup(table: _Table, path: Any) -> Backup | None:
     return Backup(path(file), days) if file else None
 
 
+def _parse_sorting(table: _Table) -> frozenset[str]:
+    areas = table.take("areas", list, [])
+    if not all(isinstance(area, str) and AREA_ID.fullmatch(area) for area in areas):
+        raise ConfigError("sorting.areas must be a list of area ids")
+    return frozenset(areas)
+
+
 def _parse_area(table: _Table, path: Any) -> Area:
     members = table.take("members", list)
     if not all(isinstance(member, str) for member in members):
@@ -331,6 +342,8 @@ def _check(config: Config) -> None:
         folders.append(("helper.folder", config.helper.folder.resolve()))
     if config.meters and not config.contents:
         raise ConfigError("meters.enabled needs contents.enabled")
+    if config.sorting and not config.settings_dir:
+        raise ConfigError("sorting.areas needs storage.settings")
     if config.run_on_request and not config.settings_dir:
         raise ConfigError("run.on_request needs storage.settings")
     for index, (name, folder) in enumerate(folders):

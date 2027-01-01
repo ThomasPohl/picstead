@@ -7,9 +7,10 @@ import threading
 import time
 from collections import Counter
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from datetime import date, datetime
 from functools import partial
+from pathlib import Path as FilePath
 from typing import Annotated, Any, Literal, Self, TypeVar, cast
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response
@@ -44,6 +45,7 @@ from picstead.service import (
     photographers,
     review,
     search,
+    sort_requests,
     sorting,
     stacks,
     tags,
@@ -240,6 +242,21 @@ class PlaceChange(BaseModel):
         if self.new and (self.undo or self.town):
             raise ValueError("Exactly one way is needed")
         return self
+
+
+class SortRequest(BaseModel):
+    """Confirms the preview for one area. `digest` shows which one the person has seen."""
+
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    area: str = Field(max_length=50)
+    years: bool = False
+    digest: str = Field(max_length=64)
+    # Folders of the preview that nobody wants
+    skip: list[Annotated[str, Field(max_length=1000)]] = Field([], max_length=10_000)
+
+
+class SortUndo(BaseModel):
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
 
 
 class AreaChange(BaseModel):
@@ -1029,20 +1046,117 @@ def create_app(config: Config) -> FastAPI:
 
     @app.get("/api/sorting")
     def sorting_preview(
-        current: SignedIn, snapshot: Library, years: bool = False
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+        years: bool = False,
     ) -> dict[str, Any]:
         """Where photos would go. Nothing is moved."""
         if snapshot is None:
             raise HTTPException(404, "Nothing indexed yet")
         ids = area_ids(current)
+
+        def find() -> dict[str, Any]:
+            plan = sorting.plan(snapshot, ids, years=years)
+            open_areas = {}
+            for area in config.sorting.intersection(ids):
+                moves = sort_requests.movable(plan.moves, area)
+                open_areas[area] = {
+                    "photos": len({move.photo for move in moves}),
+                    "digest": sort_requests.digest(moves),
+                }
+            return {**sorting.summary(plan), "open": open_areas}
+
         return {
             "run": current_state(snapshot),
-            **known_answers.get(
-                ("sorting", years, *ids),
-                full_state(snapshot),
-                lambda: sorting.summary(sorting.plan(snapshot, ids, years=years)),
-            ),
+            **known_answers.get(("sorting", years, *ids), full_state(snapshot), find),
+            "requests": sort_requests.latest(log, snapshot, ids),
         }
+
+    asking = threading.Lock()
+
+    def sort_settings() -> FilePath:
+        if config.settings_dir is None:
+            raise HTTPException(403, "Sorting is not allowed")
+        return config.settings_dir
+
+    @contextmanager
+    def sort_errors() -> Iterator[None]:
+        # One after the other, because the file for the run has all requests.
+        with asking:
+            try:
+                yield
+            except sort_requests.RequestError as error:
+                raise HTTPException(409, str(error)) from error
+
+    def sort_area(current: Session, log: sqlite3.Connection, request: str) -> str:
+        area = sort_requests.area_of(log, request)
+        if area not in area_ids(current) or area is None:
+            raise HTTPException(404, "Unknown request")
+        return area
+
+    @app.post("/api/sorting", status_code=204)
+    def sort(
+        body: SortRequest,
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> None:
+        """Leaves a request for the run. Nothing moves before that."""
+        if snapshot is None or body.area not in area_ids(current):
+            raise HTTPException(404, "Unknown area")
+        if body.area not in config.sorting:
+            raise HTTPException(403, "Sorting is not allowed")
+        plan = sorting.plan(snapshot, area_ids(current), years=body.years)
+        moves = sort_requests.movable(plan.moves, body.area)
+        with sort_errors():
+            if sort_requests.digest(moves) != body.digest:
+                raise sort_requests.RequestError("outdated")
+            sort_requests.ask(
+                log,
+                snapshot,
+                sort_settings(),
+                id=body.id,
+                user=current.user,
+                area=body.area,
+                moves=moves,
+                skip=set(body.skip),
+            )
+
+    @app.post("/api/sorting/{request}/undo", status_code=204)
+    def undo_sorting(
+        request: str,
+        body: SortUndo,
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> None:
+        area = sort_area(current, log, request)
+        if snapshot is None or area not in config.sorting:
+            raise HTTPException(403, "Sorting is not allowed")
+        with sort_errors():
+            sort_requests.undo(
+                log,
+                snapshot,
+                sort_settings(),
+                id=body.id,
+                user=current.user,
+                area=area,
+                request=request,
+            )
+
+    @app.delete("/api/sorting/{request}", status_code=204)
+    def withdraw_sorting(
+        request: str,
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> None:
+        """Takes back a request that still waits for the run."""
+        sort_area(current, log, request)
+        if snapshot is not None:
+            with sort_errors():
+                sort_requests.withdraw(log, snapshot, sort_settings(), request)
 
     @app.get("/api/sorting/table")
     def sorting_table(current: SignedIn, snapshot: Library, years: bool = False) -> Response:

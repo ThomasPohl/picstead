@@ -1,4 +1,4 @@
-"""Shows where photos would go if they were sorted into folders. Nothing is moved.
+"""Finds out where photos would go if they were sorted into folders. Nothing is moved here.
 
 The pattern is the one that albums.py understands: "2027/20270802_Urlaub_Hallstatt" for an
 event, otherwise a folder for the month. Folders that already have a name stay as they are,
@@ -127,10 +127,10 @@ def summary(plan: Plan) -> dict[str, Any]:
     """For the app: one entry for each new folder, the latest first"""
     groups: defaultdict[tuple[str, str], list[Move]] = defaultdict(list)
     for move in plan.moves:
-        groups[move.new_area, _folder(move.new_path)].append(move)
+        groups[move.new_area, folder_of(move.new_path)].append(move)
     targets = []
     for (area, folder), moves in groups.items():
-        sources = Counter(_folder(move.path) for move in moves)
+        sources = Counter(folder_of(move.path) for move in moves)
         photos = list(dict.fromkeys(move.photo for move in moves if move.has_tile))
         step = max(1, len(photos) // _COVERS)
         targets.append(
@@ -237,6 +237,6 @@ def _free(
         number += 1
 
 
-def _folder(path: str) -> str:
+def folder_of(path: str) -> str:
     folder = str(PurePosixPath(path).parent)
     return "" if folder == "." else folder

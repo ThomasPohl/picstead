@@ -383,6 +383,29 @@ MIGRATIONS = (
     ) WITHOUT ROWID;
     CREATE TABLE near_state (state TEXT NOT NULL)
     """,
+    """
+    -- Requests to sort photos into folders, see sort_requests.py
+    CREATE TABLE sort_change (
+        number INTEGER PRIMARY KEY AUTOINCREMENT,
+        id TEXT NOT NULL UNIQUE,
+        made_at TEXT NOT NULL,
+        user TEXT NOT NULL,
+        area TEXT NOT NULL,
+        action TEXT NOT NULL,
+        -- The request that this one takes back
+        undone TEXT,
+        withdrawn INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE sort_move (
+        request TEXT NOT NULL,
+        number INTEGER NOT NULL,
+        photo TEXT NOT NULL,
+        path TEXT NOT NULL,
+        new_path TEXT NOT NULL,
+        sha256 TEXT NOT NULL,
+        PRIMARY KEY (request, number)
+    ) WITHOUT ROWID
+    """,
 )
 
 
@@ -555,6 +578,7 @@ LOGS = (
     "area_change",
     "reading_change",
     "caption_change",
+    "sort_change",
 )
 
 

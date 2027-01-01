@@ -39,6 +39,7 @@ _TABLES = (
     "photo_reading",
     "caption_change",
     "photo_caption",
+    "sort_move",
 )
 
 

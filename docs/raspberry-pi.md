@@ -1,6 +1,6 @@
 # Picstead auf einem Raspberry Pi
 
-Diese Anleitung richtet den Dienst und den nächtlichen Lauf auf einem Raspberry Pi 4 oder neuer ein. Sie passt auch für andere Linux-Geräte mit systemd. Picstead liest die Fotos nur und verändert sie nicht.
+Diese Anleitung richtet den Dienst und den nächtlichen Lauf auf einem Raspberry Pi 4 oder neuer ein. Sie passt auch für andere Linux-Geräte mit systemd. Picstead liest die Fotos nur. Dateien verschiebt es erst, wenn man das [eigens erlaubt](#bilder-einsortieren).
 
 > Installation und Dienste sind unter Ubuntu 24.04 mit künstlichen Bildern getestet, auf einem Raspberry Pi und mit einer echten Netzwerkfreigabe noch nicht.
 
@@ -271,6 +271,57 @@ sudo systemctl daemon-reload
 
 Mit `only = true` überlässt der Pi Personen, Bildinhalte und die Umwandlung alter Videos ganz dem PC. Auch dann braucht er einmal `picstead models`. Beide Geräte müssen dieselbe Version von Picstead haben. Nach einer Neuinstallation des Pi übergibt `picstead assist --again` alles noch einmal.
 
+## Bilder einsortieren
+
+Unter „Aufgaben“, „Einsortieren“ zeigt die App, welche Bilder in welche Ordner kämen. Wirklich verschieben darf Picstead erst nach drei Schritten, die nur auf dem Gerät selbst möglich sind. **Vorher ein Backup anlegen und das Zurückholen [ausprobieren](#die-rücksicherung-proben).** Am besten mit einem Testordner beginnen, der Kopien enthält.
+
+1. **Schreibrecht für genau einen Ordner.** Auf dem Datenspeicher ein zweites Konto anlegen, das nur im Testordner schreiben darf. Seine Zugangsdaten kommen in eine eigene Datei:
+
+   ```sh
+   sudo install -m 0600 /dev/null /etc/picstead/smb-credentials-test
+   sudoedit /etc/picstead/smb-credentials-test   # username= und password= wie in Schritt 2
+   sudo cp /etc/systemd/system/mnt-fotos.mount /etc/systemd/system/mnt-fotos-test.mount
+   sudoedit /etc/systemd/system/mnt-fotos-test.mount
+   ```
+
+   In der neuen Datei ändern, alles andere bleibt:
+
+   - `What=` und `Where=` um `/test` ergänzen, zum Beispiel `//nas.example.org/fotos/test` und `/mnt/fotos/test`
+   - in `Options=` am Anfang `ro` durch `rw` ersetzen
+   - `credentials=/etc/picstead/smb-credentials-test`, `file_mode=0640` und `dir_mode=0750`
+
+   Heißt der Ordner anders, muss auch der Dateiname passen. Den richtigen nennt `systemd-escape -p --suffix=mount /mnt/fotos/test`.
+
+2. **Den Lauf dort schreiben lassen.** Mit `sudo systemctl edit picstead-run` eintragen:
+
+   ```ini
+   [Unit]
+   Wants=mnt-fotos-test.mount
+   After=mnt-fotos-test.mount
+
+   [Service]
+   ReadWritePaths=-/mnt/fotos/test
+   ```
+
+3. **Den Bereich freigeben.** In der Konfiguration die Kennung (`id`) des Bereichs nennen. Wurde er in der App angelegt, zeigt sie `sudo grep '"id"' /var/lib/picstead/settings/areas.json`.
+
+   ```toml
+   [sorting]
+   areas = ["test"]
+   ```
+
+   ```sh
+   sudo systemctl daemon-reload
+   sudo systemctl restart picstead
+   ```
+
+Danach lässt sich die Vorschau bestätigen, auch nur für einzelne Ordner. Der nächste Lauf verschiebt die Dateien, sofort geht es mit `picstead run`. Bis dahin lässt sich der Auftrag zurückziehen, danach rückgängig machen.
+
+- **Nichts wird überschrieben oder gelöscht.** Ist ein Name am Ziel vergeben oder hat sich die Datei geändert, bleibt sie liegen, und die App nennt den Grund.
+- **Alte Ordner bleiben stehen**, auch wenn sie leer sind.
+- **Andere Programme** merken vom Verschieben nichts. Sichert ein Handy seine Bilder in denselben Ordner, lädt es sie danach vielleicht noch einmal hoch. Das zuerst mit wenigen Bildern ausprobieren.
+- **Wieder abschalten:** den Abschnitt `[sorting]` entfernen und den Dienst neu starten.
+
 ## Vorab prüfen, was ein Import brächte
 
 Wer seine Bilder aus Google Fotos oder iCloud exportiert hat, kann den entpackten Ordner mit dem Bestand vergleichen. Der Befehl liest nur und übernimmt nichts:
@@ -391,6 +442,7 @@ Den Ordner nicht über einen zweiten Weg auf die Originale zeigen lassen, etwa e
 | Anzeichen | Nächster Schritt |
 | --- | --- |
 | Der Lauf startet nicht | `systemctl status picstead-run mnt-fotos.mount`. Meist ist die Freigabe nicht erreichbar. |
+| Beim Einsortieren heißt es, der Lauf darf nicht schreiben | `systemctl status mnt-fotos-test.mount` und [Schritt 1 und 2](#bilder-einsortieren) prüfen. Der Auftrag bleibt bestehen und folgt beim nächsten Lauf. |
 | Der Lauf meldet einen Fehler | `journalctl -u picstead-run -n 50` |
 | Viele Fotos fehlen auf einmal | Prüfen, ob der Ordner vollständig verbunden ist. Wurden sie wirklich entfernt: `picstead run --accept-missing` |
 | Videos laufen nicht, Fotos bleiben beim Zoomen unscharf | `sudo systemctl start mnt-fotos.mount`. Danach mit `sudo -u picstead-service ls /mnt/fotos` prüfen, ob der Dienst lesen darf. |
