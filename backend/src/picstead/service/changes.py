@@ -224,6 +224,39 @@ MIGRATIONS = (
         PRIMARY KEY (area, camera, position)
     ) WITHOUT ROWID
     """,
+    """
+    -- Towns entered by hand, see locations.py. The log, and the tables that follow from it.
+    CREATE TABLE place_change (
+        number INTEGER PRIMARY KEY AUTOINCREMENT,
+        -- One request may change many photos.
+        id TEXT NOT NULL,
+        made_at TEXT NOT NULL,
+        user TEXT NOT NULL,
+        photo TEXT NOT NULL,
+        area TEXT NOT NULL,
+        path TEXT NOT NULL,
+        sha256 TEXT NOT NULL,
+        -- NULL: the position decides again.
+        town INTEGER,
+        UNIQUE (id, photo)
+    );
+    CREATE INDEX place_change_photo ON place_change (photo, number);
+
+    CREATE TABLE photo_place (
+        photo TEXT PRIMARY KEY,
+        town INTEGER NOT NULL
+    ) WITHOUT ROWID;
+
+    -- All towns that were ever entered. Like place in the library
+    CREATE TABLE town (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        country TEXT NOT NULL,
+        search TEXT NOT NULL,
+        latitude REAL NOT NULL,
+        longitude REAL NOT NULL
+    )
+    """,
 )
 
 
@@ -331,18 +364,28 @@ def attach(snapshot: sqlite3.Connection, folder: Path) -> None:
     """Make the current edits available to queries on a snapshot, read-only.
 
     Queries about photos use the view `visible`, which leaves out the trash. The view
-    `dated` contains it. Both know the dates entered by hand.
+    `dated` contains it. Both know the dates and towns entered by hand.
     """
     snapshot.execute("ATTACH ? AS log", (f"{(folder / DATABASE).as_uri()}?mode=ro",))
     snapshot.execute(
         """CREATE TEMP VIEW dated AS
         SELECT area, coalesce(taken.value, taken_at) AS taken_at, id, sha256, media, color, width,
-            height, place, folders, camera,
+            height, coalesce(photo_place.town, place) AS place, folders, camera,
             CASE WHEN taken.value IS NULL THEN taken_source ELSE 'hand' END AS taken_source,
             duration, path, album, live, conflict AND taken.value IS NULL AS conflict,
-            estimated, artist
-        FROM main.timeline LEFT JOIN log.taken ON taken.photo = timeline.id"""
+            estimated AND photo_place.town IS NULL AS estimated, artist
+        FROM main.timeline LEFT JOIN log.taken ON taken.photo = timeline.id
+        LEFT JOIN log.photo_place ON photo_place.photo = timeline.id"""
     )
+    # Hides the table of the library, which does not know the towns entered by hand.
+    snapshot.execute(
+        "CREATE TEMP TABLE place (id INTEGER PRIMARY KEY, name TEXT, country TEXT, search TEXT)"
+    )
+    snapshot.execute("INSERT INTO temp.place SELECT id, name, country, search FROM main.place")
+    snapshot.execute(
+        "INSERT OR IGNORE INTO temp.place SELECT id, name, country, search FROM log.town"
+    )
+    snapshot.commit()
     snapshot.execute(
         """CREATE TEMP VIEW visible AS SELECT * FROM dated WHERE id NOT IN
         (SELECT photo FROM log.edit WHERE field = 'trash' AND value = 1)"""

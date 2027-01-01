@@ -100,6 +100,9 @@ def describe(
         "place": row["place_name"],
         "country": row["country"],
         "estimated": bool(row["estimated"]),
+        "placeByHand": bool(
+            snapshot.execute("SELECT 1 FROM log.photo_place WHERE photo = ?", (photo,)).fetchone()
+        ),
         "takenSource": row["taken_source"],
         "albums": albums.of_photo(snapshot, [area.id for area in areas], photo),
         "tags": tags.of_photo(snapshot, photo),

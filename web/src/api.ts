@@ -148,6 +148,15 @@ export interface Camera {
   owners: CameraOwner[];
 }
 
+export interface Town {
+  id: number;
+  name: string;
+  country: string;
+  /** A large town close by, if there are several with this name */
+  near: string | null;
+}
+
+export type PlaceRequest = { photos: string[]; town: number | null } | { undo: string };
 export type PhotographerRequest = { photos: string[]; name: string | null } | { undo: string };
 export type CameraRequest = { camera: string; owners: CameraOwner[] } | { undo: string };
 
@@ -211,6 +220,8 @@ export interface Info {
   country: string | null;
   /** The place is a guess from other photos. */
   estimated: boolean;
+  /** Somebody entered the place. */
+  placeByHand: boolean;
   /** Which of the claims about the time counts */
   takenSource: string | null;
   albums: { id: string; name: string }[];
@@ -375,6 +386,11 @@ export const api = {
   },
   changePhotographer: async (change: { id: string } & PhotographerRequest): Promise<void> => {
     await request("POST", "photographers", { body: change });
+  },
+  towns: async (query: string): Promise<Town[]> =>
+    (await request("GET", `towns?q=${encodeURIComponent(query)}`)).json(),
+  changePlace: async (change: { id: string } & PlaceRequest): Promise<void> => {
+    await request("POST", "places", { body: change });
   },
   cameras: async (): Promise<Camera[]> => (await request("GET", "cameras")).json(),
   changeCamera: async (change: { id: string } & CameraRequest): Promise<void> => {

@@ -9,6 +9,7 @@ import { useEdits } from "./edits-hook";
 import { useNotify } from "./notify";
 import { FaceTile, PersonDialog, usePeopleChange } from "./people-page";
 import { PhotographerDialog, usePhotographerChange } from "./photographer-dialog";
+import { PlaceDialog, usePlaceChange } from "./place-dialog";
 import { TagDialog, changeTags } from "./tag-dialog";
 import { count, errorText, fileSize, number, playTime, takenAt } from "./format";
 
@@ -109,6 +110,36 @@ function People({ photo, first }: { photo: Photo; first: Info["faces"] }) {
           busy={busy}
           onName={(chosen) => void name(asking, chosen)}
           onClose={() => setAsking(null)}
+        />
+      )}
+    </>
+  );
+}
+
+/** Shows and changes the town. The photo stays open. */
+function Place({ photo, first }: { photo: Photo; first: Info }) {
+  const [info, setInfo] = useState(first);
+  const [asking, setAsking] = useState(false);
+  const change = usePlaceChange();
+  const reload = () => void api.info(photo).then(setInfo, () => {});
+  const name = [info.place, info.country].filter(Boolean).join(", ");
+  return (
+    <>
+      <dt>Ort</dt>
+      <dd>
+        {name ? (info.estimated ? `Vermutlich ${name}` : name) : "Unbekannt"}
+        {info.estimated && <small>Geschätzt nach anderen Bildern</small>}
+        {info.placeByHand && <small>Von Hand</small>}
+        <button type="button" class="link" onClick={() => setAsking(true)}>
+          Ort festlegen
+        </button>
+      </dd>
+      {asking && (
+        <PlaceDialog
+          onTown={async (town) => {
+            if (await change([photo], town, reload)) setAsking(false);
+          }}
+          onClose={() => setAsking(false)}
         />
       )}
     </>
@@ -225,14 +256,12 @@ function Details({ photo, info, onChanged }: DetailsProps) {
   const taken = info.claims
     .filter(({ field }) => field === "taken_at")
     .sort((a, b) => ORDER.indexOf(a.source) - ORDER.indexOf(b.source));
-  const place = [info.place, info.country].filter(Boolean).join(", ");
   const shape = [
     info.width && info.height && `${number.format(info.width)} × ${number.format(info.height)}`,
     info.duration && `${playTime(info.duration)} Minuten`,
     fileSize(info.size),
   ];
   const rows: [string, string | null | undefined][] = [
-    ["Ort", place && info.estimated ? `Vermutlich ${place}, geschätzt nach anderen Bildern` : place],
     ["Zu sehen, automatisch erkannt", info.contents.join(", ")],
     ["Koordinaten", claim("position")?.replace(",", ", ")],
     ["Kamera", claim("camera")],
@@ -275,6 +304,7 @@ function Details({ photo, info, onChanged }: DetailsProps) {
       </dd>
       {info.faces.length > 0 && <People photo={photo} first={info.faces} />}
       <Tags photo={photo} first={info.tags} />
+      <Place photo={photo} first={info} />
       <Photographer photo={photo} first={info.photographer} />
       {info.albums.length > 0 && <dt>{info.albums.length > 1 ? "Alben" : "Album"}</dt>}
       {info.albums.map(({ id, name }) => (

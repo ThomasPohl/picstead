@@ -96,6 +96,12 @@ Bilder ohne Position erhalten nach Möglichkeit den Ort anderer Bilder desselben
 
 Eine Schätzung ist in der App als „vermutlich“ gekennzeichnet, erscheint nicht auf der Karte und entsteht bei jedem Lauf neu. Der Filter „Ort geschätzt“ zeigt alle.
 
+### Orte von Hand
+
+`/api/places` gibt bis zu 500 Bildern einen Ort, siehe `service/locations.py`. Protokoll ist `place_change`, der aktuelle Stand `photo_place`. Ein Ort von Hand zählt mehr als die Position in der Datei und erscheint auf der Karte in der Ortsmitte.
+
+Zur Auswahl stehen alle 235.000 Orte aus GeoNames. Der Lauf schreibt sie einmal nach `towns.db`, damit der Dienst die Ortsdaten nicht laden muss. Haben mehrere Orte eines Landes denselben Namen, nennt die App eine große Stadt in der Nähe. Die Sicherung der Handangaben enthält die verwendeten Orte selbst.
+
 ## Suche
 
 `/api/search?q=` liefert die Treffer in derselben Form wie ein Jahr, höchstens die neuesten 10.000. `/api/tiles/{lauf}?ids=` liefert dazu Pakete mit bis zu 100 Kacheln. In der App stellt `search.ts` die Treffer wie eine kleine Bibliothek dar. Zeitachse und Großansicht sind deshalb dieselben wie bei allen Fotos.

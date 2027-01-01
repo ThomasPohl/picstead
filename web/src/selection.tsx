@@ -5,9 +5,10 @@ import { DateDialog, useDateChange, withStacks } from "./date-dialog";
 import { randomId } from "./edits";
 import { useEdits } from "./edits-hook";
 import { count, errorText, number } from "./format";
-import { Album as AlbumIcon, Calendar, Camera, Heart, Tag, Trash } from "./icons";
+import { Album as AlbumIcon, Heart, Pencil, Tag, Trash } from "./icons";
 import { useNotify } from "./notify";
 import { PhotographerDialog, usePhotographerChange } from "./photographer-dialog";
+import { PlaceDialog, usePlaceChange } from "./place-dialog";
 import { TagDialog, changeTags } from "./tag-dialog";
 
 interface Props {
@@ -32,6 +33,9 @@ export function SelectionBar({ photos, album, tag, person, onDone, onChanged }: 
   const [dating, setDating] = useState(false);
   const [tagging, setTagging] = useState(false);
   const [crediting, setCrediting] = useState(false);
+  const [changing, setChanging] = useState(false);
+  const [placing, setPlacing] = useState(false);
+  const changePlace = usePlaceChange();
   const changePhotographer = usePhotographerChange();
   const changeDates = useDateChange(onChanged);
   const ids = photos.map(([id]) => id);
@@ -165,11 +169,11 @@ export function SelectionBar({ photos, album, tag, person, onDone, onChanged }: 
       <button
         type="button"
         class="round"
-        aria-label="Datum festlegen"
+        aria-label="Angaben ändern"
         disabled={unusable}
-        onClick={() => setDating(true)}
+        onClick={() => setChanging(true)}
       >
-        <Calendar />
+        <Pencil />
       </button>
       <button
         type="button"
@@ -179,15 +183,6 @@ export function SelectionBar({ photos, album, tag, person, onDone, onChanged }: 
         onClick={() => setTagging(true)}
       >
         <Tag />
-      </button>
-      <button
-        type="button"
-        class="round"
-        aria-label="Fotografiert von"
-        disabled={unusable}
-        onClick={() => setCrediting(true)}
-      >
-        <Camera />
       </button>
       <button
         type="button"
@@ -219,6 +214,39 @@ export function SelectionBar({ photos, album, tag, person, onDone, onChanged }: 
           without={tag ? [tag] : []}
           onAdd={(tags) => setTags(tags, true)}
           onClose={() => setTagging(false)}
+        />
+      )}
+      {changing && (
+        <Dialog title="Angaben ändern" onClose={() => setChanging(false)}>
+          <ul>
+            {(
+              [
+                ["Datum festlegen", setDating],
+                ["Ort festlegen", setPlacing],
+                ["Fotografiert von", setCrediting],
+              ] as const
+            ).map(([name, open]) => (
+              <li key={name}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChanging(false);
+                    open(true);
+                  }}
+                >
+                  {name}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Dialog>
+      )}
+      {placing && (
+        <PlaceDialog
+          onTown={async (town) => {
+            if (await changePlace(photos, town, () => edits.collectionsChanged())) onDone();
+          }}
+          onClose={() => setPlacing(false)}
         />
       )}
       {crediting && (

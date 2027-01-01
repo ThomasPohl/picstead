@@ -38,6 +38,13 @@ _DAY_MONTH = re.compile(r"\b(\d{1,2})\.\s?(\d{1,2})\.(?:\s?((?:19|20)\d\d))?(?!\
 _MONTH_YEAR = re.compile(r"\b(\d{1,2})[./]((?:19|20)\d\d)\b")
 _DAY_NAME = re.compile(r"\b(\d{1,2})\.\s*([a-z]{3,})")
 
+# Position of each photo. A town entered by hand counts more than the file.
+_SPOTS = """SELECT photo.id, coalesce(town.latitude, file.latitude) AS latitude,
+        coalesce(town.longitude, file.longitude) AS longitude
+    FROM photo JOIN file ON file.area = photo.area AND file.path = photo.path
+    LEFT JOIN log.photo_place ON photo_place.photo = photo.id
+    LEFT JOIN log.town ON town.id = photo_place.town"""
+
 Condition = tuple[str, list[Any]]
 # West, south, east and north in degrees
 Box = tuple[float, float, float, float]
@@ -90,8 +97,8 @@ class Filters:
             found.append((sql, [self.album, self.album]))
         if self.box:
             west, south, east, north = self.box
-            sql = """timeline.id IN (SELECT photo.id FROM photo JOIN file USING (area, path)
-                WHERE longitude BETWEEN ? AND ? AND latitude BETWEEN ? AND ?)"""
+            sql = f"""timeline.id IN (SELECT id FROM ({_SPOTS})
+                WHERE longitude BETWEEN ? AND ? AND latitude BETWEEN ? AND ?)"""  # noqa: S608
             found.append((sql, [west, east, south, north]))
         return found
 
@@ -132,8 +139,7 @@ def positions(snapshot: sqlite3.Connection, areas: Sequence[str]) -> list[list[A
     rows = snapshot.execute(
         # SQLite takes the photo from the row with the maximum.
         f"""SELECT avg(longitude), avg(latitude), count(*), visible.id, max(visible.taken_at)
-        FROM visible JOIN photo ON photo.id = visible.id
-        JOIN file ON file.area = photo.area AND file.path = photo.path
+        FROM visible JOIN ({_SPOTS}) AS spot ON spot.id = visible.id
         WHERE visible.area IN ({marks}) AND latitude IS NOT NULL
             AND visible.color IS NOT NULL
         GROUP BY round(longitude * 100), round(latitude * 100)""",  # noqa: S608

@@ -32,6 +32,7 @@ _LOGS = (
     "face_change",
     "by_change",
     "owner_change",
+    "place_change",
 )
 
 

@@ -62,28 +62,17 @@ export function Trash() {
   );
 }
 
-export function Calendar() {
+export function Pencil() {
   return (
     <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true">
       <path
-        d="M4 6.5h16v13H4ZM4 11h16M8.5 4v4M15.5 4v4"
+        d="M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19ZM13.5 7l3.5 3.5"
         fill="none"
         stroke="currentColor"
         stroke-width="2"
         stroke-linecap="round"
         stroke-linejoin="round"
       />
-    </svg>
-  );
-}
-
-export function Camera() {
-  return (
-    <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true">
-      <g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
-        <path d="M3 7.5h4.5L9 5h6l1.5 2.5H21v12H3Z" />
-        <circle cx="12" cy="13" r="3.5" />
-      </g>
     </svg>
   );
 }

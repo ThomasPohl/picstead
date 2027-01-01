@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, Field, field_validator, model_validator
 
+from picstead import towns
 from picstead.config import Config, normalize_user
 from picstead.library import open_snapshot
 from picstead.previews import PreviewStore
@@ -20,6 +21,7 @@ from picstead.service import (
     albums,
     changes,
     duplicates,
+    locations,
     memories,
     originals,
     people,
@@ -163,6 +165,21 @@ class PhotographerChange(BaseModel):
     @model_validator(mode="after")
     def complete(self) -> Self:
         if bool(self.photos) == bool(self.undo) or (self.undo and self.name):
+            raise ValueError("Exactly one way is needed")
+        return self
+
+
+class PlaceChange(BaseModel):
+    """Either a town for photos, or None to remove it, or the number of a change to undo"""
+
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    photos: list[Annotated[str, Field(max_length=64)]] = Field([], max_length=MAX_PHOTOS)
+    town: int | None = Field(None, ge=1, lt=1 << 62)
+    undo: str | None = Field(None, pattern=r"^[0-9a-f]{32}$")
+
+    @model_validator(mode="after")
+    def complete(self) -> Self:
+        if bool(self.photos) == bool(self.undo) or (self.undo and self.town):
             raise ValueError("Exactly one way is needed")
         return self
 
@@ -685,6 +702,34 @@ def create_app(config: Config) -> FastAPI:
             return
         photos = known_photos(snapshot, current, body.photos)
         photographers.set_photos(log, id=body.id, user=current.user, photos=photos, name=body.name)
+
+    @app.get("/api/towns")
+    def find_towns(
+        current: SignedIn, q: Annotated[str, Query(max_length=100)] = ""
+    ) -> list[dict[str, Any]]:
+        return towns.find(config.library_dir, q)
+
+    @app.post("/api/places", status_code=204)
+    def change_place(
+        body: PlaceChange,
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> None:
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        if body.undo:
+            # A run may have removed some of them meanwhile.
+            photos = changes.find_photos(
+                snapshot, area_ids(current), locations.changed_by(log, body.undo)
+            )
+            locations.undo(log, id=body.id, user=current.user, photos=photos, change=body.undo)
+            return
+        photos = known_photos(snapshot, current, body.photos)
+        town = towns.get(config.library_dir, body.town) if body.town else None
+        if body.town and town is None:
+            raise HTTPException(404, "Unknown town")
+        locations.set_all(log, id=body.id, user=current.user, photos=photos, town=town)
 
     @app.get("/api/cameras")
     def cameras(current: SignedIn, snapshot: Library) -> list[dict[str, Any]]:

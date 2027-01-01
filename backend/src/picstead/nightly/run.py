@@ -111,6 +111,7 @@ def _run(
             log.info("Area %s after %.0f s: %s", area.id, seconds, dict(counts))
 
     places.look_up(connection)
+    places.write_towns(config.library_dir)
     live.join(connection)
     stacks.build(connection, previews)
     versions.find_all(connection, previews, deadline)
