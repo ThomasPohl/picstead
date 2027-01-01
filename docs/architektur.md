@@ -326,10 +326,22 @@ Nennen Kamera, Dateiname oder Ordner sehr verschiedene Tage, wartet das Bild unt
 
 `/api/cleanup` nennt Bilder, die im selben Bereich mehrfach mit genau demselben Inhalt liegen. Vorgeschlagen wird, einen Favoriten zu behalten, sonst die Kopie in einem Ereignisordner, danach die in einem Jahres- oder Monatsordner.
 
-- **Der Papierkorb ist nur eine Markierung.** Der Dienst blendet markierte Bilder überall aus. Die Datei bleibt an ihrem Ort, bis es ein Backup und das Verschieben durch den nächtlichen Lauf gibt.
+- **Der Papierkorb ist nur eine Markierung.** Der Dienst blendet markierte Bilder überall aus. Die Datei bleibt an ihrem Ort, bis jemand das endgültige Löschen bestätigt.
 - **Die letzte Kopie bleibt sichtbar.** Der Dienst lehnt es ab, sie in den Papierkorb zu legen. Eine andere Fassung desselben Bilds zählt dabei als Kopie. Beim Aussortieren und bei ausgewählten Bildern geht das trotzdem, weil dort jemand das Bild selbst bestimmt.
 - **Abfragen nach Bildern nutzen die Sicht `visible`**, nicht die Tabelle `timeline`. Nur so bleibt der Papierkorb ausgeblendet.
 - Der Stand, den die App vergleicht, besteht aus der Nummer des Laufs und der letzten Änderung an Papierkorb, Stapeln oder Daten. Ändert er sich, lädt die App neu.
+
+### Endgültig löschen
+
+Der Dienst kann nicht löschen. Er schreibt den bestätigten Auftrag nach `settings/trash.json` (`service/trash_requests.py`), und der nächste Lauf führt ihn aus, bevor er die Ordner liest (`nightly/emptying.py`). Der Lauf vertraut dem Auftrag nicht, sondern prüft alles selbst:
+
+1. **Erlaubnis:** Nur Bereiche unter `[trash]` in der Konfiguration. Die App kann das nicht ändern.
+2. **Frist:** 30 Tage seit dem letzten Mal, dass das Bild in den Papierkorb kam.
+3. **Dieselbe Datei:** Nummer, Ort, Größe, Zeit und der vollständige Inhalt müssen stimmen. Nummern sind zufällig, deshalb passt nach dem Verlust des Index kein alter Auftrag mehr.
+4. **Noch gewollt:** Direkt vor jedem Bild sieht der Lauf nach, ob es noch im Auftrag steht. Zurückholen nimmt es erst aus dem Auftrag und dann aus dem Papierkorb. Gelingt das Erste nicht, scheitert beides sichtbar.
+5. **Protokoll:** Jede Datei steht in `trash_file`, bevor sie verschwindet. Nach einem Abbruch sieht der nächste Lauf, was schon gelöscht ist.
+
+Bei einem Live Photo werden zuerst beide Dateien geprüft, dann verschwindet das Video und zuletzt das Bild. Bilder, die in der App zu einem anderen Bereich gehören als ihre Datei, bleiben. Die Nummer eines gelöschten Bilds bleibt bekannt. Deshalb liegt es wieder im Papierkorb, falls die Datei zurückkommt, und wird nicht von selbst noch einmal gelöscht.
 
 ## Andere Fassungen
 
@@ -406,4 +418,5 @@ Die Karte braucht keinen Kartendienst. Niemand außerhalb erfährt also, wo Foto
 
 ## Was noch fehlt
 
-- Papierkorb auf dem Datenspeicher, Leeren von Hand frühestens nach 30 Tagen
+- Bilder aus Google Fotos und iCloud übernehmen. Bisher vergleicht `picstead compare` nur.
+- Dateien zwischen Bereichen verschieben

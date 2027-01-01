@@ -354,6 +354,32 @@ export interface SortRequest {
   canUndo: boolean;
 }
 
+/** Somebody confirmed to delete files for good. */
+export interface TrashRequest
+  extends Pick<SortRequest, "id" | "at" | "user" | "area" | "files" | "finished" | "blocked" | "problems"> {
+  deleted: number;
+}
+
+export interface Trash {
+  /** Before that, nobody can delete a photo. */
+  days: number;
+  /** By area. Those where the configuration allows no deleting are missing. */
+  open: Record<
+    string,
+    {
+      photos: number;
+      /** In bytes */
+      size: number;
+      /** Photos without another identical file */
+      last: number;
+      digest: string;
+      /** Photos that are not in the trash for long enough */
+      later: number;
+    }
+  >;
+  requests: TrashRequest[];
+}
+
 export interface Gaps {
   id: string;
   total: number;
@@ -444,7 +470,7 @@ export interface Cleanup {
   duplicates: { total: number; groups: Copy[][] };
   /** In each group, the best version comes first. */
   versions: { total: number; groups: Version[][] };
-  trash: { total: number; photos: Copy[] };
+  trash: { total: number; photos: (Copy & { trashedAt: string })[] };
   /** Number of suggestions */
   review: Record<ReviewKind, number>;
   /** Photos whose sources name different dates */
@@ -738,6 +764,12 @@ export const api = {
     void (await request("DELETE", `sorting/${encodeURIComponent(id)}`)),
   sorting: async (years: boolean): Promise<Sorting> =>
     (await request("GET", `sorting?years=${years}`)).json(),
+  trash: async (): Promise<Trash> => (await request("GET", "trash")).json(),
+  emptyTrash: async (trash: { id: string; area: string; digest: string }): Promise<void> =>
+    void (await request("POST", "trash", { body: trash })),
+  /** Only while the request still waits */
+  keepTrash: async (id: string): Promise<void> =>
+    void (await request("DELETE", `trash/${encodeURIComponent(id)}`)),
   gaps: async (): Promise<Gaps[]> => (await request("GET", "gaps")).json(),
   changeCaption: async (change: { id: string } & CaptionRequest): Promise<void> => {
     await request("POST", "captions", { body: change });

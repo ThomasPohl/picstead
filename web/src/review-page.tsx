@@ -118,8 +118,8 @@ export function ReviewPage({ kind, state, onChanged, onError }: Props) {
     <main class="photos" aria-busy={!found}>
       <PageHeader title={title} back={["#aufgaben", "Aufgaben"]} />
       <p class="dim">
-        Tippe ein Bild an und entscheide. Der Papierkorb blendet Bilder nur aus, die Dateien bleiben
-        auf dem Datenspeicher. „Behalten“ heißt, dass ein Bild hier nicht mehr erscheint.
+        Tippe ein Bild an und entscheide. Der Papierkorb blendet Bilder erst einmal nur aus. „Behalten“
+        heißt, dass ein Bild hier nicht mehr erscheint.
       </p>
       {found && (
         <p role="status" class="dim">

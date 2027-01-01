@@ -1,6 +1,7 @@
 """The nightly run: read new files, keep photo numbers stable, publish a snapshot.
 
-Only moving.py changes anything where the originals are, and only where somebody allowed it.
+Only moving.py and emptying.py change anything where the originals are, and only where somebody
+allowed it.
 """
 
 import json
@@ -24,6 +25,7 @@ from picstead.nightly import (
     captions,
     contents,
     dates,
+    emptying,
     faces,
     live,
     metadata,
@@ -118,14 +120,15 @@ def _run(
 ) -> str:
     # We hold the lock, so an older run still marked as running was interrupted.
     connection.execute("UPDATE run SET state = 'failed' WHERE state = 'running'")
-    if moving.move_all(connection, config):
-        # Reading the folders may take hours, and until then nobody could open these photos.
-        moved = connection.execute(
+    moved_any = moving.move_all(connection, config)
+    if emptying.empty_all(connection, config) or moved_any:
+        # Reading the folders may take hours, and until then nobody could open moved photos.
+        early = connection.execute(
             "INSERT INTO run (started_at, finished_at, state) VALUES (?, ?, 'partial')",
             (_now(), _now()),
         ).lastrowid
-        assert moved is not None  # noqa: S101
-        publish(connection, config.library_dir, moved)
+        assert early is not None  # noqa: S101
+        publish(connection, config.library_dir, early)
     run_id = connection.execute(
         "INSERT INTO run (started_at, state) VALUES (?, 'running')", (_now(),)
     ).lastrowid

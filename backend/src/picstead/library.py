@@ -288,6 +288,28 @@ MIGRATIONS = (
         PRIMARY KEY (area, path)
     ) WITHOUT ROWID
     """,
+    """
+    -- Requests to delete files in the trash, and every single file. See nightly/emptying.py.
+    CREATE TABLE trash_request (
+        number INTEGER PRIMARY KEY,
+        id TEXT NOT NULL UNIQUE,
+        area TEXT NOT NULL,
+        -- Why the rest has to wait
+        blocked TEXT,
+        finished_at TEXT
+    );
+    CREATE TABLE trash_file (
+        request TEXT NOT NULL,
+        number INTEGER NOT NULL,
+        photo TEXT NOT NULL,
+        path TEXT NOT NULL,
+        sha256 TEXT NOT NULL,
+        state TEXT NOT NULL CHECK (state IN ('planned', 'deleting', 'done', 'failed')),
+        problem TEXT,
+        PRIMARY KEY (request, number)
+    ) WITHOUT ROWID;
+    CREATE INDEX trash_file_photo ON trash_file (photo)
+    """,
 )
 
 

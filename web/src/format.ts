@@ -75,6 +75,11 @@ export function dateTime(iso: string): string {
   return new Date(iso).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
 }
 
+/** "3. Dezember 2026" */
+export function day(iso: string): string {
+  return new Date(iso).toLocaleDateString("de-DE", { dateStyle: "long" });
+}
+
 /** Today where the device is, not in Greenwich */
 export function localDate(): string {
   const now = new Date();

@@ -138,7 +138,7 @@ def _assist(options: argparse.Namespace) -> int:
         return _fail(f"{config.helper.folder} is not available")
     try:
         # Photos may come and go here. Only the other device needs to be careful about that.
-        alone = replace(config, helper=None, sorting=frozenset())
+        alone = replace(config, helper=None, sorting=frozenset(), trash=frozenset())
         run(alone, max_minutes=options.max_minutes, accept_missing=True)
         new = hand_over(config, again=options.again)
     except (RunError, OSError) as error:

@@ -322,6 +322,28 @@ Danach lässt sich die Vorschau bestätigen, auch nur für einzelne Ordner. Der 
 - **Andere Programme** merken vom Verschieben nichts. Sichert ein Handy seine Bilder in denselben Ordner, lädt es sie danach vielleicht noch einmal hoch. Das zuerst mit wenigen Bildern ausprobieren.
 - **Wieder abschalten:** den Abschnitt `[sorting]` entfernen und den Dienst neu starten.
 
+## Papierkorb leeren
+
+Der Papierkorb der App blendet Bilder nur aus. Endgültig löschen lässt sich ein Bild erst, wenn es 30 Tage darin liegt und die Konfiguration das für seinen Bereich erlaubt. **Zurück kommt eine gelöschte Datei nur aus dem Backup.**
+
+1. Der Lauf braucht das Schreibrecht wie beim [Einsortieren](#bilder-einsortieren), Schritte 1 und 2. Wer das schon eingerichtet hat, überspringt das.
+2. In der Konfiguration den Bereich nennen und danach `sudo systemctl restart picstead` ausführen:
+
+   ```toml
+   [trash]
+   areas = ["test"]
+   ```
+
+   Die Erlaubnis zum Einsortieren reicht nicht, und umgekehrt auch nicht.
+
+3. In der App unter „Aufgaben“, „Papierkorb“ das Löschen bestätigen. Der nächste Lauf löscht die Dateien, sofort geht es mit `picstead run`.
+
+- **Bis zum Lauf** lässt sich der Auftrag zurückziehen. Wer ein einzelnes Bild zurückholt, nimmt es damit aus dem Auftrag.
+- **Im Zweifel bleibt eine Datei liegen.** Der Lauf liest jede Datei vorher ganz und löscht sie nur, wenn sie noch genau die bestätigte ist.
+- **Ordner bleiben stehen**, auch wenn sie leer sind.
+- **Kommt eine gelöschte Datei wieder**, etwa aus dem Backup oder weil ein Handy sie noch einmal sichert, liegt sie in der App wieder im Papierkorb. Gelöscht wird sie erst, wenn jemand sie zurückholt, noch einmal in den Papierkorb legt und 30 Tage später das Löschen bestätigt.
+- **Ein eigener Papierkorb des Datenspeichers** behält die Dateien womöglich weiter. Platz wird dann erst frei, wenn auch er geleert ist.
+
 ## Vorab prüfen, was ein Import brächte
 
 Wer seine Bilder aus Google Fotos oder iCloud exportiert hat, kann den entpackten Ordner mit dem Bestand vergleichen. Der Befehl liest nur und übernimmt nichts:

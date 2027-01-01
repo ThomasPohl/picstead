@@ -212,7 +212,7 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
       ) : page === TASKS ? (
         <TasksPage overview={overview} cleanup={cleanup} />
       ) : page === CLEANUP || page === TRASH ? (
-        <CleanupPage state={run} atTrash={page === TRASH} onChanged={onRefresh} onError={onError} />
+        <CleanupPage areas={overview.areas} state={run} atTrash={page === TRASH} onChanged={onRefresh} onError={onError} />
       ) : page === DATE_CONFLICTS ? (
         <DateConflictsPage areas={overview.areas} state={run} onChanged={onRefresh} onError={onError} />
       ) : page === SORTING ? (

@@ -138,6 +138,8 @@ class Config:
     run_on_request: bool = False
     # Areas whose files may be moved into other folders, see nightly/moving.py
     sorting: frozenset[str] = frozenset()
+    # Areas whose trash may be emptied for good, see nightly/emptying.py
+    trash: frozenset[str] = frozenset()
 
     def own_folders(self) -> list[Path]:
         folders = [self.library_dir, self.service_dir, self.log_copy_dir, self.settings_dir]
@@ -197,6 +199,7 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
     helper = _Table("helper", root.take("helper", dict, {}))
     backup = _Table("backup", root.take("backup", dict, {}))
     sorting = _Table("sorting", root.take("sorting", dict, {}))
+    trash = _Table("trash", root.take("trash", dict, {}))
     area_tables = root.take("areas", list, [])
     root.done()
 
@@ -229,10 +232,12 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
         settings_dir=path(settings) if settings else None,
         photo_roots=tuple(path(folder) for folder in roots),
         run_on_request=run.take("on_request", bool, False),
-        sorting=_parse_sorting(sorting),
+        sorting=_parse_open(sorting),
+        trash=_parse_open(trash),
         areas=tuple(_parse_area(_Table("areas", item), path) for item in area_tables),
     )
-    for table in (storage, server, run, faces, contents, meters, mcp, helper, backup, sorting):
+    tables = (storage, server, run, faces, contents, meters, mcp, helper, backup, sorting, trash)
+    for table in tables:
         table.done()
     _check(config)
     return config
@@ -300,10 +305,11 @@ def _parse_backup(table: _Table, path: Any) -> Backup | None:
     return Backup(path(file), days) if file else None
 
 
-def _parse_sorting(table: _Table) -> frozenset[str]:
+def _parse_open(table: _Table) -> frozenset[str]:
+    """Areas in which the run may change files"""
     areas = table.take("areas", list, [])
     if not all(isinstance(area, str) and AREA_ID.fullmatch(area) for area in areas):
-        raise ConfigError("sorting.areas must be a list of area ids")
+        raise ConfigError(f"{table.name}.areas must be a list of area ids")
     return frozenset(areas)
 
 
@@ -344,6 +350,8 @@ def _check(config: Config) -> None:
         raise ConfigError("meters.enabled needs contents.enabled")
     if config.sorting and not config.settings_dir:
         raise ConfigError("sorting.areas needs storage.settings")
+    if config.trash and not config.settings_dir:
+        raise ConfigError("trash.areas needs storage.settings")
     if config.run_on_request and not config.settings_dir:
         raise ConfigError("run.on_request needs storage.settings")
     for index, (name, folder) in enumerate(folders):
