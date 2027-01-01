@@ -93,7 +93,7 @@ def tiles(
 ) -> bytes:
     """A pack with any photos, for search results. Unknown and foreign ones stay empty."""
     rows = snapshot.execute(
-        f"""SELECT id, sha256, color FROM timeline
+        f"""SELECT id, sha256, color FROM dated
         WHERE id IN ({_marks(ids)}) AND area IN ({_marks(areas)})""",  # noqa: S608
         (*ids, *areas),
     )
@@ -109,7 +109,7 @@ def _pack(previews: PreviewStore, photos: Sequence[sqlite3.Row | None]) -> bytes
 def content_of(snapshot: sqlite3.Connection, areas: Sequence[str], photo: str) -> str | None:
     """Fingerprint of a photo with previews. None if it is unknown or in a foreign area."""
     row = snapshot.execute(
-        f"""SELECT sha256 FROM timeline
+        f"""SELECT sha256 FROM dated
         WHERE id = ? AND color IS NOT NULL AND area IN ({_marks(areas)})""",  # noqa: S608
         (photo, *areas),
     ).fetchone()
@@ -129,7 +129,8 @@ def _photos(
         WHERE area IN ({_marks(areas)}) AND taken_at BETWEEN ? AND ?
             AND timeline.id IN (SELECT id FROM main.timeline
                 WHERE area IN ({_marks(areas)}) AND taken_at BETWEEN ? AND ?
-                UNION ALL SELECT photo FROM log.taken WHERE value BETWEEN ? AND ?)
+                UNION ALL SELECT photo FROM log.taken WHERE value BETWEEN ? AND ?
+                UNION ALL SELECT photo FROM log.photo_area)
         ORDER BY {NEWEST_FIRST}""",  # noqa: S608
         (*areas, *between, *areas, *between, *between),
     )

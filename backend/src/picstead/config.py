@@ -55,6 +55,16 @@ class Faces:
 
 
 @dataclass(frozen=True)
+class Backup:
+    """How to find out whether the backup of the photos works, see service/backup.py"""
+
+    # Another program changes it after each successful backup.
+    file: Path
+    # The app warns if it is older.
+    days: int = 8
+
+
+@dataclass(frozen=True)
 class Helper:
     """Another computer does a part of the work, see nightly/handover.py."""
 
@@ -111,6 +121,7 @@ class Config:
     contents: Contents | None = None
     mcp: Mcp | None = None
     helper: Helper | None = None
+    backup: Backup | None = None
     # Where the service keeps the areas that were set up in the web app, see areas.py
     settings_dir: Path | None = None
     # The app may only choose folders in these.
@@ -173,6 +184,7 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
     contents = _Table("contents", root.take("contents", dict, {}))
     mcp = _Table("mcp", root.take("mcp", dict, {}))
     helper = _Table("helper", root.take("helper", dict, {}))
+    backup = _Table("backup", root.take("backup", dict, {}))
     area_tables = root.take("areas", list, [])
     root.done()
 
@@ -200,12 +212,13 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
         contents=_parse_contents(contents),
         mcp=_parse_mcp(mcp),
         helper=_parse_helper(helper, path),
+        backup=_parse_backup(backup, path),
         settings_dir=path(settings) if settings else None,
         photo_roots=tuple(path(folder) for folder in roots),
         run_on_request=run.take("on_request", bool, False),
         areas=tuple(_parse_area(_Table("areas", item), path) for item in area_tables),
     )
-    for table in (storage, server, run, faces, contents, mcp, helper):
+    for table in (storage, server, run, faces, contents, mcp, helper, backup):
         table.done()
     _check(config)
     return config
@@ -255,6 +268,14 @@ def _parse_helper(table: _Table, path: Any) -> Helper | None:
     if only and not folder:
         raise ConfigError("helper.only needs helper.folder")
     return Helper(path(folder), only) if folder else None
+
+
+def _parse_backup(table: _Table, path: Any) -> Backup | None:
+    file = table.take("file", str, "")
+    days = table.take("days", int, 8)
+    if days < 1:
+        raise ConfigError("backup.days must be positive")
+    return Backup(path(file), days) if file else None
 
 
 def _parse_area(table: _Table, path: Any) -> Area:

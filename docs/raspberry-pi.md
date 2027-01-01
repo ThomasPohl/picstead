@@ -312,6 +312,24 @@ picstead run
 sudo systemctl start picstead
 ```
 
+### An das Backup der Fotos erinnern
+
+Die Fotos selbst sichert ein anderes Programm, am besten auf eine externe Platte. Picstead kann warnen, wenn das ausbleibt. Dafür muss dieses Programm nach jedem Erfolg eine Datei ändern, die der Dienst sehen kann, zum Beispiel in einem Skript:
+
+```sh
+rsync -a /volume1/photo/ /volumeUSB1/photo/ && touch /volume1/handangaben/backup-ok
+```
+
+In der Konfiguration:
+
+```toml
+[backup]
+file = "/mnt/handangaben/backup-ok"
+days = 8
+```
+
+Ist die Datei älter als acht Tage, erscheint in der App ein Hinweis. Ob sich das Backup wirklich zurückspielen lässt, zeigt nur ein Versuch.
+
 ## Wenn etwas nicht klappt
 
 | Anzeichen | Nächster Schritt |

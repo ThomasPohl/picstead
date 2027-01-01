@@ -4,13 +4,24 @@ export interface Overview {
   user: string;
   /** Whether this account may manage Picstead */
   admin: boolean;
-  areas: { id: string; name: string; images: number; videos: number }[];
+  areas: {
+    id: string;
+    name: string;
+    /** Who else sees it */
+    others: string[];
+    images: number;
+    videos: number;
+  }[];
   /** Months such as "2027-08" with their number of photos, newest first */
   months: [month: string, count: number][];
   /** Whether the nightly run looks for people */
   faces: boolean;
   /** The copy of everything entered by hand. null if none is set up. */
   logCopy: { at: string | null; failed: boolean } | null;
+  /** The latest backup of the photos. null if Picstead does not know how to find out. */
+  backup: { at: string | null; late: boolean } | null;
+  /** No run has finished for days. */
+  runLate: boolean;
   /**
    * null until the first nightly run has finished. The id changes whenever photos appear or
    * disappear, also through the trash.
@@ -232,6 +243,8 @@ export interface Change {
 /** Everything known about a photo */
 export interface Info {
   area: string;
+  /** Where the file lies, if somebody moved the photo to another area */
+  home: string | null;
   /** Empty for the top folder of the area */
   folder: string;
   name: string;
@@ -522,6 +535,11 @@ export const api = {
   },
   towns: async (query: string): Promise<Town[]> =>
     (await request("GET", `towns?q=${encodeURIComponent(query)}`)).json(),
+  /** Resolves to the number of photos that changed, copies included. */
+  changeArea: async (
+    change: { id: string } & ({ photos: string[]; area: string } | { undo: string }),
+  ): Promise<number> =>
+    (await (await request("POST", "areas", { body: change })).json()).changed,
   changePlace: async (change: { id: string } & PlaceRequest): Promise<void> => {
     await request("POST", "places", { body: change });
   },

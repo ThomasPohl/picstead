@@ -2,9 +2,10 @@
 
 import sqlite3
 import threading
+import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import asynccontextmanager
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated, Any, Literal, Self, TypeVar, cast
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response
@@ -12,7 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, Field, field_validator, model_validator
 
-from picstead import metadata, towns
+from picstead import metadata, run_status, towns
 from picstead.areas import AreaStore
 from picstead.config import Config, normalize_user
 from picstead.library import open_snapshot
@@ -22,6 +23,7 @@ from picstead.service import (
     admin,
     ai_access,
     albums,
+    area_changes,
     changes,
     duplicates,
     highlights,
@@ -42,6 +44,7 @@ from picstead.service import (
 )
 from picstead.service.accounts import Session
 from picstead.service.admin import clean_name
+from picstead.service.backup import BackupWatch
 from picstead.service.log_copy import LogCopy
 from picstead.service.throttle import Throttle
 
@@ -55,6 +58,9 @@ FOREVER = {"Cache-Control": "private, max-age=31536000, immutable", "Vary": "Coo
 
 # In one request that changes many photos
 MAX_PHOTOS = 500
+
+# After this time without a finished run, something is wrong.
+_RUN_LATE = 2 * 86_400 + 43_200  # seconds
 
 _NUMBER = r"-?\d{1,3}(\.\d{1,6})?"
 _BOX = rf"^{_NUMBER}(,{_NUMBER}){{3}}$"
@@ -196,6 +202,21 @@ class PlaceChange(BaseModel):
         return self
 
 
+class AreaChange(BaseModel):
+    """Either another area for photos or the number of a change to undo"""
+
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    photos: list[Annotated[str, Field(max_length=64)]] = Field([], max_length=MAX_PHOTOS)
+    area: str | None = Field(None, max_length=50)
+    undo: str | None = Field(None, pattern=r"^[0-9a-f]{32}$")
+
+    @model_validator(mode="after")
+    def complete(self) -> Self:
+        if bool(self.photos) == bool(self.undo) or bool(self.area) == bool(self.undo):
+            raise ValueError("Exactly one way is needed")
+        return self
+
+
 class NewAccess(BaseModel):
     """Access for an AI program"""
 
@@ -291,6 +312,7 @@ class AlbumChange(BaseModel):
 
 
 def create_app(config: Config) -> FastAPI:
+    backup = BackupWatch(config.backup) if config.backup else None
     log_copy = LogCopy(config.service_dir, config.log_copy_dir) if config.log_copy_dir else None
 
     @asynccontextmanager
@@ -299,7 +321,11 @@ def create_app(config: Config) -> FastAPI:
         changes.open_changes(config.service_dir).close()
         if log_copy:
             log_copy.start()
+        if backup:
+            backup.start()
         yield
+        if backup:
+            backup.stop()
         if log_copy:
             log_copy.stop()
 
@@ -467,6 +493,7 @@ def create_app(config: Config) -> FastAPI:
                 {
                     "id": area.id,
                     "name": area.name,
+                    "others": sorted(area.members - {current.user}),
                     "images": counts.get((area.id, "image"), 0),
                     "videos": counts.get((area.id, "video"), 0),
                 }
@@ -475,6 +502,10 @@ def create_app(config: Config) -> FastAPI:
             "months": timeline.months(snapshot, current_stacks(snapshot), ids) if snapshot else [],
             "run": run,
             "faces": config.faces is not None,
+            "backup": backup and backup.state(),
+            "runLate": run is not None
+            and time.time() - datetime.fromisoformat(run["finished_at"]).timestamp() > _RUN_LATE
+            and not run_status.is_running(config.library_dir),
             "logCopy": log_copy and {"at": log_copy.finished_at, "failed": log_copy.failed},
         }
 
@@ -952,6 +983,40 @@ def create_app(config: Config) -> FastAPI:
             raise HTTPException(404, "Unknown town")
         locations.set_all(log, id=body.id, user=current.user, photos=photos, town=town)
 
+    @app.post("/api/areas")
+    def change_area(
+        body: AreaChange,
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> dict[str, int]:
+        """Answers with the number of photos that changed, copies included."""
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        ids = area_ids(current)
+        if body.undo:
+            # A run may have removed some of them meanwhile.
+            photos = changes.find_photos(
+                snapshot, ids, area_changes.changed_by(log, body.undo, current.user)
+            )
+            changed = area_changes.undo(
+                log, id=body.id, user=current.user, photos=photos, change=body.undo
+            )
+            return {"changed": changed}
+        if body.area is None or body.area not in ids:
+            raise HTTPException(404, "Unknown area")
+        chosen = known_photos(snapshot, current, body.photos)
+        photos = changes.find_photos(snapshot, ids, area_changes.with_copies(snapshot, chosen))
+        leaving = {photo["id"] for photo in photos if photo["shown_in"] != body.area}
+        if leaving:
+            # Before the move, so that nobody sees a face without its name in between.
+            entries = people.before_move(faces.get(snapshot), leaving)
+            people.save(log, snapshot, id=body.id, user=current.user, entries=entries)
+        changed = area_changes.move(
+            log, id=body.id, user=current.user, photos=photos, area=body.area
+        )
+        return {"changed": changed}
+
     @app.get("/api/cameras")
     def cameras(current: SignedIn, snapshot: Library) -> list[dict[str, Any]]:
         return photographers.cameras(snapshot, area_ids(current)) if snapshot else []
@@ -1083,8 +1148,8 @@ def create_app(config: Config) -> FastAPI:
         photo: Annotated[str, Path(max_length=64)], current: SignedIn, snapshot: Library
     ) -> FileResponse:
         """The file itself with its name and everything it contains, to be saved elsewhere."""
-        areas = area_store.for_user(current.user)
-        path = reach(lambda: snapshot and originals.untouched(snapshot, areas, photo))
+        areas, homes = area_store.for_user(current.user), area_store.load().active
+        path = reach(lambda: snapshot and originals.untouched(snapshot, areas, photo, homes))
         if not path:
             raise HTTPException(404, "Unknown photo")
         headers = {"Cache-Control": "private, no-store"}
@@ -1107,9 +1172,9 @@ def create_app(config: Config) -> FastAPI:
     def original_file(
         photo: str, current: Session, snapshot: sqlite3.Connection | None, live: bool = False
     ) -> FileResponse:
-        areas = area_store.for_user(current.user)
+        areas, homes = area_store.for_user(current.user), area_store.load().active
         source = reach(
-            lambda: snapshot and originals.find(snapshot, previews, areas, photo, live=live)
+            lambda: snapshot and originals.find(snapshot, previews, areas, photo, homes, live=live)
         )
         if not source:
             raise HTTPException(404, "Nothing a browser could show")

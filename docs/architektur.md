@@ -116,6 +116,10 @@ Die Routen stehen in `service/admin.py`, die Seite in `web/src/admin-page.tsx`.
 - **Stand und Protokoll** schreibt der Lauf nach `progress.json` und `run-log.jsonl`, siehe `run_status.py`. Ob er noch lebt, zeigt seine Sperre. Jede Meldung trägt die Bereiche, deren Pfade sie nennt. Wer nicht dazugehört, sieht nur, dass es eine Meldung gab.
 - **„Jetzt einlesen“** ändert nur die Datei `settings/run-request`. Den Lauf startet systemd über `picstead-run.path`, mit denselben Grenzen wie nachts.
 
+### Hinweise
+
+Wer verwaltet, sieht über der Zeitachse, wenn seit zweieinhalb Tagen kein Lauf fertig wurde, die Handangaben sich nicht kopieren lassen oder das Backup der Fotos zu alt ist. Das Backup macht ein anderes Programm. Picstead kennt davon nur die Zeit einer Datei (`service/backup.py`) und schaut alle zehn Minuten in einem eigenen Thread nach, damit ein hängender Datenspeicher die App nicht aufhält.
+
 ## Hilfe durch einen anderen Rechner
 
 `picstead assist` macht auf einem schnelleren Rechner einen eigenen vollständigen Lauf mit eigenem Index. Danach legt es je Inhalt eine Datei in den Übergabeordner, siehe `nightly/handover.py`: Angaben, Vorschaubilder, Merkmale von Gesichtern und Bildinhalten, Metadaten und umgewandelte Videos.
@@ -178,6 +182,17 @@ Favoriten, Drehungen und der Papierkorb stehen in `changes.db`, die nur der Dien
 Die App zeigt eine Änderung sofort und nimmt sie zurück, wenn sie sich nicht speichern lässt. Die Drehung kommt zu der aus EXIF hinzu, und erst der Browser wendet sie an.
 
 Ist `storage.log_copy` gesetzt, kopiert der Dienst die Datei höchstens einmal je Minute dorthin, sobald sich etwas geändert hat. Er schreibt zuerst eine vollständige Kopie auf dem eigenen Gerät, denn eine Datenbank darf nicht über eine Netzwerkfreigabe benutzt werden. `picstead restore` setzt eine Kopie wieder ein. Hat ein neuer Index andere Bildnummern vergeben, findet es die Bilder über Bereich, Pfad und Fingerabdruck.
+
+### Ein Bild in einem anderen Bereich
+
+`/api/areas` ordnet Bilder einem anderen Bereich zu, zum Beispiel einem privaten, siehe `service/area_changes.py`. Das gilt sofort. Die Datei bleibt liegen, bis der Lauf eines Tages verschieben darf.
+
+- **Der gültige Bereich** steht in den Sichten `dated` und `visible`. Jede Abfrage, die entscheidet, wer ein Bild sieht, muss sie nutzen. `timeline` und `photo` kennen nur den Bereich, in dem die Datei liegt.
+- **Kopien und andere Fassungen** desselben Bilds ziehen mit, sonst bliebe es für andere sichtbar.
+- **Gesichter** verlassen dabei ihre Gruppe. Ein Name, der danach im privaten Bereich entsteht, wirkt so nicht auf den gemeinsamen. Bekannte Namen bleiben auf beiden Seiten.
+- **Alben** gehören zu einem Bereich. Ein Bild fehlt dort, solange es anderswo ist.
+- Jede Person kann nur zwischen ihren eigenen Bereichen wechseln und nur eigene Wechsel rückgängig machen.
+- **Grenze:** Im Ordner auf dem Datenspeicher ist die Datei weiter zu sehen, ebenso ihr Name in Meldungen des Laufs.
 
 ## Schlagwörter
 
@@ -261,6 +276,7 @@ Die Schritte mit einem Modell laufen am Ende und in einem eigenen Prozess, siehe
 - **Kandidaten** haben fast dieselben 64 Bit wie bei den Stapeln und dasselbe Seitenverhältnis. Nennen beide eine Aufnahmezeit aus EXIF, muss sie gleich sein.
 - **Danach entscheidet das Bild selbst:** Die Kacheln dürfen sich an keiner Stelle deutlich unterscheiden. Eine Serie fällt deshalb heraus, weil sich Kamera oder Personen etwas bewegen. Die Grenze ist mit 117 freien Fotos erprobt. Fast einfarbige Bilder lassen sich so nicht beurteilen.
 - **Ergebnisse bleiben gespeichert** (`comparison`), damit der Lauf nur neue Bilder vergleicht, höchstens 10 Minuten pro Nacht.
+- **Vergleichen** zeigt zwei Fassungen nebeneinander (`compare.tsx`). Zoomen und Verschieben gelten für beide. Das geht auch mit zwei ausgewählten Bildern.
 - Die App schlägt vor, die Fassung mit den meisten Bildpunkten zu behalten. `distinct` hält fest, dass jemand auch die anderen behalten will.
 
 ## Aussortieren

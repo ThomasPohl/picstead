@@ -140,6 +140,27 @@ export class Edits {
     };
   }
 
+  /** Moves photos and their copies to another area. */
+  async changeArea(
+    photos: string[],
+    area: string,
+  ): Promise<{ changed: number; undo: () => Promise<void> }> {
+    const done: string[] = [];
+    let changed = 0;
+    const save = (body: { photos: string[]; area: string } | { undo: string }) =>
+      this.enqueue(async (id) => {
+        changed += await api.changeArea({ id, ...body });
+        done.push(id);
+      });
+    for (const part of chunks(photos)) await save({ photos: part, area });
+    return {
+      changed,
+      undo: async () => {
+        for (const id of [...done].reverse()) await save({ undo: id });
+      },
+    };
+  }
+
   /** Replaces the owners of a camera. Returns how to take it back. */
   async changeCamera(camera: string, owners: CameraOwner[]): Promise<() => Promise<void>> {
     let done = "";

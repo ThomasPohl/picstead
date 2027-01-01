@@ -79,6 +79,7 @@ def of_photo(
     rows = snapshot.execute(
         f"""SELECT album.id, album.name FROM {_MEMBERS} AS member
         JOIN {_ALBUMS} AS album ON album.id = member.album
+        JOIN dated ON dated.id = member.photo AND dated.area = album.area
         WHERE member.photo = ? AND album.area IN ({", ".join("?" * len(areas))})
         ORDER BY album.own, album.name""",  # noqa: S608
         (photo, *areas),
@@ -105,12 +106,12 @@ def change(
         if action == "create":
             if known or not photos:
                 raise AlbumError
-            area = photos[0]["area"]
+            area = photos[0]["shown_in"]
         elif known is None or known["area"] not in areas:
             raise LookupError
         else:
             area = known["area"]
-        if any(photo["area"] != area for photo in photos):
+        if any(photo["shown_in"] != area for photo in photos):
             raise AlbumError
         now = datetime.now(UTC).isoformat(timespec="seconds")
         first = (id, now, user, album, area, action, name)

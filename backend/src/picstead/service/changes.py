@@ -5,6 +5,7 @@ be assigned again if the library with its photo numbers is ever lost. The table 
 holds the current values and can be rebuilt from the log at any time.
 """
 
+import json
 import sqlite3
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -292,6 +293,29 @@ MIGRATIONS = (
         PRIMARY KEY (user, theme)
     ) WITHOUT ROWID
     """,
+    """
+    -- Photos in another area, see area_changes.py. The log, and what follows from it.
+    -- "area" is the one where the file lies.
+    CREATE TABLE area_change (
+        number INTEGER PRIMARY KEY AUTOINCREMENT,
+        -- One request may change many photos.
+        id TEXT NOT NULL,
+        made_at TEXT NOT NULL,
+        user TEXT NOT NULL,
+        photo TEXT NOT NULL,
+        area TEXT NOT NULL,
+        path TEXT NOT NULL,
+        sha256 TEXT NOT NULL,
+        target TEXT NOT NULL,
+        UNIQUE (id, photo)
+    );
+    CREATE INDEX area_change_photo ON area_change (photo, number);
+
+    CREATE TABLE photo_area (
+        photo TEXT PRIMARY KEY,
+        area TEXT NOT NULL
+    ) WITHOUT ROWID
+    """,
 )
 
 
@@ -371,46 +395,45 @@ def find_photos(
     snapshot: sqlite3.Connection, areas: Sequence[str], photos: Sequence[str]
 ) -> list[sqlite3.Row]:
     """Like find_photo for many. Unknown ones and those in foreign areas are missing."""
-    wanted = list(dict.fromkeys(photos))
     return snapshot.execute(
-        f"""SELECT photo.id, photo.area, photo.path, timeline.sha256
-        FROM timeline JOIN photo ON photo.id = timeline.id
-        WHERE timeline.id IN ({", ".join("?" * len(wanted))})
+        f"""SELECT photo.id, photo.area, photo.path, timeline.sha256, timeline.area AS shown_in
+        FROM dated AS timeline JOIN photo ON photo.id = timeline.id
+        WHERE timeline.id IN (SELECT value FROM json_each(?))
             AND timeline.area IN ({", ".join("?" * len(areas))})""",  # noqa: S608
-        (*wanted, *areas),
+        (json.dumps(photos), *areas),
     ).fetchall()
 
 
 def find_photo(
     snapshot: sqlite3.Connection, areas: Sequence[str], photo: str
 ) -> sqlite3.Row | None:
-    """What the log needs to know about a photo. None if it is unknown or in a foreign area."""
-    marks = ", ".join("?" * len(areas))
-    row: sqlite3.Row | None = snapshot.execute(
-        f"""SELECT photo.id, photo.area, photo.path, timeline.sha256
-        FROM timeline JOIN photo ON photo.id = timeline.id
-        WHERE timeline.id = ? AND timeline.area IN ({marks})""",  # noqa: S608
-        (photo, *areas),
-    ).fetchone()
-    return row
+    """What the log needs to know about a photo. None if it is unknown or in a foreign area.
+
+    `area` is the one with the file, `shown_in` the one it belongs to in the app.
+    """
+    return next(iter(find_photos(snapshot, areas, [photo])), None)
 
 
 def attach(snapshot: sqlite3.Connection, folder: Path) -> None:
     """Make the current edits available to queries on a snapshot, read-only.
 
     Queries about photos use the view `visible`, which leaves out the trash. The view
-    `dated` contains it. Both know the dates and towns entered by hand.
+    `dated` contains it. Both know the dates, towns and areas chosen by hand. Nothing else
+    may decide who sees a photo, because the table `timeline` only knows where the file lies.
     """
     snapshot.execute("ATTACH ? AS log", (f"{(folder / DATABASE).as_uri()}?mode=ro",))
     snapshot.execute(
         """CREATE TEMP VIEW dated AS
-        SELECT area, coalesce(taken.value, taken_at) AS taken_at, id, sha256, media, color, width,
+        SELECT coalesce(photo_area.area, timeline.area) AS area,
+            coalesce(taken.value, taken_at) AS taken_at, id, sha256, media, color, width,
             height, coalesce(photo_place.town, place) AS place, folders, camera,
             CASE WHEN taken.value IS NULL THEN taken_source ELSE 'hand' END AS taken_source,
-            duration, path, album, live, conflict AND taken.value IS NULL AS conflict,
+            duration, path, CASE WHEN photo_area.area IS NULL THEN album END AS album, live,
+            conflict AND taken.value IS NULL AS conflict,
             estimated AND photo_place.town IS NULL AS estimated, artist
         FROM main.timeline LEFT JOIN log.taken ON taken.photo = timeline.id
-        LEFT JOIN log.photo_place ON photo_place.photo = timeline.id"""
+        LEFT JOIN log.photo_place ON photo_place.photo = timeline.id
+        LEFT JOIN log.photo_area ON photo_area.photo = timeline.id"""
     )
     # Hides the table of the library, which does not know the towns entered by hand.
     snapshot.execute(
@@ -432,7 +455,8 @@ def view_version(snapshot: sqlite3.Connection) -> int:
     row = snapshot.execute(
         """SELECT (SELECT coalesce(max(number), 0) FROM log.change
                 WHERE field IN ('trash', 'cover', 'split', 'distinct'))
-            + (SELECT coalesce(max(number), 0) FROM log.taken_change)"""
+            + (SELECT coalesce(max(number), 0) FROM log.taken_change)
+            + (SELECT coalesce(max(number), 0) FROM log.area_change)"""
     ).fetchone()
     return int(row[0])
 
