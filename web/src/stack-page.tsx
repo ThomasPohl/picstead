@@ -5,6 +5,7 @@ import { count } from "./format";
 import { useLibrary } from "./library-hook";
 import { arrange } from "./search";
 import { Timeline } from "./timeline";
+import { PageHeader } from "./page-header";
 
 const PAGE = "#stapel?foto=";
 
@@ -96,12 +97,7 @@ export function StackPage({ photo, state, onChanged, onError }: Props) {
 
   return (
     <main class="photos" aria-busy={busy || !found}>
-      <header>
-        <h1>{result && !cover ? "Einzelnes Bild" : "Stapel"}</h1>
-        <a class="button" href="#">
-          Fotos
-        </a>
-      </header>
+      <PageHeader title={result && !cover ? "Einzelnes Bild" : "Stapel"} back={["#", "Fotos"]} />
       {found === "missing" && <p class="dim">Dieses Bild gibt es nicht mehr.</p>}
       {result && (
         <p class="dim">

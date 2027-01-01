@@ -7,6 +7,7 @@ import { errorText, localDate } from "./format";
 import { useNotify } from "./notify";
 import { searchAddress } from "./search";
 import { DeliverButtons } from "./share-dialog";
+import { PageHeader } from "./page-header";
 
 const EDGE = 2400;
 const GAP = 16;
@@ -90,12 +91,7 @@ export function CollagePage({ theme, onError }: Props) {
   const search = found && themeSearch(found);
   return (
     <main class="collage" aria-busy={!picture && !problem}>
-      <header>
-        <h1>{found ? themeName(found) : "Collage"}</h1>
-        <a class="button" href="#">
-          Fotos
-        </a>
-      </header>
+      <PageHeader title={found ? themeName(found) : "Collage"} back={["#", "Fotos"]} />
       {problem && (
         <p role="alert" class="warning">
           {problem}

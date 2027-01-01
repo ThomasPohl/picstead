@@ -56,6 +56,15 @@ Der Dienst stellt die Pakete beim Abruf zusammen. Die Version ergibt sich aus de
 
 Die App zeichnet nur die sichtbaren Bilder und bricht Abrufe ab, die nach einem Sprung nicht mehr gebraucht werden.
 
+## Navigation
+
+Vier Reiter, auf dem Handy unten, ab 900 Pixel Breite als Seitenleiste. `web/src/navigation.tsx` ordnet jede Seite einem Reiter zu.
+
+- **Sammlungen** enthält alles, was man ansieht, zum Beispiel Alben und Karte. Eine neue Art braucht nur einen Eintrag in `collections()`.
+- **Aufgaben** enthält alles, was man entscheidet, zum Beispiel doppelte Bilder. Eine neue Art braucht nur einen Eintrag in `tasksIn()`. Die Zahl am Reiter zählt Arten, nicht Bilder, und wird je Lauf einmal geladen, kurz nach der Zeitachse.
+
+Was am Rand des Bildschirms klebt, rechnet den Platz der Navigation über die CSS-Variablen `--below` und `--beside` ein.
+
 ## Ohne Verbindung
 
 Ein Service Worker hält die App und den letzten Stand auf dem Gerät, siehe `web/src/offline.ts`. Ohne VPN oder bei ausgeschaltetem Pi öffnet sich so die Zeitachse mit allem, was das Gerät schon geladen hatte.

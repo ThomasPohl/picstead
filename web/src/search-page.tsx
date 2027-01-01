@@ -12,11 +12,9 @@ import {
 import { useEdits } from "./edits-hook";
 import { count, errorText, number } from "./format";
 import { useLibrary } from "./library-hook";
-import { mapAddress } from "./map-page";
 import { EMPTY, arrange, criteriaOf, parameters, searchAddress } from "./search";
 import { AlbumTools } from "./selection";
-import { CAMERAS } from "./cameras-page";
-import { METERS } from "./meters-page";
+import { AccountLink, PageHeader } from "./page-header";
 import { PEOPLE, PersonTools } from "./people-page";
 import { period } from "./trip-names";
 import { Timeline } from "./timeline";
@@ -57,6 +55,13 @@ export function Search({ overview, onOutdated, onError }: Props) {
     if (!wanted) input.current?.focus();
   }, []);
 
+  // The navigation leads here as well, and starts anew. The page itself changes the address silently.
+  useEffect(() => {
+    const update = () => setCriteria((old) => criteriaOf(location.hash) ?? old);
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
+
   useEffect(() => {
     history.replaceState(history.state, "", wanted ? `${searchAddress()}?${wanted}` : searchAddress());
     setProblem("");
@@ -83,12 +88,16 @@ export function Search({ overview, onOutdated, onError }: Props) {
 
   return (
     <main class="photos search">
-      <header>
-        <h1>{criteria.album ? (album?.name ?? "Album") : criteria.person || "Suche"}</h1>
-        <a class="button" href={criteria.album ? ALBUMS : "#"}>
-          {criteria.album ? "Alben" : "Fotos"}
-        </a>
-      </header>
+      <PageHeader
+        title={criteria.album ? (album?.name ?? "Album") : criteria.person || "Suche"}
+        {...(criteria.album
+          ? { back: [ALBUMS, "Alben"] }
+          : criteria.person
+            ? { back: [PEOPLE, "Personen"] }
+            : {})}
+      >
+        {!criteria.album && !criteria.person && <AccountLink user={overview.user} />}
+      </PageHeader>
       <form
         role="search"
         onSubmit={(event) => {
@@ -148,7 +157,6 @@ export function Search({ overview, onOutdated, onError }: Props) {
       {!wanted && suggestions && (
         <Suggestions
           overview={overview}
-          cameras={suggestions.cameras}
           contents={suggestions.contents}
           places={suggestions.places}
           tags={suggestions.tags}
@@ -328,7 +336,6 @@ function useSuggestions(state: string, onError: (error: unknown) => void) {
 
 interface SuggestionsProps {
   overview: Overview;
-  cameras: string[];
   contents: string[];
   places: string[];
   tags: string[];
@@ -339,7 +346,7 @@ interface SuggestionsProps {
   onUnknown: (unknown: Criteria["unknown"]) => void;
 }
 
-function Suggestions({ overview, cameras, contents, places, tags, people, onTag, onPerson, onPick, onUnknown }: SuggestionsProps) {
+function Suggestions({ overview, contents, places, tags, people, onTag, onPerson, onPick, onUnknown }: SuggestionsProps) {
   const months = overview.months.map(([month]) => month);
   const dated = months.filter((month) => month !== UNDATED);
   const years = [...new Set(dated.map((month) => month.slice(0, 4)))];
@@ -369,30 +376,6 @@ function Suggestions({ overview, cameras, contents, places, tags, people, onTag,
       )}
       <Chips title="Schlagwörter" names={tags} onPick={onTag} />
       <Chips title="Zu sehen" names={contents} onPick={onPick} />
-      {places.length > 0 && (
-        <section class="chips">
-          <h2>Karte</h2>
-          <a class="button" href={mapAddress()}>
-            Auf der Karte zeigen
-          </a>
-        </section>
-      )}
-      {cameras.length > 0 && (
-        <section class="chips">
-          <h2>Kameras</h2>
-          <a class="button" href={CAMERAS}>
-            Wer hat fotografiert?
-          </a>
-        </section>
-      )}
-      {overview.meters && (
-        <section class="chips">
-          <h2>Zähler</h2>
-          <a class="button" href={METERS}>
-            Zählerstände
-          </a>
-        </section>
-      )}
       <Chips title="Orte" names={places} onPick={onPick} />
       <Chips title="Jahre" names={years} onPick={onPick} />
       <p class="dim">

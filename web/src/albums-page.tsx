@@ -5,6 +5,7 @@ import { count, errorText, takenAt } from "./format";
 import { EMPTY, searchAddress } from "./search";
 import { Trips } from "./trips";
 import { useTiles } from "./tiles-hook";
+import { PageHeader } from "./page-header";
 
 export const ALBUMS = "#alben";
 /** With fewer albums there is no need to search for one. */
@@ -55,12 +56,7 @@ export function AlbumsPage({ overview, onError }: Props) {
 
   return (
     <main class="photos albums" aria-busy={run !== undefined && !loaded && !problem}>
-      <header>
-        <h1>Alben</h1>
-        <a class="button" href="#">
-          Fotos
-        </a>
-      </header>
+      <PageHeader title="Alben" back={["#sammlungen", "Sammlungen"]} />
       {albums.length > MANY && (
         <form role="search" onSubmit={(event) => event.preventDefault()}>
           <input

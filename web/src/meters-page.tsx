@@ -21,6 +21,7 @@ import { useNotify } from "./notify";
 import { Dialog } from "./selection";
 import { stackAddress } from "./stack-page";
 import { useTiles } from "./tiles-hook";
+import { PageHeader } from "./page-header";
 
 export const METERS = "#zaehler";
 const FIRST = 6;
@@ -109,12 +110,7 @@ export function MetersPage({ state, onChanged, onError }: Props) {
 
   return (
     <main class="photos meters" aria-busy={state !== undefined && !found && !problem}>
-      <header>
-        <h1>Zähler</h1>
-        <a class="button" href="#suche">
-          Suche
-        </a>
-      </header>
+      <PageHeader title="Zähler" back={["#sammlungen", "Sammlungen"]} />
       {problem && (
         <p role="status" class="warning">
           {problem}

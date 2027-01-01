@@ -24,7 +24,8 @@ import { SelectionBar } from "./selection";
 import { Viewer } from "./viewer";
 
 const COLUMNS = { narrow: [2, 3, 5, 8], wide: [4, 6, 9, 12] };
-const WIDE = 900;
+/** Width of the timeline itself, without the navigation next to it */
+const WIDE = 660;
 const STORAGE_KEY = "picstead-zoom";
 /** Loading follows the scroll position with this delay in milliseconds. */
 const LOAD_DELAY = 80;

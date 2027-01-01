@@ -6,6 +6,7 @@ import { count, errorText, number } from "./format";
 import { useNotify } from "./notify";
 import { EMPTY, searchAddress } from "./search";
 import { Dialog, NameForm } from "./selection";
+import { PageHeader } from "./page-header";
 
 export const PEOPLE = "#personen";
 /** Where the page was when a person was opened, for the way back */
@@ -59,12 +60,7 @@ export function PeoplePage({ state, onError }: Props) {
   const groups = found?.groups ?? [];
   return (
     <main class="photos albums people" aria-busy={state !== undefined && !loaded && !problem}>
-      <header>
-        <h1>Personen</h1>
-        <a class="button" href="#">
-          Fotos
-        </a>
-      </header>
+      <PageHeader title="Personen" back={["#sammlungen", "Sammlungen"]} />
       <p role="status" class={problem ? "warning" : "dim"}>
         {problem || (loaded && !people.length && !groups.length && nobody(found))}
       </p>
