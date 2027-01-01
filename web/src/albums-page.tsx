@@ -3,6 +3,7 @@ import { type Album, ApiError, type Overview, api } from "./api";
 import { useEdits } from "./edits-hook";
 import { count, errorText, takenAt } from "./format";
 import { EMPTY, searchAddress } from "./search";
+import { Trips } from "./trips";
 import { useTiles } from "./tiles-hook";
 
 export const ALBUMS = "#alben";
@@ -75,6 +76,7 @@ export function AlbumsPage({ overview, onError }: Props) {
       <p role="status" class={problem ? "warning" : "dim"}>
         {problem || (loaded && !shown.length && (albums.length ? "Kein Album gefunden." : NONE))}
       </p>
+      {loaded && !name && <Trips state={run} areas={areas} onError={onError} />}
       {groups(shown).map(([title, list]) => (
         <section key={title}>
           <h2>{title}</h2>

@@ -1,10 +1,11 @@
-"""Command line: `picstead serve`, `run`, `models`, `user`, `restore` and `testdata`."""
+"""Command line: `picstead serve`, `run`, `assist`, `models`, `user`, `restore` and `testdata`."""
 
 import argparse
 import getpass
 import logging
 import os
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 from picstead.config import ConfigError, load_config, normalize_user
@@ -24,6 +25,10 @@ def _parser() -> argparse.ArgumentParser:
         "--accept-missing", action="store_true", help="continue although many photos are gone"
     )
 
+    assist = commands.add_parser("assist", help="do heavy work in advance for another device")
+    assist.add_argument("--max-minutes", type=float, help="stop reading new files after this time")
+    assist.add_argument("--again", action="store_true", help="hand over all results once more")
+
     commands.add_parser("models", help="download the models for people and contents")
 
     user = commands.add_parser("user", help="manage accounts")
@@ -31,6 +36,9 @@ def _parser() -> argparse.ArgumentParser:
     actions.add_parser("list")
     for action in ("add", "password", "remove"):
         actions.add_parser(action).add_argument("name")
+    admin = actions.add_parser("admin", help="let an account manage Picstead in the web app")
+    admin.add_argument("name")
+    admin.add_argument("--off", action="store_true", help="take this right away again")
 
     restore = commands.add_parser("restore", help="put a copy of the change log back in place")
     restore.add_argument("copy", type=Path, help="file such as changes-2027-08-14.db")
@@ -54,6 +62,8 @@ def main(arguments: list[str] | None = None) -> int:
                 return _serve(options)
             case "run":
                 return _run(options)
+            case "assist":
+                return _assist(options)
             case "models":
                 return _models(options)
             case "user":
@@ -96,6 +106,28 @@ def _run(options: argparse.Namespace) -> int:
     return 1 if state == "failed" else 0
 
 
+def _assist(options: argparse.Namespace) -> int:
+    from picstead.nightly.handover import hand_over
+    from picstead.nightly.run import RunError, run
+
+    config = load_config(options.config)
+    if not config.helper:
+        return _fail("First set folder in [helper] of the configuration")
+    if config.helper.only:
+        return _fail("helper.only is for the other device, not for this one")
+    if not config.helper.folder.is_dir():
+        return _fail(f"{config.helper.folder} is not available")
+    try:
+        # Photos may come and go here. Only the other device needs to be careful about that.
+        alone = replace(config, helper=None)
+        run(alone, max_minutes=options.max_minutes, accept_missing=True)
+        new = hand_over(config, again=options.again)
+    except (RunError, OSError) as error:
+        return _fail(error)
+    print(f"Handed over the results for {new} files.")
+    return 0
+
+
 def _models(options: argparse.Namespace) -> int:
     from picstead.nightly import contents, faces
     from picstead.nightly.models import ModelError, download
@@ -117,24 +149,36 @@ def _models(options: argparse.Namespace) -> int:
 
 
 def _user(options: argparse.Namespace) -> int:
+    from picstead.areas import AreaStore
     from picstead.service import accounts
 
     config = load_config(options.config)
+    store = AreaStore(config)
     connection = accounts.open_accounts(config.service_dir)
     try:
         if options.action == "list":
-            print("\n".join(accounts.list_users(connection)))
+            for row in accounts.all_accounts(connection):
+                print(row["name"] + (" (admin)" if row["admin"] else ""))
+        elif options.action == "admin":
+            accounts.set_admin(connection, options.name, not options.off)
         elif options.action == "remove":
             accounts.remove_user(connection, options.name)
+            store.forget_user(options.name)
         else:
             password = getpass.getpass("Password: ")
             if password != getpass.getpass("Repeat password: "):
                 return _fail("The passwords differ")
-            change = accounts.add_user if options.action == "add" else accounts.set_password
-            change(connection, options.name, password)
-            if not config.areas_for(options.name):
-                name = normalize_user(options.name)
-                print(f"Note: {name} is not a member of any area in the configuration yet.")
+            name = normalize_user(options.name)
+            if options.action == "add":
+                # Whoever sets Picstead up creates the first account.
+                first = not accounts.list_users(connection)
+                accounts.add_user(connection, name, password, admin=first)
+                if first:
+                    print(f"{name} can manage Picstead in the web app.")
+            else:
+                accounts.set_password(connection, name, password)
+            if not store.for_user(name):
+                print(f"Note: {name} is not a member of any area yet.")
     except accounts.AccountError as error:
         return _fail(error)
     finally:

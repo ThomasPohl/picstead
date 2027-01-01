@@ -17,6 +17,7 @@ import { EMPTY, arrange, criteriaOf, parameters, searchAddress } from "./search"
 import { AlbumTools } from "./selection";
 import { CAMERAS } from "./cameras-page";
 import { PEOPLE, PersonTools } from "./people-page";
+import { period } from "./trip-names";
 import { Timeline } from "./timeline";
 
 /** Waits for a pause while typing. */
@@ -120,6 +121,14 @@ export function Search({ overview, onOutdated, onError }: Props) {
         <p class="part">
           <span>Nur Bilder aus dem Kartenausschnitt</span>
           <button type="button" onClick={() => change({ box: "" })}>
+            Aufheben
+          </button>
+        </p>
+      )}
+      {criteria.first && criteria.last && (
+        <p class="part">
+          <span>{period(criteria.first, criteria.last)}</span>
+          <button type="button" onClick={() => change({ first: "", last: "" })}>
             Aufheben
           </button>
         </p>

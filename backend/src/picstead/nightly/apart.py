@@ -11,7 +11,9 @@ from contextlib import closing
 
 from picstead.config import Config
 from picstead.library import open_library
+from picstead.nightly.progress import progress
 from picstead.previews import PreviewStore
+from picstead.run_status import RunLog
 
 log = logging.getLogger(__name__)
 
@@ -23,7 +25,7 @@ _SPARE_SECONDS = 30 * 60
 
 def call(step: Step, config: Config, minutes: int, deadline: float | None) -> None:
     context = multiprocessing.get_context("spawn")
-    process = context.Process(target=work, args=(step, config, deadline), daemon=True)
+    process = context.Process(target=work, args=(step, config, deadline, True), daemon=True)
     process.start()
     process.join(minutes * 60 + _SPARE_SECONDS)
     if process.is_alive():
@@ -34,7 +36,10 @@ def call(step: Step, config: Config, minutes: int, deadline: float | None) -> No
     process.close()
 
 
-def work(step: Step, config: Config, deadline: float | None) -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+def work(step: Step, config: Config, deadline: float | None, apart: bool = False) -> None:
+    if apart:
+        logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+        logging.getLogger("picstead").addHandler(RunLog(config.library_dir, config.areas))
+        progress.open(config.library_dir)
     with closing(open_library(config.library_dir)) as connection:
         step(connection, config, PreviewStore(config.library_dir), deadline)

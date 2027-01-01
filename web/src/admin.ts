@@ -1,0 +1,72 @@
+/** Texts for managing Picstead */
+
+import { ApiError, type RunState } from "./api";
+import { dateTime, errorText, number } from "./format";
+
+const PROBLEMS: Record<string, string> = {
+  locked: "Bitte gib oben dein Passwort noch einmal ein.",
+  password: "Das Passwort stimmt nicht.",
+  exists: "Diesen Namen gibt es schon.",
+  account: "Der Name oder das Passwort ist nicht erlaubt. Ein Passwort braucht 10 Zeichen.",
+  self: "Das geht nicht mit dem eigenen Konto.",
+  member: "Eine ausgewählte Person gibt es nicht mehr.",
+  foreign: "Nur die Personen, die den Speicherort sehen, können ihn ändern.",
+  outside: "Dieser Ordner ist nicht für Bilder freigegeben.",
+  overlap: "Der Ordner überschneidet sich mit einem anderen Speicherort.",
+  own: "Diesen Ordner benutzt Picstead selbst.",
+  missing: "Der Ordner ist gerade nicht erreichbar.",
+  unknown: "Das gibt es nicht mehr. Bitte lade die Seite neu.",
+  running: "Es läuft schon ein Lauf.",
+  fixed: "Das lässt die Konfigurationsdatei nicht zu.",
+};
+
+export function problemText(error: unknown): string {
+  return (error instanceof ApiError && PROBLEMS[error.code]) || errorText(error);
+}
+
+export const CHANGES: Record<string, string> = {
+  "user-add": "Benutzer angelegt",
+  "user-remove": "Benutzer gelöscht",
+  password: "Passwort neu gesetzt",
+  "admin-on": "Verwaltung erlaubt",
+  "admin-off": "Verwaltung entzogen",
+  "area-add": "Speicherort hinzugefügt",
+  "area-change": "Speicherort geändert",
+  "area-remove": "Speicherort entfernt",
+  run: "Lauf angefordert",
+};
+
+const STEPS: Record<string, string> = {
+  list: "Sucht neue Dateien",
+  read: "Liest Dateien ein",
+  sort: "Ordnet Orte und Daten zu",
+  compare: "Vergleicht ähnliche Bilder",
+  versions: "Vergleicht ähnliche Bilder",
+  sharpness: "Prüft die Schärfe",
+  metadata: "Liest Metadaten",
+  faces: "Sucht Gesichter",
+  contents: "Erkennt Bildinhalte",
+  videos: "Wandelt Videos um",
+  "hand-over": "Übergibt Ergebnisse",
+};
+
+export function progressText(running: NonNullable<RunState["running"]>): string {
+  const step = STEPS[running.step ?? ""] ?? "Bereitet sich vor";
+  const where = running.area ? ` in ${running.area}` : "";
+  const how = running.total
+    ? `: ${number.format(running.done ?? 0)} von ${number.format(running.total)}`
+    : "";
+  return `Lauf aktiv. ${step}${where}${how}`;
+}
+
+export function runText(run: RunState["runs"][number]): string {
+  const when = dateTime(run.finished_at);
+  switch (run.state) {
+    case "ok":
+      return `${when}: vollständig`;
+    case "partial":
+      return `${when}: einige Dateien folgen beim nächsten Lauf`;
+    case "failed":
+      return `${when}: mit Problemen, siehe Protokoll`;
+  }
+}

@@ -2,7 +2,7 @@
 
 Picstead zeigt die eigene Fotosammlung im Browser und auf dem Handy, ohne sie aus der Hand zu geben. Die Originale bleiben auf dem eigenen Datenspeicher. Ein nächtlicher Lauf liest sie ein, ein kleiner Dienst liefert die Web-App aus. Beides ist für sparsame Geräte wie einen Raspberry Pi gedacht und läuft auch unter Windows.
 
-**Stand:** Früher Prototyp. Anmeldung, nächtlicher Lauf, Zeitachse, Großansicht, Videos, Live Photos, die Suche nach Datum, Ort und Ordnername, Filter, Favoriten, Schlagwörter, die Suche nach Personen und Bildinhalten, die Zuordnung von Kameras zu Personen, Drehen, Alben aus Ordnernamen und von Hand, das Festlegen von Aufnahmedatum und Ort, das Teilen und Herunterladen, eine Weltkarte, Stapel ähnlicher Bilder, Rückblicke auf frühere Jahre, das Ausblenden exakter Duplikate und kleinerer Fassungen und Vorschläge zum Aussortieren von Screenshots und unscharfen Bildern funktionieren. Picstead liest die Originale nur und verändert sie nicht.
+**Stand:** Früher Prototyp. Anmeldung, nächtlicher Lauf, Zeitachse, Großansicht, Videos, Live Photos, die Suche nach Datum, Ort und Ordnername, Filter, Favoriten, Schlagwörter, die Suche nach Personen und Bildinhalten, die Zuordnung von Kameras zu Personen, Drehen, Alben aus Ordnernamen und von Hand, das Festlegen von Aufnahmedatum und Ort, das Teilen und Herunterladen, eine Weltkarte, Stapel ähnlicher Bilder, Albumvorschläge für erkannte Reisen, Rückblicke auf frühere Jahre, täglich wechselnde Collagen, das Ausblenden exakter Duplikate und kleinerer Fassungen und Vorschläge zum Aussortieren von Screenshots und unscharfen Bildern funktionieren. Benutzer, Speicherorte und Läufe lassen sich in der App verwalten. Wer möchte, gibt KI-Programmen im Heimnetz lesenden Zugang über [MCP](docs/raspberry-pi.md#ki-programme-anbinden-mcp). Picstead liest die Originale nur und verändert sie nicht.
 
 ## Ausprobieren
 
@@ -38,8 +38,9 @@ Der Dienst ist nur auf dem eigenen Gerät erreichbar. Für andere Geräte im Hei
 | --- | --- |
 | `picstead run` | Alle Bereiche einmal einlesen. Mit `--max-minutes 120` hört der Lauf rechtzeitig auf und macht beim nächsten Mal weiter. |
 | `picstead serve` | Den Dienst starten |
+| `picstead assist` | Auf einem schnelleren Rechner die aufwendigen Schritte vorab erledigen, siehe [Anleitung](docs/raspberry-pi.md#aufwendige-schritte-auslagern) |
 | `picstead models` | Die Modelle für die Suche nach Personen und Bildinhalten laden, siehe [Anleitung](docs/raspberry-pi.md#personen-und-bildinhalte-finden) |
-| `picstead user add NAME` | Konto anlegen, ebenso `list`, `password` und `remove` |
+| `picstead user add NAME` | Konto anlegen, ebenso `list`, `password`, `remove` und `admin`, das die Verwaltung in der App erlaubt |
 | `picstead testdata ORDNER` | Künstliche Testbilder erzeugen |
 
 Nach einem Update zeigt die App erst wieder Bilder, wenn `picstead run` einmal gelaufen ist.

@@ -1,0 +1,10 @@
+[Unit]
+Description=Picstead: Lauf beginnen, wenn jemand in der App "Jetzt einlesen" wählt
+
+# Der Dienst darf selbst nichts starten. Er ändert nur diese Datei.
+[Path]
+PathChanged=/var/lib/picstead/settings/run-request
+Unit=picstead-run.service
+
+[Install]
+WantedBy=multi-user.target

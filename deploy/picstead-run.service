@@ -2,6 +2,9 @@
 Description=Picstead: neue Bilder einlesen
 # Ohne die Fotos beginnt der Lauf nicht. Eine getrennte Freigabe verbindet er vorher.
 RequiresMountsFor=/var/lib/picstead /mnt/fotos
+# Nur vorhanden, wenn ein anderer Rechner hilft. Ohne ihn macht der Lauf alles selbst.
+Wants=mnt-uebergabe.mount
+After=mnt-uebergabe.mount
 
 [Service]
 Type=oneshot

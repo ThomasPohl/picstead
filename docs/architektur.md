@@ -106,6 +106,35 @@ Eine Schätzung ist in der App als „vermutlich“ gekennzeichnet, erscheint ni
 
 Zur Auswahl stehen alle 235.000 Orte aus GeoNames. Der Lauf schreibt sie einmal nach `towns.db`, damit der Dienst die Ortsdaten nicht laden muss. Haben mehrere Orte eines Landes denselben Namen, nennt die App eine große Stadt in der Nähe. Die Sicherung der Handangaben enthält die verwendeten Orte selbst.
 
+## Verwaltung
+
+Die Routen stehen in `service/admin.py`, die Seite in `web/src/admin-page.tsx`.
+
+- **Recht und Passwort.** Nur Konten mit `admin` kommen heran. Jede Änderung braucht zusätzlich das Passwort, das 15 Minuten lang gilt. Das eigene Konto kann sich das Recht nicht nehmen, so bleibt immer jemand übrig.
+- **Speicherorte** liegen in `settings/areas.json`, siehe `picstead/areas.py`. Nur der Dienst schreibt die Datei. Der Lauf liest sie und prüft noch einmal, ob jeder Ordner in der Konfiguration oder unterhalb von `photo_roots` steht. Ist sie beschädigt, hören beide auf, statt zu den alten Mitgliedern zurückzukehren.
+- **Nur Mitglieder ändern einen Bereich.** Entfernte Bereiche bleiben in der Datei. So bekommt ein Ordner seine alte Kennung zurück, und niemand holt sich den entfernten privaten Ordner einer anderen Person.
+- **Stand und Protokoll** schreibt der Lauf nach `progress.json` und `run-log.jsonl`, siehe `run_status.py`. Ob er noch lebt, zeigt seine Sperre. Jede Meldung trägt die Bereiche, deren Pfade sie nennt. Wer nicht dazugehört, sieht nur, dass es eine Meldung gab.
+- **„Jetzt einlesen“** ändert nur die Datei `settings/run-request`. Den Lauf startet systemd über `picstead-run.path`, mit denselben Grenzen wie nachts.
+
+## Hilfe durch einen anderen Rechner
+
+`picstead assist` macht auf einem schnelleren Rechner einen eigenen vollständigen Lauf mit eigenem Index. Danach legt es je Inhalt eine Datei in den Übergabeordner, siehe `nightly/handover.py`: Angaben, Vorschaubilder, Merkmale von Gesichtern und Bildinhalten, Metadaten und umgewandelte Videos.
+
+- **Der Lauf auf dem Gerät bleibt zuständig.** Er liest jedes Original weiterhin selbst und bildet den Fingerabdruck. Nur unter genau diesem Fingerabdruck sucht er ein Ergebnis. Fehlt es, rechnet er selbst.
+- **Ergebnisse sind fremde Eingaben.** Bilder öffnet der getrennte Bildprozess, und nur als JPEG in der erwarteten Größe. Zahlen, Datumsangaben und Merkmale müssen plausibel sein. Sonst verwirft der Lauf die Datei und rechnet selbst.
+- **Version und Modell müssen übereinstimmen.** Nach einem Update auf nur einem der Geräte bleiben die Ergebnisse liegen.
+- Der Übergabeordner ist für den Lauf schreibgeschützt. Der andere Rechner räumt seine Dateien nach 30 Tagen auf.
+
+## Schnittstelle für KI-Programme
+
+`/mcp` spricht das [Model Context Protocol](https://modelcontextprotocol.io/specification/2026-07-28) in der Fassung vom 28. Juli 2026 und in den älteren ab März 2025. Das Protokoll steht in `service/mcp.py`, die vier Abfragen in `service/mcp_tools.py`.
+
+- **Ab Werk aus.** Ohne `[mcp]` antwortet der Dienst mit 404.
+- **Nur aus dem Heimnetz.** Geprüft wird die Adresse, die der Proxy auf demselben Gerät gesehen hat. Anfragen von Webseiten fremder Herkunft lehnt der Dienst ab.
+- **Je Programm ein Schlüssel,** siehe `service/ai_access.py`. Gespeichert ist nur sein Fingerabdruck. Er gilt für ausgewählte Bereiche und endet, wenn jemand ihn widerruft oder das Passwort ändert. Die Anmeldung im Browser gilt hier nicht.
+- **Nur lesen, nur Angaben.** Bilder, Koordinaten, Dateinamen und Namen von Personen kommen in keiner Antwort vor. Wer einen Namen kennt, kann danach suchen.
+- **Protokoll:** Die letzten 500 Abfragen je Schlüssel bleiben gespeichert, die App zeigt 50.
+
 ## Suche
 
 `/api/search?q=` liefert die Treffer in derselben Form wie ein Jahr, höchstens die neuesten 10.000. `/api/tiles/{lauf}?ids=` liefert dazu Pakete mit bis zu 100 Kacheln. In der App stellt `search.ts` die Treffer wie eine kleine Bibliothek dar. Zeitachse und Großansicht sind deshalb dieselben wie bei allen Fotos.
@@ -125,6 +154,16 @@ Alben entstehen aus Ordnern, siehe `picstead/albums.py`. Aus `20270802_Urlaub_Ha
 - Die App öffnet ein Album als Suche mit `album=`. Titelbild ist ein Favorit, sonst das erste Bild.
 - **Eigene Alben** stehen in `changes.db`: `album_change` ist das Protokoll, `own_album` und `own_album_photo` folgen daraus. Ein eigenes Album gehört zu dem Bereich seiner Bilder. Alle, die den Bereich sehen, können es ändern. Dateien bleiben, wo sie sind.
 - `/api/changes/many` ändert bis zu 500 ausgewählte Bilder auf einmal, entweder alle oder keines. Weil jemand die Bilder ausgewählt hat, darf dabei auch die letzte Kopie in den Papierkorb. Bei einem Stapel in der Zeitachse schickt die App für Album und Papierkorb alle seine Bilder.
+
+## Reisen
+
+`/api/trips` schlägt Alben für Reisen vor, auch für solche mit mehreren Orten, siehe `service/trips.py`.
+
+- **Zuhause** sind je Jahr die Gegenden mit Bildern aus den meisten Wochen, dazu weitere mit mindestens acht Wochen, etwa bei den Großeltern. Ein Umzug stört deshalb nicht. Ohne mindestens vier Wochen mit Ortsangabe gibt es keine Vorschläge.
+- **Eine Reise** beginnt mit dem ersten Bild weiter als 60 km entfernt und endet mit dem ersten wieder daheim oder nach zwei Tagen ohne Ortsangabe, auf weiten Reisen nach vier. Seetage beenden sie also nicht. Sie braucht zehn Bilder an mindestens zwei Tagen.
+- **Stationen** sind Orte mit mindestens drei Bildern. Orte im Umkreis von 15 km zählen als eine. Liegen mindestens drei weit auseinander und gibt es Bilder fernab jedes Ortes, schlägt die App „Kreuzfahrt“ als Namen vor. Das ist nur eine Vermutung.
+- **Gesendete Bilder** ohne Kamera und ohne Ort bleiben außen vor, ebenso Bilder von daheim.
+- Gibt es schon ein Album mit weitgehend denselben Bildern, erscheint kein Vorschlag. Eine Ablehnung gilt für alle im Bereich und steht in `changes.db`.
 
 ## Änderungen von Hand
 
@@ -252,6 +291,16 @@ Die Karte braucht keinen Kartendienst. Niemand außerhalb erfährt also, wo Foto
 ## An diesem Tag
 
 `/api/memories?today=` nennt für jedes frühere Jahr ein Bild vom selben Kalendertag, Favoriten zuerst. Das Datum schickt die App, weil ihre Zeitzone zählt. Bilder ohne Datum bleiben außen vor.
+
+## Collagen und Rückblicke
+
+`/api/highlights?today=` nennt dazu bis zu vier weitere Vorschläge, siehe `service/highlights.py`.
+
+- **Reisen** erscheinen in späteren Jahren zur selben Zeit, mit vier Tagen Spielraum.
+- **Collagen** gibt es zu Personen, ausgewählten Bildinhalten, demselben Monat und den Favoriten früherer Jahre. Ein Thema braucht zwölf Bilder. Screenshots, unscharfe Bilder und doppelte Dateien bleiben außen vor.
+- **Der Zufall** hängt nur von Tag und Thema ab. Die Vorschläge bleiben also einen Tag gleich, ohne dass der Dienst sie speichert.
+- **Die App zeichnet** die Collage selbst auf eine Leinwand. Erst beim Teilen oder Herunterladen entsteht eine Datei, und die liegt auf dem Gerät.
+- „Nicht mehr vorschlagen“ gilt je Konto und lässt sich unter „Konto“ zurücknehmen.
 
 ## Was noch fehlt
 

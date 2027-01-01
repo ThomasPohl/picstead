@@ -1278,3 +1278,134 @@ span.face,
 .sheet th {
   color: #a9b4b4;
 }
+
+/* Managing Picstead */
+li.edited {
+  flex-wrap: wrap;
+  padding-block: 8px;
+}
+
+li > form {
+  flex-basis: 100%;
+}
+
+.actions,
+.question {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.actions {
+  margin-top: 12px;
+}
+
+.question > span {
+  flex-basis: 100%;
+}
+
+.path {
+  overflow-wrap: anywhere;
+}
+
+progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+
+.log {
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.entry {
+  display: block;
+  padding-block: 4px;
+  overflow-wrap: anywhere;
+}
+
+.folders {
+  margin-block: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.folders .bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.folders .chosen {
+  margin-left: auto;
+}
+
+.folders ul {
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.folders .plain {
+  width: 100%;
+  background: none;
+  text-align: left;
+}
+
+/* Suggested trips */
+.trip {
+  margin: 8px 0 20px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+
+.trip p {
+  margin: 10px 0 0;
+}
+
+.covers {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 3px;
+  max-width: 480px;
+  overflow: hidden;
+  border-radius: 12px;
+}
+
+.covers span {
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: var(--soft);
+}
+
+/* Collages */
+.memories .four {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  height: 100%;
+}
+
+.memories .four img {
+  min-height: 0;
+}
+
+.memories small {
+  display: block;
+}
+
+.collage .picture {
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--soft);
+}
+
+.collage .picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

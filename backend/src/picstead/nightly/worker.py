@@ -4,17 +4,25 @@ A broken or malicious image can crash or hang a decoder. Here it only takes down
 the worker, which is then replaced, and the run continues with the next image.
 """
 
+import logging
 import multiprocessing
 from collections.abc import Callable
 from pathlib import Path
 from types import TracebackType
-from typing import Any, Protocol, Self
+from typing import Any, Protocol, Self, cast
 
 from picstead.nightly.analyzer import Facts, analyze
 from picstead.nightly.details import Entry, details
+from picstead.nightly.handover import read_bundle
+
+log = logging.getLogger(__name__)
 
 _START_SECONDS = 60
-_TASKS: dict[str, Callable[[Path], Any]] = {"analyze": analyze, "details": details}
+_TASKS: dict[str, Callable[[Path], Any]] = {
+    "analyze": analyze,
+    "details": details,
+    "bundle": read_bundle,
+}
 
 
 class Channel(Protocol):
@@ -33,7 +41,12 @@ def _serve(connection: Channel) -> None:
             task, path = connection.recv()
         except (EOFError, KeyboardInterrupt):
             return
-        connection.send(_TASKS[task](path))
+        try:
+            answer = _TASKS[task](path)
+        except Exception as error:
+            # Only bundles get here. The name is enough, as with a crash.
+            answer = type(error).__name__
+        connection.send(answer)
 
 
 class ImageWorker:
@@ -61,6 +74,14 @@ class ImageWorker:
         """All metadata of an image, or nothing if it is too broken to read"""
         answer = self._ask("details", path)
         return [] if isinstance(answer, str) else answer
+
+    def bundle(self, path: Path) -> Facts | None:
+        """What a helper found out, or nothing if it is not usable"""
+        answer = self._ask("bundle", path)
+        if isinstance(answer, str):
+            log.warning("Result %s of the helper is not usable: %s", path.stem[:12], answer)
+            return None
+        return cast("Facts | None", answer)
 
     def _ask(self, task: str, path: Path) -> Any:
         """The answer, or the name of a problem"""

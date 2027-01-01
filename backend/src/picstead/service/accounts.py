@@ -38,6 +38,39 @@ MIGRATIONS = (
         last_seen TEXT NOT NULL
     ) WITHOUT ROWID
     """,
+    """
+    -- Access for AI programs, see ai_access.py.
+    CREATE TABLE access (
+        id TEXT PRIMARY KEY,
+        token_hash BLOB NOT NULL UNIQUE,
+        user TEXT NOT NULL REFERENCES user (name) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        -- A JSON list of area ids
+        areas TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        last_used TEXT
+    ) WITHOUT ROWID;
+    CREATE TABLE access_use (
+        number INTEGER PRIMARY KEY AUTOINCREMENT,
+        access TEXT NOT NULL REFERENCES access (id) ON DELETE CASCADE,
+        used_at TEXT NOT NULL,
+        tool TEXT NOT NULL,
+        arguments TEXT NOT NULL,
+        photos INTEGER NOT NULL
+    );
+    CREATE INDEX access_use_access ON access_use (access, number)
+    """,
+    """
+    -- Who may manage accounts and areas in the app, see admin.py.
+    ALTER TABLE user ADD COLUMN admin INTEGER NOT NULL DEFAULT 0;
+    CREATE TABLE admin_log (
+        number INTEGER PRIMARY KEY AUTOINCREMENT,
+        at TEXT NOT NULL,
+        user TEXT NOT NULL,
+        action TEXT NOT NULL,
+        detail TEXT NOT NULL
+    )
+    """,
 )
 
 
@@ -49,6 +82,7 @@ class AccountError(Exception):
 class Session:
     id: str
     user: str
+    admin: bool = False
 
 
 def open_accounts(folder: Path) -> sqlite3.Connection:
@@ -81,22 +115,24 @@ def _check_password(password: str) -> None:
         )
 
 
-def add_user(connection: sqlite3.Connection, name: str, password: str) -> None:
+def add_user(
+    connection: sqlite3.Connection, name: str, password: str, *, admin: bool = False
+) -> None:
     name = normalize_user(name)
     if not name or not name.isprintable() or len(name) > 50:
         raise AccountError("The user name must have between 1 and 50 visible characters")
     _check_password(password)
     try:
         connection.execute(
-            "INSERT INTO user (name, password, created_at) VALUES (?, ?, ?)",
-            (name, hash_password(password), _now().isoformat()),
+            "INSERT INTO user (name, password, created_at, admin) VALUES (?, ?, ?, ?)",
+            (name, hash_password(password), _now().isoformat(), admin),
         )
     except sqlite3.IntegrityError as error:
         raise AccountError(f"User {name} already exists") from error
 
 
 def set_password(connection: sqlite3.Connection, name: str, password: str) -> None:
-    """Change the password and sign out all devices of the user."""
+    """Change the password, sign out all devices of the user and end access for programs."""
     name = normalize_user(name)
     _check_password(password)
     hashed = hash_password(password)
@@ -107,6 +143,27 @@ def set_password(connection: sqlite3.Connection, name: str, password: str) -> No
         if not changed:
             raise AccountError(f"User {name} does not exist")
         connection.execute("DELETE FROM session WHERE user = ?", (name,))
+        connection.execute("DELETE FROM access WHERE user = ?", (name,))
+
+
+def set_admin(connection: sqlite3.Connection, name: str, admin: bool) -> None:
+    name = normalize_user(name)
+    if not connection.execute("UPDATE user SET admin = ? WHERE name = ?", (admin, name)).rowcount:
+        raise AccountError(f"User {name} does not exist")
+
+
+def check_password(connection: sqlite3.Connection, name: str, password: str) -> bool:
+    row = connection.execute(
+        "SELECT password FROM user WHERE name = ?", (normalize_user(name),)
+    ).fetchone()
+    return row is not None and verify_password(password, row["password"])
+
+
+def all_accounts(connection: sqlite3.Connection) -> list[sqlite3.Row]:
+    return connection.execute(
+        """SELECT name, admin, max(last_seen) AS last_seen
+        FROM user LEFT JOIN session ON user = name GROUP BY name ORDER BY name"""
+    ).fetchall()
 
 
 def remove_user(connection: sqlite3.Connection, name: str) -> None:
@@ -137,15 +194,16 @@ def sign_in(connection: sqlite3.Connection, name: str, password: str, device: st
         connection.execute(
             """INSERT INTO session (id, token_hash, user, device, created_at, last_seen)
             VALUES (?, ?, ?, ?, ?, ?)""",
-            (secrets.token_hex(8), _token_hash(token), name, device, now, now),
+            (secrets.token_hex(8), token_hash(token), name, device, now, now),
         )
     return token
 
 
 def find_session(connection: sqlite3.Connection, token: str) -> Session | None:
     row = connection.execute(
-        "SELECT id, user, last_seen FROM session WHERE token_hash = ? AND last_seen >= ?",
-        (_token_hash(token), _oldest()),
+        """SELECT id, user, last_seen, admin FROM session JOIN user ON user.name = session.user
+        WHERE token_hash = ? AND last_seen >= ?""",
+        (token_hash(token), _oldest()),
     ).fetchone()
     if row is None:
         return None
@@ -154,7 +212,7 @@ def find_session(connection: sqlite3.Connection, token: str) -> Session | None:
         connection.execute(
             "UPDATE session SET last_seen = ? WHERE id = ?", (_now().isoformat(), row["id"])
         )
-    return Session(row["id"], row["user"])
+    return Session(row["id"], row["user"], bool(row["admin"]))
 
 
 def list_sessions(connection: sqlite3.Connection, user: str) -> list[sqlite3.Row]:
@@ -170,7 +228,7 @@ def end_session(connection: sqlite3.Connection, user: str, session_id: str) -> b
     return cursor.rowcount > 0
 
 
-def _token_hash(token: str) -> bytes:
+def token_hash(token: str) -> bytes:
     # The token is random, so a fast hash is enough to keep stolen databases useless.
     return hashlib.sha256(token.encode()).digest()
 

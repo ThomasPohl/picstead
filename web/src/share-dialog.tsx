@@ -55,32 +55,6 @@ export function ShareDialog({ photos, onClose }: Props) {
     // The photos stay the same while the dialog is open.
   }, [exact, tooMany]);
 
-  async function share() {
-    if (!files) return;
-    try {
-      await navigator.share({ files });
-      onClose();
-    } catch (error) {
-      // Somebody closed the sheet of the system.
-      if (error instanceof DOMException && error.name === "AbortError") return;
-      setProblem("Das Gerät kann diese Dateien nicht teilen.");
-    }
-  }
-
-  async function save() {
-    for (const file of files ?? []) {
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(file);
-      link.download = file.name;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-      // Browsers drop downloads that start at the same time.
-      await new Promise((next) => setTimeout(next, 300));
-    }
-    onClose();
-  }
-
-  const shareable = Boolean(files && navigator.canShare?.({ files }));
   const total = files?.reduce((sum, { size }) => sum + size, 0) ?? 0;
   return createPortal(
     <Dialog title={`${count(photos.length, "Aufnahme", "Aufnahmen")} teilen`} onClose={onClose}>
@@ -106,21 +80,63 @@ export function ShareDialog({ photos, onClose }: Props) {
               (files ? `Bereit, ${fileSize(total)}` : `${done} von ${photos.length} vorbereitet …`)}
           </p>
           <p class="choices">
-            {(shareable || !files) && "canShare" in navigator && (
-              <button type="button" disabled={!files} onClick={() => void share()}>
-                Teilen
-              </button>
-            )}
-            {!isHomeScreenApp() && (
-              <button type="button" disabled={!files} onClick={() => void save()}>
-                Herunterladen
-              </button>
-            )}
+            <DeliverButtons files={files} onDone={onClose} onProblem={setProblem} />
           </p>
         </>
       )}
     </Dialog>,
     document.body,
+  );
+}
+
+interface DeliverProps {
+  /** null while they are not ready */
+  files: File[] | null;
+  onDone?: () => void;
+  onProblem: (text: string) => void;
+}
+
+/** Buttons that hand files to another app or save them */
+export function DeliverButtons({ files, onDone, onProblem }: DeliverProps) {
+  async function share() {
+    if (!files) return;
+    try {
+      await navigator.share({ files });
+      onDone?.();
+    } catch (error) {
+      // Somebody closed the sheet of the system.
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      onProblem("Das Gerät kann diese Dateien nicht teilen.");
+    }
+  }
+
+  async function save() {
+    for (const file of files ?? []) {
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(file);
+      link.download = file.name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+      // Browsers drop downloads that start at the same time.
+      await new Promise((next) => setTimeout(next, 300));
+    }
+    onDone?.();
+  }
+
+  const shareable = Boolean(files && navigator.canShare?.({ files }));
+  return (
+    <>
+      {(shareable || !files) && "canShare" in navigator && (
+        <button type="button" disabled={!files} onClick={() => void share()}>
+          Teilen
+        </button>
+      )}
+      {!isHomeScreenApp() && (
+        <button type="button" disabled={!files} onClick={() => void save()}>
+          Herunterladen
+        </button>
+      )}
+    </>
   );
 }
 

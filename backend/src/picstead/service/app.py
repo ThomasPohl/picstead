@@ -13,15 +13,21 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, Field, field_validator, model_validator
 
 from picstead import metadata, towns
+from picstead.areas import AreaStore
 from picstead.config import Config, normalize_user
 from picstead.library import open_snapshot
 from picstead.previews import PreviewStore
 from picstead.service import (
     accounts,
+    admin,
+    ai_access,
     albums,
     changes,
     duplicates,
+    highlights,
     locations,
+    mcp,
+    mcp_tools,
     memories,
     originals,
     people,
@@ -32,8 +38,10 @@ from picstead.service import (
     tags,
     taken,
     timeline,
+    trips,
 )
 from picstead.service.accounts import Session
+from picstead.service.admin import clean_name
 from picstead.service.log_copy import LogCopy
 from picstead.service.throttle import Throttle
 
@@ -67,13 +75,14 @@ _SECURITY_HEADERS = {
 T = TypeVar("T")
 
 
-def clean_name(name: str) -> str:
-    return " ".join("".join(char for char in name if char.isprintable()).split())
-
-
 class Credentials(BaseModel):
     name: str = Field(max_length=100)
     password: str = Field(max_length=accounts.MAX_PASSWORD)
+
+
+class NewPassword(BaseModel):
+    current: str = Field(max_length=accounts.MAX_PASSWORD)
+    new: str = Field(max_length=accounts.MAX_PASSWORD)
 
 
 class Change(BaseModel):
@@ -187,6 +196,13 @@ class PlaceChange(BaseModel):
         return self
 
 
+class NewAccess(BaseModel):
+    """Access for an AI program"""
+
+    name: Annotated[str, AfterValidator(clean_name), Field(min_length=1, max_length=100)]
+    areas: list[Annotated[str, Field(max_length=50)]] = Field(min_length=1, max_length=100)
+
+
 class CameraOwner(BaseModel):
     name: PhotographerName
     since: str | None = None
@@ -214,6 +230,18 @@ class CameraChange(BaseModel):
         if bool(self.camera) == bool(self.undo) or (self.undo and self.owners):
             raise ValueError("Exactly one way is needed")
         return self
+
+
+class TripAnswer(BaseModel):
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    # False takes it back.
+    refused: bool
+
+
+class ThemeChange(BaseModel):
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    theme: str = Field(min_length=1, max_length=highlights.MAX_THEME)
+    hidden: bool
 
 
 class DateChange(BaseModel):
@@ -277,6 +305,7 @@ def create_app(config: Config) -> FastAPI:
 
     app = FastAPI(title="Picstead", lifespan=lifespan, openapi_url=None)
     throttle = Throttle()
+    area_store = AreaStore(config)
     previews = PreviewStore(config.library_dir)
     reaching = threading.BoundedSemaphore(8)
 
@@ -285,7 +314,9 @@ def create_app(config: Config) -> FastAPI:
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
         response: Response
-        if request.method not in ("GET", "HEAD") and GUARD_HEADER not in request.headers:
+        changes_something = request.method not in ("GET", "HEAD")
+        # Programs at /mcp bring a token that browsers never send on their own.
+        if changes_something and request.url.path != "/mcp" and GUARD_HEADER not in request.headers:
             response = JSONResponse({"detail": "Missing header"}, status_code=403)
         else:
             response = await call_next(request)
@@ -323,6 +354,8 @@ def create_app(config: Config) -> FastAPI:
         return found
 
     SignedIn = Annotated[Session, Depends(session)]
+
+    app.include_router(admin.routes(config, area_store, throttle, session, database))
 
     @app.get("/api/health")
     def health() -> dict[str, str]:
@@ -371,6 +404,13 @@ def create_app(config: Config) -> FastAPI:
         if not accounts.end_session(connection, current.user, device_id):
             raise HTTPException(404, "Unknown device")
 
+    @app.post("/api/password", status_code=204)
+    def change_password(body: NewPassword, current: SignedIn, connection: Database) -> None:
+        """Signs out all devices, this one too."""
+        admin.confirm(connection, throttle, current.user, body.current)
+        with admin.account_errors():
+            accounts.set_password(connection, current.user, body.new)
+
     def library() -> Iterator[sqlite3.Connection | None]:
         with open_snapshot(config.library_dir) as snapshot:
             if snapshot is not None:
@@ -381,14 +421,16 @@ def create_app(config: Config) -> FastAPI:
 
     def area_ids(current: Session) -> list[str]:
         """The only areas a request may touch. Every query on photos must use this."""
-        return [area.id for area in config.areas_for(current.user)]
+        return [area.id for area in area_store.for_user(current.user)]
 
     def current_state(snapshot: sqlite3.Connection) -> str:
         """Changes with everything that adds or hides photos. The app then loads them anew."""
         run = snapshot.execute("SELECT max(id) FROM run").fetchone()[0]
-        return f"{run}-{changes.view_version(snapshot)}"
+        areas = area_store.version
+        return f"{run}-{changes.view_version(snapshot)}" + (f"-{areas}" if areas else "")
 
     faces = people.Cache()
+    known_trips = trips.Cache()
     newest_stacks: tuple[str, stacks.Stacks] = ("", stacks.Stacks())
 
     def current_stacks(snapshot: sqlite3.Connection) -> stacks.Stacks:
@@ -420,6 +462,7 @@ def create_app(config: Config) -> FastAPI:
             counts = {(row["area"], row["media"]): row["n"] for row in rows}
         return {
             "user": current.user,
+            "admin": current.admin,
             "areas": [
                 {
                     "id": area.id,
@@ -427,7 +470,7 @@ def create_app(config: Config) -> FastAPI:
                     "images": counts.get((area.id, "image"), 0),
                     "videos": counts.get((area.id, "video"), 0),
                 }
-                for area in config.areas_for(current.user)
+                for area in area_store.for_user(current.user)
             ],
             "months": timeline.months(snapshot, current_stacks(snapshot), ids) if snapshot else [],
             "run": run,
@@ -469,6 +512,97 @@ def create_app(config: Config) -> FastAPI:
             "years": memories.find(snapshot, area_ids(current), today),
         }
 
+    def own_trips(current: Session, snapshot: sqlite3.Connection) -> list[trips.Trip]:
+        return known_trips.get(snapshot, current_state(snapshot), area_ids(current))
+
+    def own_trip(number: str, current: Session, snapshot: sqlite3.Connection | None) -> trips.Trip:
+        found = own_trips(current, snapshot) if snapshot else []
+        trip = next((trip for trip in found if trip.id == number), None)
+        if trip is None:
+            raise HTTPException(404, "Unknown trip")
+        return trip
+
+    @app.get("/api/trips")
+    def suggested_trips(today: date, current: SignedIn, snapshot: Library) -> dict[str, Any]:
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        return {
+            "run": current_state(snapshot),
+            "trips": trips.suggested(snapshot, own_trips(current, snapshot), today),
+        }
+
+    @app.get("/api/trips/{number}")
+    def trip_photos(number: str, current: SignedIn, snapshot: Library) -> list[str]:
+        return list(own_trip(number, current, snapshot).photos)
+
+    @app.post("/api/trips/{number}", status_code=204)
+    def answer_trip(
+        number: str,
+        body: TripAnswer,
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> None:
+        trip = own_trip(number, current, snapshot)
+        trips.refuse(log, id=body.id, user=current.user, trip=trip, value=body.refused)
+
+    def themes(current: Session, snapshot: sqlite3.Connection) -> highlights.Source:
+        ids, known = area_ids(current), faces.get(snapshot)
+        return highlights.Source(
+            snapshot,
+            ids,
+            people.names(snapshot, known, ids),
+            lambda name: people.photos_of(known, ids, name),
+            own_trips(current, snapshot),
+            highlights.hidden(snapshot, current.user),
+        )
+
+    @app.get("/api/highlights")
+    def daily(today: date, current: SignedIn, snapshot: Library) -> dict[str, Any]:
+        """What the first page shows besides the same day in earlier years"""
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        return {
+            "run": current_state(snapshot),
+            "cards": highlights.of_day(themes(current, snapshot), today),
+        }
+
+    @app.get("/api/highlights/hidden")
+    def hidden_themes(current: SignedIn, snapshot: Library) -> list[str]:
+        return highlights.hidden(snapshot, current.user) if snapshot else []
+
+    @app.post("/api/highlights/hidden", status_code=204)
+    def hide_theme(
+        body: ThemeChange,
+        current: SignedIn,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> None:
+        highlights.hide(log, id=body.id, user=current.user, theme=body.theme, value=body.hidden)
+
+    @app.get("/api/collage")
+    def collage(
+        theme: Annotated[str, Query(max_length=highlights.MAX_THEME)],
+        seed: Annotated[str, Query(max_length=40)],
+        current: SignedIn,
+        snapshot: Library,
+    ) -> dict[str, Any]:
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        source = themes(current, snapshot)
+        ids = highlights.collage(source, theme, seed)
+        if not ids:
+            raise HTTPException(404, "Not enough photos")
+        rows = snapshot.execute(
+            f"""SELECT visible.*, NULL AS place_name FROM visible
+            WHERE id IN ({", ".join("?" * len(ids))}) ORDER BY taken_at, id""",  # noqa: S608
+            ids,
+        ).fetchall()
+        return {
+            "theme": theme,
+            "photos": timeline.compact(rows),
+            **highlights.describe(source, theme),
+        }
+
     @app.get("/api/positions")
     def positions(current: SignedIn, snapshot: Library) -> dict[str, Any]:
         if snapshot is None:
@@ -477,6 +611,86 @@ def create_app(config: Config) -> FastAPI:
             "run": current_state(snapshot),
             "positions": search.positions(snapshot, area_ids(current)),
         }
+
+    @app.get("/api/access")
+    def all_access(current: SignedIn, connection: Database) -> dict[str, Any]:
+        return {
+            "address": f"{config.mcp.address}/mcp" if config.mcp else None,
+            "access": ai_access.of_user(connection, current.user),
+            # Shared with others, so these are a reasonable choice. Private ones need a decision.
+            "shared": [
+                area.id for area in area_store.for_user(current.user) if len(area.members) > 1
+            ],
+        }
+
+    @app.post("/api/access", status_code=201)
+    def add_access(body: NewAccess, current: SignedIn, connection: Database) -> dict[str, str]:
+        if config.mcp is None:
+            raise HTTPException(404, "Access for programs is switched off")
+        if not set(body.areas) <= set(area_ids(current)):
+            raise HTTPException(404, "Unknown area")
+        if len(ai_access.of_user(connection, current.user)) >= ai_access.MOST:
+            raise HTTPException(409, "Too many")
+        return {"token": ai_access.create(connection, current.user, body.name, body.areas)}
+
+    @app.delete("/api/access/{access_id}", status_code=204)
+    def end_access(access_id: str, current: SignedIn, connection: Database) -> None:
+        if not ai_access.end(connection, current.user, access_id):
+            raise HTTPException(404, "Unknown access")
+
+    calls = mcp.Limit()
+
+    async def message(request: Request) -> bytes:
+        body = b""
+        async for part in request.stream():
+            body += part
+            if len(body) > mcp.MAX_BODY:
+                raise HTTPException(413, "Too large")
+        return body
+
+    def program(request: Request, connection: Database) -> ai_access.Access:
+        """Only from the home network, and only with a valid token"""
+        if config.mcp is None:
+            raise HTTPException(404, "Not found")
+        # Behind the proxy on this device, this is the address that the proxy has seen.
+        if request.client is None or not config.mcp.allows(request.client.host):
+            raise HTTPException(403, "Only available in the home network")
+        origin = request.headers.get("Origin")
+        if origin is not None and origin.casefold() != config.mcp.address.casefold():
+            raise HTTPException(403, "Unknown origin")
+        kind, _, token = request.headers.get("Authorization", "").partition(" ")
+        found = ai_access.find(connection, token.strip()) if kind.casefold() == "bearer" else None
+        if found is None:
+            raise HTTPException(401, "A valid token is needed", {"WWW-Authenticate": "Bearer"})
+        return found
+
+    @app.post("/mcp")
+    def model_context_protocol(
+        request: Request,
+        access: Annotated[ai_access.Access, Depends(program)],
+        body: Annotated[bytes, Depends(message)],
+        connection: Database,
+        snapshot: Library,
+    ) -> Response:
+        def call(tool: str, arguments: Any) -> dict[str, Any]:
+            if not calls.allows(access.id):
+                raise mcp_tools.ToolError("Too many requests. Wait a minute.")
+            if snapshot is None or config.mcp is None:
+                raise mcp_tools.ToolError("Nothing is indexed yet.")
+            areas = [area for area in area_store.for_user(access.user) if area.id in access.areas]
+            context = mcp_tools.Context(snapshot, areas, faces.get(snapshot), config.mcp.address)
+            found = mcp_tools.TOOLS[tool].run(context, arguments)
+            asked = arguments.model_dump(exclude_defaults=True)
+            ai_access.log_use(connection, access, tool, asked, len(found.get("photos", ())))
+            return found
+
+        status, content = mcp.answer(body, request.headers, call)
+        return Response(status_code=status) if content is None else JSONResponse(content, status)
+
+    @app.api_route("/mcp", methods=["GET", "DELETE"])
+    def no_stream() -> Response:
+        """Older programs ask for a stream of events first and go on without it."""
+        return Response(status_code=405, headers={"Allow": "POST"})
 
     @app.get("/api/suggestions")
     def suggestions(current: SignedIn, snapshot: Library) -> dict[str, list[str]]:
@@ -500,6 +714,8 @@ def create_app(config: Config) -> FastAPI:
         media: Literal["image", "video"] | None = None,
         unknown: Literal["place", "guess", "date", "conflict"] | None = None,
         box: Annotated[str | None, Query(pattern=_BOX)] = None,
+        first: date | None = None,
+        last: date | None = None,
         album: Annotated[str | None, Query(max_length=50)] = None,
         tag: Annotated[str | None, Query(max_length=tags.MAX_LENGTH)] = None,
         person: Annotated[str | None, Query(max_length=people.MAX_LENGTH)] = None,
@@ -516,6 +732,8 @@ def create_app(config: Config) -> FastAPI:
             media=media,
             unknown=unknown,
             box=cast(search.Box | None, corners),
+            first=first.isoformat() if first else None,
+            last=last.isoformat() if last else None,
             album=album,
             tag=tag,
             photos=showing,
@@ -865,7 +1083,7 @@ def create_app(config: Config) -> FastAPI:
         photo: Annotated[str, Path(max_length=64)], current: SignedIn, snapshot: Library
     ) -> FileResponse:
         """The file itself with its name and everything it contains, to be saved elsewhere."""
-        areas = config.areas_for(current.user)
+        areas = area_store.for_user(current.user)
         path = reach(lambda: snapshot and originals.untouched(snapshot, areas, photo))
         if not path:
             raise HTTPException(404, "Unknown photo")
@@ -889,7 +1107,7 @@ def create_app(config: Config) -> FastAPI:
     def original_file(
         photo: str, current: Session, snapshot: sqlite3.Connection | None, live: bool = False
     ) -> FileResponse:
-        areas = config.areas_for(current.user)
+        areas = area_store.for_user(current.user)
         source = reach(
             lambda: snapshot and originals.find(snapshot, previews, areas, photo, live=live)
         )
@@ -919,7 +1137,7 @@ def create_app(config: Config) -> FastAPI:
     def info(
         photo: Annotated[str, Path(max_length=64)], current: SignedIn, snapshot: Library
     ) -> dict[str, Any]:
-        found = snapshot and originals.describe(snapshot, config.areas_for(current.user), photo)
+        found = snapshot and originals.describe(snapshot, area_store.for_user(current.user), photo)
         if not found or snapshot is None:
             raise HTTPException(404, "Unknown photo")
         sha256 = found.pop("sha256")

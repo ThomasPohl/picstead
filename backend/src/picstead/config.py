@@ -5,12 +5,13 @@ import re
 import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass
+from ipaddress import IPv4Network, IPv6Address, IPv6Network, ip_address, ip_network
 from pathlib import Path
 from typing import Any, TypeVar
 
 ENV_VAR = "PICSTEAD_CONFIG"
 T = TypeVar("T")
-_AREA_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,40}")
+AREA_ID = re.compile(r"[a-z0-9][a-z0-9-]{0,40}")
 
 
 class ConfigError(Exception):
@@ -54,6 +55,47 @@ class Faces:
 
 
 @dataclass(frozen=True)
+class Helper:
+    """Another computer does a part of the work, see nightly/handover.py."""
+
+    folder: Path
+    # Searching for people and contents and converting videos is left to it alone.
+    only: bool = False
+
+
+# Home networks. Addresses from the internet are never in them.
+_HOME = (
+    "127.0.0.0/8",
+    "10.0.0.0/8",
+    "172.16.0.0/12",
+    "192.168.0.0/16",
+    "::1/128",
+    "fc00::/7",
+    "fe80::/10",
+)
+Network = IPv4Network | IPv6Network
+
+
+@dataclass(frozen=True)
+class Mcp:
+    """Access for AI programs, see service/mcp.py"""
+
+    # Where the web app is, for links to photos
+    address: str
+    networks: tuple[Network, ...]
+
+    def allows(self, client: str) -> bool:
+        """Whether a device is in one of the networks"""
+        try:
+            found = ip_address(client)
+        except ValueError:
+            return False
+        if isinstance(found, IPv6Address) and found.ipv4_mapped:
+            found = found.ipv4_mapped
+        return any(found in network for network in self.networks)
+
+
+@dataclass(frozen=True)
 class Config:
     library_dir: Path
     service_dir: Path
@@ -67,9 +109,20 @@ class Config:
     image_timeout_seconds: int = 60
     faces: Faces | None = None
     contents: Contents | None = None
+    mcp: Mcp | None = None
+    helper: Helper | None = None
+    # Where the service keeps the areas that were set up in the web app, see areas.py
+    settings_dir: Path | None = None
+    # The app may only choose folders in these.
+    photo_roots: tuple[Path, ...] = ()
+    # The run starts when the service asks for it, see deploy/picstead-run.path.
+    run_on_request: bool = False
 
-    def areas_for(self, user: str) -> tuple[Area, ...]:
-        return tuple(area for area in self.areas if normalize_user(user) in area.members)
+    def own_folders(self) -> list[Path]:
+        folders = [self.library_dir, self.service_dir, self.log_copy_dir, self.settings_dir]
+        if self.helper:
+            folders.append(self.helper.folder)
+        return [folder for folder in folders if folder]
 
 
 def load_config(path: Path | None = None) -> Config:
@@ -118,7 +171,9 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
     run = _Table("run", root.take("run", dict, {}))
     faces = _Table("faces", root.take("faces", dict, {}))
     contents = _Table("contents", root.take("contents", dict, {}))
-    area_tables = root.take("areas", list)
+    mcp = _Table("mcp", root.take("mcp", dict, {}))
+    helper = _Table("helper", root.take("helper", dict, {}))
+    area_tables = root.take("areas", list, [])
     root.done()
 
     def path(value: str) -> Path:
@@ -127,6 +182,10 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
 
     web = server.take("web", str, "")
     log_copy = storage.take("log_copy", str, "")
+    settings = storage.take("settings", str, "")
+    roots = storage.take("photo_roots", list, [])
+    if not all(isinstance(folder, str) and folder for folder in roots):
+        raise ConfigError("storage.photo_roots must be a list of folders")
     config = Config(
         library_dir=path(storage.take("library", str)),
         service_dir=path(storage.take("service", str)),
@@ -139,9 +198,14 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
         image_timeout_seconds=run.take("image_timeout_seconds", int, 60),
         faces=_parse_faces(faces, path),
         contents=_parse_contents(contents),
+        mcp=_parse_mcp(mcp),
+        helper=_parse_helper(helper, path),
+        settings_dir=path(settings) if settings else None,
+        photo_roots=tuple(path(folder) for folder in roots),
+        run_on_request=run.take("on_request", bool, False),
         areas=tuple(_parse_area(_Table("areas", item), path) for item in area_tables),
     )
-    for table in (storage, server, run, faces, contents):
+    for table in (storage, server, run, faces, contents, mcp, helper):
         table.done()
     _check(config)
     return config
@@ -171,6 +235,28 @@ def _parse_contents(table: _Table) -> Contents | None:
     return contents if enabled else None
 
 
+def _parse_mcp(table: _Table) -> Mcp | None:
+    enabled = table.take("enabled", bool, False)
+    address = table.take("address", str, "").rstrip("/")
+    networks = table.take("networks", list, list(_HOME))
+    if not enabled:
+        return None
+    if not re.fullmatch(r"https?://[^/?#\s]+", address):
+        raise ConfigError('mcp.address must be the address of the app, like "https://example.org"')
+    try:
+        return Mcp(address, tuple(ip_network(network) for network in networks))
+    except ValueError as error:
+        raise ConfigError(f"mcp.networks: {error}") from error
+
+
+def _parse_helper(table: _Table, path: Any) -> Helper | None:
+    folder = table.take("folder", str, "")
+    only = table.take("only", bool, False)
+    if only and not folder:
+        raise ConfigError("helper.only needs helper.folder")
+    return Helper(path(folder), only) if folder else None
+
+
 def _parse_area(table: _Table, path: Any) -> Area:
     members = table.take("members", list)
     if not all(isinstance(member, str) for member in members):
@@ -182,13 +268,13 @@ def _parse_area(table: _Table, path: Any) -> Area:
         members=frozenset(normalize_user(member) for member in members),
     )
     table.done()
-    if not _AREA_ID.fullmatch(area.id):
+    if not AREA_ID.fullmatch(area.id):
         raise ConfigError(f"Area id {area.id!r} may only contain a-z, 0-9 and hyphens")
     return area
 
 
 def _check(config: Config) -> None:
-    if not config.areas:
+    if not config.areas and not config.settings_dir:
         raise ConfigError("At least one [[areas]] entry is required")
     if len({area.id for area in config.areas}) != len(config.areas):
         raise ConfigError("Area ids must be unique")
@@ -200,6 +286,12 @@ def _check(config: Config) -> None:
     folders.append(("storage.service", config.service_dir.resolve()))
     if config.log_copy_dir:
         folders.append(("storage.log_copy", config.log_copy_dir.resolve()))
+    if config.settings_dir:
+        folders.append(("storage.settings", config.settings_dir.resolve()))
+    if config.helper:
+        folders.append(("helper.folder", config.helper.folder.resolve()))
+    if config.run_on_request and not config.settings_dir:
+        raise ConfigError("run.on_request needs storage.settings")
     for index, (name, folder) in enumerate(folders):
         for other_name, other in folders[index + 1 :]:
             if folder.is_relative_to(other) or other.is_relative_to(folder):

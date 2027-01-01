@@ -16,6 +16,7 @@ from itertools import combinations
 from PIL import Image, ImageChops, ImageStat
 
 from picstead.database import transaction
+from picstead.nightly.progress import progress
 from picstead.previews import PreviewStore
 
 log = logging.getLogger(__name__)
@@ -140,7 +141,9 @@ def _compare(
         return _small(tile) if tile else None
 
     waiting = sorted(pairs - known)
+    progress.step("versions", len(waiting))
     for start in range(0, len(waiting), _BATCH):
+        progress.done(start)
         if time.monotonic() >= end:
             log.info("%s pairs of similar photos are not compared yet", len(waiting) - start)
             return

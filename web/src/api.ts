@@ -2,6 +2,8 @@
 
 export interface Overview {
   user: string;
+  /** Whether this account may manage Picstead */
+  admin: boolean;
   areas: { id: string; name: string; images: number; videos: number }[];
   /** Months such as "2027-08" with their number of photos, newest first */
   months: [month: string, count: number][];
@@ -66,6 +68,9 @@ export interface Criteria {
   by: string;
   /** Part of the map: west, south, east and north in degrees */
   box: string;
+  /** First and last day, such as "2027-07-01" */
+  first: string;
+  last: string;
 }
 
 /** Photos taken within about a kilometer, with the newest one */
@@ -146,6 +151,24 @@ export interface Camera {
   first: string | null;
   last: string | null;
   owners: CameraOwner[];
+}
+
+/** What an AI program may see, and what it has asked */
+export interface Access {
+  id: string;
+  name: string;
+  areas: string[];
+  createdAt: string;
+  lastUsed: string | null;
+  uses: { at: string; tool: string; arguments: string; photos: number }[];
+}
+
+export interface AccessList {
+  /** null if access for programs is switched off */
+  address: string | null;
+  access: Access[];
+  /** Areas with several members */
+  shared: string[];
 }
 
 export interface Town {
@@ -290,11 +313,75 @@ export interface Device {
   current: boolean;
 }
 
+/** A suggestion for an album, see backend/service/trips.py */
+export interface Trip {
+  id: string;
+  area: string;
+  /** Days such as "2027-07-01" */
+  first: string;
+  last: string;
+  kind: "cruise" | "tour" | "stay";
+  stops: [town: string, country: string][];
+  photos: number;
+  covers: string[];
+}
+
+/** For the first page, see backend/service/highlights.py. Trips have the last four values. */
+export interface Theme {
+  /** Such as "word:Strand" */
+  theme: string;
+  first?: string;
+  last?: string;
+  kind?: Trip["kind"];
+  stops?: Trip["stops"];
+}
+
+export interface AreaSettings {
+  name: string;
+  path: string;
+  members: string[];
+}
+
+export interface Admin {
+  users: { name: string; admin: boolean; lastSeen: string | null }[];
+  /** `mine`: this account may change it. */
+  areas: (AreaSettings & { id: string; mine: boolean })[];
+  /** Whether the configuration allows to change areas here */
+  editable: boolean;
+  /** Folders that may contain areas */
+  roots: string[];
+  canStart: boolean;
+  /** Seconds left for changes without entering the password again */
+  unlocked: number;
+}
+
+export interface Folders {
+  path: string;
+  folders: { path: string; name: string; open: boolean }[];
+}
+
+export interface RunState {
+  running: {
+    step?: string;
+    area?: string | null;
+    done?: number;
+    total?: number;
+    since?: string;
+  } | null;
+  request: "waiting" | "stuck" | null;
+  runs: { started_at: string; finished_at: string; state: "ok" | "partial" | "failed" }[];
+  /** Without a text, it is about an area of somebody else. */
+  messages: { at: string; level: string; text: string | null }[];
+  changes: { at: string; user: string; action: string; detail: string }[];
+}
+
 /** Status 0 means that the service could not be reached. */
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly retryAfter = 0,
+    /** Short reason, only for managing Picstead */
+    readonly code = "",
   ) {
     super(`Request failed with status ${status}`);
   }
@@ -318,7 +405,12 @@ async function request(
     throw new ApiError(0);
   }
   if (!response.ok) {
-    throw new ApiError(response.status, Number(response.headers.get("Retry-After")) || 0);
+    const wait = Number(response.headers.get("Retry-After")) || 0;
+    const detail = await response.json().then(
+      (body) => body?.detail,
+      () => "",
+    );
+    throw new ApiError(response.status, wait, typeof detail === "string" ? detail : "");
   }
   return response;
 }
@@ -389,6 +481,45 @@ export const api = {
   changePhotographer: async (change: { id: string } & PhotographerRequest): Promise<void> => {
     await request("POST", "photographers", { body: change });
   },
+  access: async (): Promise<AccessList> => (await request("GET", "access")).json(),
+  /** Returns the token, which cannot be shown again. */
+  addAccess: async (name: string, areas: string[]): Promise<string> =>
+    (await (await request("POST", "access", { body: { name, areas } })).json()).token,
+  changePassword: async (current: string, password: string): Promise<void> => {
+    await request("POST", "password", { body: { current, new: password } });
+  },
+  admin: async (): Promise<Admin> => (await request("GET", "admin")).json(),
+  unlock: async (password: string): Promise<void> => {
+    await request("POST", "admin/unlock", { body: { password } });
+  },
+  addUser: async (user: { name: string; password: string; admin: boolean }): Promise<void> => {
+    await request("POST", "admin/users", { body: user });
+  },
+  changeUser: async (
+    name: string,
+    change: { password?: string; admin?: boolean },
+  ): Promise<void> => {
+    await request("PUT", `admin/users/${encodeURIComponent(name)}`, { body: change });
+  },
+  removeUser: async (name: string): Promise<void> => {
+    await request("DELETE", `admin/users/${encodeURIComponent(name)}`);
+  },
+  folders: async (path: string): Promise<Folders> =>
+    (await request("GET", `admin/folders?path=${encodeURIComponent(path)}`)).json(),
+  /** Without a number, the area is new. */
+  saveArea: async (id: string | null, area: AreaSettings): Promise<void> => {
+    await request(id ? "PUT" : "POST", id ? `admin/areas/${id}` : "admin/areas", { body: area });
+  },
+  removeArea: async (id: string): Promise<void> => {
+    await request("DELETE", `admin/areas/${id}`);
+  },
+  runState: async (): Promise<RunState> => (await request("GET", "admin/run")).json(),
+  startRun: async (): Promise<void> => {
+    await request("POST", "admin/run");
+  },
+  endAccess: async (id: string): Promise<void> => {
+    await request("DELETE", `access/${encodeURIComponent(id)}`);
+  },
   towns: async (query: string): Promise<Town[]> =>
     (await request("GET", `towns?q=${encodeURIComponent(query)}`)).json(),
   changePlace: async (change: { id: string } & PlaceRequest): Promise<void> => {
@@ -409,6 +540,28 @@ export const api = {
   /** Returns the number of changed photos. */
   changeDates: async (change: { id: string } & DateRequest): Promise<number> =>
     (await (await request("POST", "dates", { body: change })).json()).changed,
+  trips: async (today: string): Promise<{ run: string; trips: Trip[] }> =>
+    (await request("GET", `trips?today=${today}`)).json(),
+  tripPhotos: async (trip: string): Promise<string[]> =>
+    (await request("GET", `trips/${trip}`)).json(),
+  refuseTrip: async (trip: string, answer: { id: string; refused: boolean }): Promise<void> => {
+    await request("POST", `trips/${trip}`, { body: answer });
+  },
+  highlights: async (
+    today: string,
+    signal: AbortSignal,
+  ): Promise<{ run: string; cards: (Theme & { photos: string[] })[] }> =>
+    (await request("GET", `highlights?today=${today}`, { signal })).json(),
+  collage: async (
+    theme: string,
+    seed: string,
+    signal: AbortSignal,
+  ): Promise<Theme & { photos: Photo[] }> =>
+    (await request("GET", `collage?${new URLSearchParams({ theme, seed })}`, { signal })).json(),
+  hiddenThemes: async (): Promise<string[]> => (await request("GET", "highlights/hidden")).json(),
+  hideTheme: async (change: { id: string; theme: string; hidden: boolean }): Promise<void> => {
+    await request("POST", "highlights/hidden", { body: change });
+  },
   changeAlbum: async (album: string, change: AlbumChange): Promise<void> => {
     await request("POST", `albums/${album}`, { body: change });
   },

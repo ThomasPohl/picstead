@@ -14,6 +14,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 
+from picstead.areas import with_current_areas
 from picstead.config import Area, Config
 from picstead.database import transaction
 from picstead.library import open_library, publish
@@ -32,10 +33,13 @@ from picstead.nightly import (
     videos,
 )
 from picstead.nightly.analyzer import Facts
+from picstead.nightly.handover import Handover
 from picstead.nightly.identity import Known, match
+from picstead.nightly.progress import progress
 from picstead.nightly.scan import Found, fingerprint, list_area
 from picstead.nightly.worker import ImageWorker
 from picstead.previews import PreviewStore
+from picstead.run_status import LOCK, RunLog, shorten_log
 
 log = logging.getLogger(__name__)
 
@@ -57,7 +61,9 @@ class RunError(Exception):
 def run(config: Config, *, max_minutes: float | None = None, accept_missing: bool = False) -> str:
     """Index all areas and return the final state: ok, partial or failed."""
     deadline = time.monotonic() + max_minutes * 60 if max_minutes is not None else None
-    with _only_run(config.library_dir):
+    # The areas must not change in the middle of a run.
+    config = with_current_areas(config)
+    with _only_run(config.library_dir), _reported(config):
         connection = open_library(config.library_dir)
         try:
             return _run(connection, config, deadline, accept_missing)
@@ -66,10 +72,34 @@ def run(config: Config, *, max_minutes: float | None = None, accept_missing: boo
 
 
 @contextmanager
+def _reported(config: Config) -> Iterator[None]:
+    """Messages and progress for the page that shows them"""
+    shorten_log(config.library_dir)
+    handler = RunLog(config.library_dir, config.areas)
+    main = logging.getLogger("picstead")
+    level = main.level
+    main.setLevel(logging.INFO)
+    main.addHandler(handler)
+    progress.open(config.library_dir)
+    try:
+        log.info("The run has started")
+        yield
+        log.info("The run has ended")
+    except BaseException:
+        log.exception("The run was cut short")
+        raise
+    finally:
+        progress.close()
+        main.removeHandler(handler)
+        main.setLevel(level)
+
+
+@contextmanager
 def _only_run(folder: Path) -> Iterator[None]:
     """Hold an SQLite lock. Unlike a lock file, it vanishes if the process dies."""
     folder.mkdir(parents=True, exist_ok=True)
-    lock = sqlite3.connect(folder / "run-lock.db", timeout=0, isolation_level=None)
+    # Waits a moment, because the service looks at the lock to see whether a run is active.
+    lock = sqlite3.connect(folder / LOCK, timeout=2, isolation_level=None)
     try:
         try:
             lock.execute("BEGIN EXCLUSIVE")
@@ -92,13 +122,22 @@ def _run(
     previews = PreviewStore(config.library_dir)
     state = "ok"
     report: dict[str, dict[str, int | str]] = {}
+    handed = Handover(config)
     with ImageWorker(config.image_timeout_seconds) as worker:
         for area in config.areas:
             counts: Counter[str] = Counter()
             started = time.monotonic()
             try:
                 _index_area(
-                    connection, config, area, worker, previews, counts, deadline, accept_missing
+                    connection,
+                    config,
+                    area,
+                    worker,
+                    previews,
+                    handed,
+                    counts,
+                    deadline,
+                    accept_missing,
                 )
                 if counts["waiting"] and state == "ok":
                     state = "partial"
@@ -111,10 +150,12 @@ def _run(
             seconds = time.monotonic() - started
             log.info("Area %s after %.0f s: %s", area.id, seconds, dict(counts))
 
+    progress.step("sort")
     _update_name_dates(connection)
     places.look_up(connection)
     places.write_towns(config.library_dir)
     live.join(connection)
+    progress.step("compare")
     stacks.build(connection, previews)
     versions.find_all(connection, previews, deadline)
     sharpness.measure_all(connection, previews, deadline)
@@ -133,10 +174,11 @@ def _run(
         log.info("Removed %s previews of deleted photos", removed)
     # After publishing, because this may take long and new photos should not wait for it.
     with ImageWorker(config.image_timeout_seconds) as worker:
-        metadata.read_all(connection, config, worker, deadline)
+        metadata.read_all(connection, config, worker, handed, deadline)
     if config.faces or config.contents:
         _use_models(connection, config, run_id, deadline)
-    if videos.available():
+    videos.take_over(connection, previews, handed)
+    if videos.available() and not (config.helper and config.helper.only):
         videos.convert_all(connection, config, previews, deadline)
     return state
 
@@ -164,10 +206,12 @@ def _index_area(
     area: Area,
     worker: ImageWorker,
     previews: PreviewStore,
+    handed: Handover,
     counts: Counter[str],
     deadline: float | None,
     accept_missing: bool,
 ) -> None:
+    progress.step("list", area=area.id)
     listing = list_area(area.path)
     counts["others"] = listing.others.total()
     counts["unusable"] = listing.unusable
@@ -183,7 +227,9 @@ def _index_area(
         expected["video"].add(_WITHOUT_FFMPEG)
     undecided: set[str] = set()
     now_ns = time.time_ns()
-    for item in listing.found:
+    progress.step("read", len(listing.found), area.id)
+    for number, item in enumerate(listing.found):
+        progress.done(number)
         size, mtime_ns, version = known.get(item.path, (None, None, None))
         if (size, mtime_ns) == (item.size, item.mtime_ns) and version in expected[item.media]:
             continue
@@ -194,7 +240,7 @@ def _index_area(
             out_of_time
             or uploading
             or not _read_file(
-                connection, area, item, worker, previews, config.image_timeout_seconds
+                connection, area, item, worker, previews, handed, config.image_timeout_seconds
             )
         ):
             undecided.add(item.path)
@@ -212,6 +258,7 @@ def _read_file(
     item: Found,
     worker: ImageWorker,
     previews: PreviewStore,
+    handed: Handover,
     timeout: float,
 ) -> bool:
     """Read one file and store what it says. False if it has to wait for the next run."""
@@ -219,6 +266,8 @@ def _read_file(
     try:
         sha256 = fingerprint(path)
         facts = _known_facts(connection, sha256, previews)
+        if facts is None and (bundle := handed.bundle(sha256)):
+            facts = worker.bundle(bundle)
         if facts is None:
             if item.media == "image":
                 facts = worker.analyze(path)

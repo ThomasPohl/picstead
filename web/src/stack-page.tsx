@@ -97,7 +97,7 @@ export function StackPage({ photo, state, onChanged, onError }: Props) {
   return (
     <main class="photos" aria-busy={busy || !found}>
       <header>
-        <h1>Stapel</h1>
+        <h1>{result && !cover ? "Einzelnes Bild" : "Stapel"}</h1>
         <a class="button" href="#">
           Fotos
         </a>

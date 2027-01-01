@@ -13,6 +13,7 @@ import time
 from PIL import Image, ImageChops, ImageFilter
 
 from picstead.database import transaction
+from picstead.nightly.progress import progress
 from picstead.previews import PreviewStore
 
 log = logging.getLogger(__name__)
@@ -38,7 +39,9 @@ def measure_all(
         WHERE media = 'image' AND color IS NOT NULL AND sharpness IS NULL
             AND max(width, height) >= ?"""
     contents = [row["sha256"] for row in connection.execute(wanted, (_EDGE,))]
+    progress.step("sharpness", len(contents))
     for start in range(0, len(contents), _BATCH):
+        progress.done(start)
         if time.monotonic() >= end:
             log.info("Sharpness of %s photos is still unknown", len(contents) - start)
             return

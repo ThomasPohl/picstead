@@ -17,14 +17,15 @@ MAX_PHOTOS = 500
 # out of focus nearly all less than 0.06. Shaken photos often lie in between.
 _BLURRY = 0.06
 
-_SQL: dict[Kind, str] = {
-    # Phones name them so, or they are PNG files in the shape of a phone without a camera.
-    "screenshots": """(lower(photo.path) GLOB '*screenshot*'
+# Phones name them so, or they are PNG files in the shape of a phone without a camera.
+SCREENSHOTS = """(lower(photo.path) GLOB '*screenshot*'
         OR lower(photo.path) GLOB '*screen shot*' OR lower(photo.path) GLOB '*bildschirmfoto*'
         OR (lower(photo.path) GLOB '*.png' AND visible.camera IS NULL
             AND min(file.width, file.height) >= 640
             AND max(file.width, file.height) * 1.0 / min(file.width, file.height)
-                BETWEEN 1.7 AND 2.4))""",
+                BETWEEN 1.7 AND 2.4))"""
+_SQL: dict[Kind, str] = {
+    "screenshots": SCREENSHOTS,
     "blurry": f"file.sharpness < {_BLURRY}",
 }
 

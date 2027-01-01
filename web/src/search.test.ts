@@ -11,7 +11,7 @@ test("the search survives in the address", () => {
   const searches: Criteria[] = [
     EMPTY,
     { ...EMPTY, q: "Köln & 50% / #1?" },
-    { q: "2027", area: "gemeinsam", camera: "Apple iPhone 16", media: "video", unknown: "conflict", box: "9.5,53,10.5,54", album: "0a", tag: "Oma & Opa", person: "Käthe", by: "Opa" },
+    { q: "2027", area: "gemeinsam", camera: "Apple iPhone 16", media: "video", unknown: "conflict", box: "9.5,53,10.5,54", first: "2027-07-01", last: "2027-07-09", album: "0a", tag: "Oma & Opa", person: "Käthe", by: "Opa" },
   ];
   for (const criteria of searches) {
     expect(criteriaOf(searchAddress(criteria))).toEqual(criteria);

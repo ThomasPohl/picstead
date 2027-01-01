@@ -91,6 +91,8 @@ Unter `[[areas]]` für jeden Bereich Ordner und Mitglieder eintragen. Die übrig
 picstead user add anna
 ```
 
+Das erste Konto darf Picstead in der App verwalten. Weitere Personen bekommen das Recht dort oder mit `picstead user admin NAME`.
+
 ## 4. Klein anfangen
 
 Für den ersten Versuch als `path` einen einzelnen Ordner mit einigen Hundert Fotos eintragen.
@@ -107,7 +109,7 @@ Stellt man `path` später auf den übergeordneten Ordner um, ändern sich alle P
 ## 5. Starten
 
 ```sh
-sudo systemctl enable --now picstead.service picstead-run.timer
+sudo systemctl enable --now picstead.service picstead-run.timer picstead-run.path
 curl http://127.0.0.1:8420/api/health
 ```
 
@@ -124,6 +126,16 @@ OnCalendar=*-*-* 03:00:00
 Der Dienst antwortet nur auf dem Pi selbst. Für Handy und PC braucht er einen Proxy mit HTTPS, sonst funktioniert die Anmeldung nicht. [deploy/Caddyfile.example](../deploy/Caddyfile.example) ist eine Vorlage für Caddy. Sie lässt nur Heimnetz und VPN zu.
 
 Wer keine Ports öffnen möchte, holt das Zertifikat über DNS. Dazu braucht Caddy eine [Erweiterung für den eigenen DNS-Anbieter](https://caddyserver.com/docs/automatic-https#dns-challenge). Der Name der App steht mit dem Zertifikat in einem öffentlichen Verzeichnis und sollte deshalb nichts Privates verraten.
+
+## In der App verwalten
+
+Unter „Konto“, „Verwaltung“ lassen sich Benutzer und Speicherorte anlegen, ändern und entfernen. Dort stehen auch der Stand der Indexierung und das Protokoll der Läufe, und „Jetzt einlesen“ startet einen Lauf sofort. Vor Änderungen fragt die App noch einmal nach dem Passwort.
+
+- **Speicherorte** liegen unterhalb der Ordner in `photo_roots`. Entfernt man einen, verschwinden nur seine Bilder aus der App. Die Dateien bleiben, und fügt man den Ordner wieder hinzu, sind auch Favoriten und Alben wieder da.
+- **Eine weitere Netzwerkfreigabe** muss zuerst das System verbinden, denn Picstead darf das nicht. Dazu wie in Schritt 2 eine eigene `.mount`-Datei anlegen, zum Beispiel für `/mnt/fotos2`, und diesen Ordner in `photo_roots` ergänzen. Mit `sudo systemctl edit picstead picstead-run` bei beiden unter `[Unit]` `Wants=mnt-fotos2.mount` und `After=mnt-fotos2.mount` eintragen.
+- **Private Bereiche bleiben privat.** Wer verwaltet, kann sich nicht selbst zu einem Speicherort anderer Personen hinzufügen. Dateinamen daraus zeigt auch das Protokoll nicht. Wer allerdings auf dem Gerät selbst Administratorrechte hat oder das Passwort einer anderen Person neu setzt, kommt an ihre Bilder.
+
+Ab der ersten Änderung in der App gelten die `[[areas]]` der Konfigurationsdatei nicht mehr. Um zu ihnen zurückzukehren, `/var/lib/picstead/settings/areas.json` löschen.
 
 ## Arbeitsspeicher begrenzen
 
@@ -143,7 +155,14 @@ deploy/install.sh
 picstead run
 ```
 
-Konfiguration, Konten und Index bleiben erhalten. Eine eigene Kopie von `mnt-fotos.mount` ändert das Skript nicht. Stehen darin noch `file_mode=0400` und `StopWhenUnneeded`, die neue Vorlage übernehmen, sonst lassen sich Videos und Originale nicht öffnen. Nach manchen Updates zeigt die App erst wieder Bilder, wenn ein Lauf fertig ist.
+Konfiguration, Konten und Index bleiben erhalten. Wer vor der Verwaltung in der App installiert hat, ergänzt aus [config.example.toml](../config.example.toml) die Zeilen `settings`, `photo_roots` und `on_request` und führt einmal aus:
+
+```sh
+picstead user admin anna
+sudo systemctl enable --now picstead-run.path
+```
+
+Eine eigene Kopie von `mnt-fotos.mount` ändert das Skript nicht. Stehen darin noch `file_mode=0400` und `StopWhenUnneeded`, die neue Vorlage übernehmen, sonst lassen sich Videos und Originale nicht öffnen. Nach manchen Updates zeigt die App erst wieder Bilder, wenn ein Lauf fertig ist.
 
 ## Handangaben laufend kopieren
 
@@ -188,6 +207,85 @@ picstead run
 
 Fehlen die Abschnitte noch, sie aus `config.example.toml` übernehmen. Jede Suche dauert höchstens eine Stunde je Lauf, große Sammlungen brauchen mehrere Nächte. Mit `enabled = false` löscht der nächste Lauf alle Merkmale. Die vergebenen Namen bleiben und gelten wieder, wenn man die Suche erneut einschaltet.
 
+## Aufwendige Schritte auslagern
+
+Ein PC kann Vorschaubilder, Personen, Bildinhalte und Videos viel schneller berechnen als der Pi. Das lohnt sich vor allem beim ersten Einlesen. Der PC liest die Originale nur und legt fertige Ergebnisse in einen Übergabeordner auf dem Datenspeicher. Der nächste Lauf auf dem Pi prüft und übernimmt sie. Ist der PC aus, rechnet der Pi selbst.
+
+**Auf dem Datenspeicher** einen eigenen Ordner außerhalb der Fotos anlegen und zwei Konten: Der PC darf die Fotos lesen und nur in den Übergabeordner schreiben. Das Konto des Pi darf ihn nur lesen. Am besten nur gemeinsame Ordner freigeben, denn im Übergabeordner liegen Vorschaubilder und Merkmale von Gesichtern.
+
+**Auf dem PC** [uv](https://docs.astral.sh/uv/) und für Videos [FFmpeg](https://ffmpeg.org/) installieren, dieses Repository laden und eine Datei `helfer.toml` außerhalb davon anlegen. Hier ein Beispiel für Windows:
+
+```toml
+[storage]
+library = 'C:\Picstead\index'
+service = 'C:\Picstead\konten'
+
+[helper]
+folder = '\\nas.example.org\uebergabe'
+
+[faces]
+enabled = true
+minutes = 600
+
+[contents]
+enabled = true
+minutes = 600
+
+[[areas]]
+id = "gemeinsam"
+name = "Gemeinsam"
+path = '\\nas.example.org\fotos\gemeinsam'
+members = []
+```
+
+Im Ordner `backend` einmal die Modelle laden und dann den Helfer starten. Er macht beim nächsten Mal dort weiter, wo er aufgehört hat, und eignet sich deshalb auch für die Aufgabenplanung:
+
+```sh
+uv sync --no-default-groups --extra models
+uv run --no-sync picstead --config C:\Picstead\helfer.toml models
+uv run --no-sync picstead --config C:\Picstead\helfer.toml assist
+```
+
+**Auf dem Pi** den Übergabeordner verbinden und in der Konfiguration den Abschnitt `[helper]` einschalten:
+
+```sh
+sudo cp deploy/mnt-uebergabe.mount /etc/systemd/system/
+sudoedit /etc/systemd/system/mnt-uebergabe.mount
+sudoedit /etc/picstead/smb-credentials-uebergabe   # wie in Schritt 2, auch chmod 600
+sudoedit /etc/picstead/config.toml
+sudo systemctl daemon-reload
+```
+
+Mit `only = true` überlässt der Pi Personen, Bildinhalte und die Umwandlung alter Videos ganz dem PC. Auch dann braucht er einmal `picstead models`. Beide Geräte müssen dieselbe Version von Picstead haben. Nach einer Neuinstallation des Pi übergibt `picstead assist --again` alles noch einmal.
+
+## KI-Programme anbinden (MCP)
+
+Programme wie Claude können damit Bilder suchen und Angaben wie Datum, Ort, Album und Schlagwörter lesen. Ändern können sie nichts. Bilder, Koordinaten, Dateinamen und Namen von Personen gibt die Schnittstelle nicht heraus. Was sie liefert, geht an den Anbieter des Programms.
+
+1. In `/etc/picstead/config.toml` im Abschnitt `[mcp]` `enabled = true` und die Adresse der App eintragen, dann `sudo systemctl restart picstead`.
+2. In der App unter „Konto“, „KI-Zugang“ einen Zugang anlegen. Jede Person wählt selbst, welche ihrer Bereiche er lesen darf, und kann ihn jederzeit widerrufen. Dort stehen auch die letzten Abfragen.
+
+**Claude Code:** Den angezeigten Befehl am Rechner ausführen.
+
+**Claude Desktop:** Es startet für Adressen im Heimnetz ein kleines Hilfsprogramm. Dazu Python ab 3.9 installieren, [clients/picstead_mcp.py](../clients/picstead_mcp.py) auf den Rechner kopieren und in `claude_desktop_config.json` eintragen:
+
+```json
+{
+  "mcpServers": {
+    "picstead": {
+      "command": "python",
+      "args": ["C:\\Picstead\\picstead_mcp.py"],
+      "env": {
+        "PICSTEAD_MCP": "https://fotos.example.org/mcp",
+        "PICSTEAD_TOKEN": "picstead_…"
+      }
+    }
+  }
+}
+```
+
+**Nur im Heimnetz:** Der Dienst lehnt Anfragen ab, deren Adresse nicht aus einem privaten Netz stammt. Ein VPN in den eigenen Router gehört meist dazu. Mit `networks` lässt sich das enger fassen. In der Claude-App auf dem Handy und auf claude.ai geht der Zugang nicht, denn sie verbinden sich aus dem Internet. Steht vor Caddy noch ein Tunnel oder ein weiterer Proxy, sieht der Dienst nur dessen Adresse. Dann `/mcp` dort sperren.
+
 ## Sichern
 
 Vorschaubilder lassen sich neu erzeugen. Konten, Konfiguration, Bildnummern und alles von Hand Eingegebene, zum Beispiel Favoriten, dagegen nicht.
@@ -195,7 +293,7 @@ Vorschaubilder lassen sich neu erzeugen. Konten, Konfiguration, Bildnummern und 
 ```sh
 sudo systemctl stop picstead
 sudo sh -c 'umask 077; tar -czf /root/picstead-sicherung.tar.gz -C / \
-  etc/picstead var/lib/picstead/service var/lib/picstead/library/published'
+  etc/picstead var/lib/picstead/service var/lib/picstead/settings var/lib/picstead/library/published'
 sudo systemctl start picstead
 ```
 
@@ -209,7 +307,7 @@ sudo tar -xzf /root/picstead-sicherung.tar.gz -C /
 sudo sh -c 'cd /var/lib/picstead/library &&
   cp "$(ls published/library-*.db | tail -n 1)" library.db &&
   chown -R picstead-run:picstead . &&
-  chown -R picstead-service:picstead ../service'
+  chown -R picstead-service:picstead ../service ../settings'
 picstead run
 sudo systemctl start picstead
 ```
@@ -236,6 +334,8 @@ sudo systemctl start picstead
 | Kopie der Handangaben | lesen und schreiben | nur lesen, wenn die Rechte es erlauben |
 | Index und Vorschaubilder | nur lesen | lesen und schreiben |
 | Konten, Anmeldungen und Änderungsprotokoll | lesen und schreiben | kein Zugriff |
+| Ergebnisse eines anderen Rechners | nicht nötig | nur lesen |
+| Speicherorte aus der App | lesen und schreiben | nur lesen |
 | Passwort der Freigabe | kein Zugriff | kein Zugriff |
 | Netz | nur auf dem Pi selbst | keines |
 
@@ -244,7 +344,7 @@ Bildprogramme und FFmpeg laufen im nächtlichen Lauf und haben damit ebenfalls k
 ## Entfernen
 
 ```sh
-sudo systemctl disable --now picstead.service picstead-run.timer
+sudo systemctl disable --now picstead.service picstead-run.timer picstead-run.path
 sudo rm -r /opt/picstead /usr/local/bin/picstead /etc/systemd/system/picstead*
 sudo systemctl daemon-reload
 ```
