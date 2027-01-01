@@ -299,6 +299,30 @@ export interface Info {
 }
 
 /** Numbers of photos in an area for which something is missing */
+/** Where photos would go if they were sorted into folders */
+export interface Sorting {
+  run: string;
+  photos: number;
+  /** Number of targets. Only the latest are listed. */
+  total: number;
+  targets: {
+    area: string;
+    folder: string;
+    reason: "album" | "year" | "date" | "area";
+    photos: number;
+    /** The folders with most of these photos, of all `sources` */
+    from: string[];
+    sources: number;
+    covers: string[];
+  }[];
+  /** Photos that stay, by reason */
+  stays: Partial<Record<"event" | "named" | "sorted" | "undated", number>>;
+  /** Files that would get another name */
+  renamed: number;
+  /** Event folders that are not in the folder of their year */
+  outside: number;
+}
+
 export interface Gaps {
   id: string;
   total: number;
@@ -626,6 +650,8 @@ export const api = {
   changePlace: async (change: { id: string } & PlaceRequest): Promise<void> => {
     await request("POST", "places", { body: change });
   },
+  sorting: async (years: boolean): Promise<Sorting> =>
+    (await request("GET", `sorting?years=${years}`)).json(),
   gaps: async (): Promise<Gaps[]> => (await request("GET", "gaps")).json(),
   changeCaption: async (change: { id: string } & CaptionRequest): Promise<void> => {
     await request("POST", "captions", { body: change });

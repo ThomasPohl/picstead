@@ -5,6 +5,7 @@ import { useEdits } from "./edits-hook";
 import { count, runSummary } from "./format";
 import { GapsList } from "./gaps";
 import { AccountLink, PageHeader } from "./page-header";
+import { SORTING } from "./sorting-page";
 import { tasksIn } from "./tasks";
 import { useTiles } from "./tiles-hook";
 
@@ -94,6 +95,15 @@ export function TasksPage({ overview, cleanup: { found, failed } }: Props) {
         </section>
       ))}
       <GapsList areas={overview.areas} state={overview.run?.id} />
+      <section>
+        <h2>Ordner</h2>
+        <p class="dim">Welches Bild käme beim Einsortieren wohin? Verschoben wird noch nichts.</p>
+        <p>
+          <a class="button" href={SORTING}>
+            Vorschau ansehen
+          </a>
+        </p>
+      </section>
       <section>
         <h2>Papierkorb</h2>
         <p>

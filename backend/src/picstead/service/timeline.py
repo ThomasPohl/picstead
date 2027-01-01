@@ -8,6 +8,7 @@ pack forever, and a new night only invalidates the months that changed.
 import hashlib
 import sqlite3
 import struct
+from collections import Counter
 from collections.abc import Sequence
 from itertools import groupby
 from typing import Any
@@ -41,14 +42,24 @@ def compact(photos: Sequence[sqlite3.Row], stacks: Stacks | None = None) -> list
 
 def months(
     snapshot: sqlite3.Connection, stacks: Stacks, areas: Sequence[str]
-) -> list[tuple[str, int]]:
+) -> tuple[list[tuple[str, int]], Counter[tuple[str, str]]]:
+    """Entries of the timeline by month, and all photos by area and kind"""
     rows = snapshot.execute(
-        f"""SELECT substr(taken_at, 1, 7) AS month, count(*) FROM visible
-        WHERE area IN ({_marks(areas)}) GROUP BY month ORDER BY month DESC""",  # noqa: S608
+        f"""SELECT area, media, substr(taken_at, 1, 7) AS month, count(*) AS photos FROM visible
+        WHERE area IN ({_marks(areas)}) GROUP BY area, media, month""",  # noqa: S608
         areas,
     )
-    counts = [(row[0], row[1] - sum(stacks.months[area, row[0]] for area in areas)) for row in rows]
-    return [(month, count) for month, count in counts if count]
+    counts: Counter[str] = Counter()
+    kinds: Counter[tuple[str, str]] = Counter()
+    for row in rows:
+        counts[row["month"]] += row["photos"]
+        kinds[row["area"], row["media"]] += row["photos"]
+    for (area, month), hidden in stacks.months.items():
+        if area in areas:
+            counts[month] -= hidden
+    return [
+        (month, counts[month]) for month in sorted(counts, reverse=True) if counts[month]
+    ], kinds
 
 
 def year(

@@ -7,7 +7,7 @@ test("every page belongs to a part of the navigation", () => {
   const grouped = ["#sammlungen", "#alben", "#personen", "#karte", "#karte?1,2,3", "#suche?album=7", "#suche?person=Anna"];
   expect(grouped.map(sectionOf)).toEqual(grouped.map(() => "collections"));
   expect(["#suche", "#suche?q=Favoriten"].map(sectionOf)).toEqual(["search", "search"]);
-  const waiting = ["#aufgaben", "#aufraeumen", "#aufraeumen?papierkorb", "#durchsehen?blurry"];
+  const waiting = ["#aufgaben", "#aufraeumen", "#aufraeumen?papierkorb", "#durchsehen?blurry", "#einsortieren"];
   expect(waiting.map(sectionOf)).toEqual(waiting.map(() => "tasks"));
   expect(["#konto", "#verwaltung"].map(sectionOf)).toEqual(["account", "account"]);
 });

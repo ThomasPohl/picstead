@@ -16,6 +16,7 @@ import { useLibrary } from "./library-hook";
 import { MapPage, isMap } from "./map-page";
 import { Memories, useMemories } from "./memories";
 import { METERS, MetersPage } from "./meters-page";
+import { SORTING, SortingPage } from "./sorting-page";
 import { COLLECTIONS, Navigation, TASKS } from "./navigation";
 import { Notices } from "./notify";
 import { ACCOUNT, AccountLink, PageHeader } from "./page-header";
@@ -64,11 +65,11 @@ export function App() {
     try {
       const overview = await api.overview();
       setState((old) => {
-        const same =
-          old.view === "ready" &&
-          old.overview.run?.id === overview.run?.id &&
-          old.overview.stored === overview.stored;
-        return same ? old : { view: "ready", overview };
+        if (old.view !== "ready") return { view: "ready", overview };
+        // With the same index, the timeline does not have to be laid out again.
+        const { months, run } = old.overview;
+        const next = run?.id === overview.run?.id ? { ...overview, months } : overview;
+        return JSON.stringify(next) === JSON.stringify(old.overview) ? old : { view: "ready", overview: next };
       });
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) fail(error);
@@ -210,6 +211,8 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
         <TasksPage overview={overview} cleanup={cleanup} />
       ) : page === CLEANUP || page === TRASH ? (
         <CleanupPage state={run} atTrash={page === TRASH} onChanged={onRefresh} onError={onError} />
+      ) : page === SORTING ? (
+        <SortingPage areas={overview.areas} state={run} onError={onError} />
       ) : page === ALBUMS ? (
         <AlbumsPage overview={overview} onError={onError} />
       ) : page === CAMERAS ? (

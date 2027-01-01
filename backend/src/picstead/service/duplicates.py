@@ -20,12 +20,16 @@ _DATED_FOLDER = re.compile(r"(^|/)\d{4}(-\d\d)?/")
 _FROM_CAMERA = {".heic", ".heif", ".dng"}  # others with the same size are converted
 _COPY_NAME = re.compile(r"\(\d+\)|kopie|copy", re.IGNORECASE)
 
+# A fast preselection, because looking through a view takes longer
+_REPEATED = """SELECT id FROM photo WHERE sha256 IN
+    (SELECT sha256 FROM file GROUP BY sha256 HAVING count(*) > 1)"""
+
 
 def find(snapshot: sqlite3.Connection, areas: Sequence[str]) -> dict[str, Any]:
     """Groups of identical files, newest first. The copy worth keeping comes first."""
     marks = ", ".join("?" * len(areas))
     repeated = f"""SELECT area, sha256, max(taken_at) AS latest FROM visible
-        WHERE area IN ({marks}) GROUP BY area, sha256 HAVING count(*) > 1"""  # noqa: S608
+        WHERE area IN ({marks}) AND id IN ({_REPEATED}) GROUP BY area, sha256 HAVING count(*) > 1"""  # noqa: S608
     total = snapshot.execute(
         f"SELECT count(*) FROM ({repeated})",  # noqa: S608
         areas,
@@ -36,6 +40,7 @@ def find(snapshot: sqlite3.Connection, areas: Sequence[str]) -> dict[str, Any]:
                 AS favorite
         FROM (SELECT * FROM ({repeated}) ORDER BY latest DESC, sha256 LIMIT {MAX_GROUPS}) AS shown
         JOIN visible ON visible.area = shown.area AND visible.sha256 = shown.sha256
+            AND visible.id IN ({_REPEATED})
         JOIN photo ON photo.id = visible.id
         ORDER BY shown.latest DESC, shown.sha256, shown.area""",  # noqa: S608
         areas,
@@ -53,7 +58,7 @@ def versions(snapshot: sqlite3.Connection, areas: Sequence[str]) -> dict[str, An
     candidates = f"""SELECT version.original || ' ' || visible.area AS original, visible.*
         FROM version
         JOIN visible ON visible.id = version.photo
-        WHERE visible.area IN ({marks})
+        WHERE visible.area IN ({marks}) AND visible.id IN (SELECT photo FROM version)
             AND visible.id NOT IN
                 (SELECT photo FROM log.edit WHERE field = 'distinct' AND value = 1)"""  # noqa: S608
     repeated = f"""SELECT original, max(taken_at) AS latest FROM ({candidates})

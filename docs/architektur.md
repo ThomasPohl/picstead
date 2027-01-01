@@ -74,6 +74,13 @@ Ein Service Worker hält die App und den letzten Stand auf dem Gerät, siehe `we
 - **Beim Abmelden verschwindet der Stand vom Gerät,** ebenso, sobald der Dienst eine Anmeldung ablehnt. Ein verlorenes Gerät, das nie wieder eine Verbindung bekommt, behält ihn. Davor schützt nur die Gerätesperre.
 - **Nach einem Update** lädt die App sich und den Stand neu, damit beides zusammenpasst.
 
+## Tempo
+
+Gemessen wird mit 50.400 künstlichen Einträgen ohne Bilddateien. Darauf beruhen zwei Regeln:
+
+- **Abfragen wählen zuerst vor.** Die Sichten `visible` und `dated` haben keinen Index. Wo es geht, sucht eine innere Abfrage deshalb die Nummern der Bilder in den Tabellen dahinter.
+- **Teure Antworten bleiben im Speicher,** siehe `service/answers.py`. Sie gelten, bis ein neuer Lauf fertig ist oder jemand etwas ändert, und immer nur für dieselben Bereiche.
+
 ## Großansicht
 
 `/api/photos/{nummer}/preview` liefert die große Vorschau. Der Browser fragt jedes Mal nach, ob sie noch gilt, und lädt sie nur bei einer Änderung neu.
@@ -318,6 +325,15 @@ Auch das ist ausgeschaltet, bis `[meters]` es einschaltet. Es braucht `[contents
 ## Vergleich mit einem fremden Ordner
 
 `picstead compare`, siehe `nightly/import_preview.py`, sagt vor einem Import, welche Bilder neu, doppelt oder besser als im Bestand sind. Es nutzt dieselben Regeln wie die Suche nach anderen Fassungen, liest nur und speichert nichts.
+
+## Vorschau fürs Einsortieren
+
+`/api/sorting`, siehe `service/sorting.py`, zeigt, in welchen Ordner jedes Bild käme. Verschoben wird nichts, das folgt erst nach Backup und Probe-Rücksicherung.
+
+- **Ereignisse:** Ein eigenes Album über höchstens 60 Tage wird zu `2027/20270802_Urlaub_Hallstatt`. Gehört ein Bild zu mehreren, zählt das kürzeste.
+- **Alles andere** käme nach Aufnahmedatum in einen Monatsordner wie `2027/2027-08`.
+- **Es bleiben** Bilder in Ereignisordnern, in anderen Ordnern mit Namen und Bilder ohne Datum. Ordner wie „Eingang“ oder „MobileBackup“ gelten nicht als Name. Auf Wunsch zeigt die Vorschau auch, wie vorhandene Ereignisordner in ihr Jahr kämen.
+- **Gibt es den Dateinamen schon,** bekäme die Datei eine Nummer. Bild und Video eines Live Photos bleiben zusammen.
 
 ## Aussortieren
 

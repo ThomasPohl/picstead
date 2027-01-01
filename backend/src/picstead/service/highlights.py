@@ -5,9 +5,10 @@ and the theme. A theme that hurts or bores can be hidden for good, for each acco
 """
 
 import hashlib
+import json
 import sqlite3
 from collections import defaultdict
-from collections.abc import Callable, Collection, Iterable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -167,10 +168,11 @@ def _themes(source: Source, today: date) -> list[str]:
     enough = f"HAVING count(*) >= {_LEAST_PHOTOS} AND count(DISTINCT substr(taken_at, 1, 10))"
     words = source.snapshot.execute(
         f"""SELECT word FROM content JOIN visible ON visible.id = content.photo
-        WHERE area IN ({marks}) GROUP BY word {enough} >= {_LEAST_DAYS}""",  # noqa: S608
-        source.areas,
+        WHERE area IN ({marks}) AND word IN ({", ".join("?" * len(WORDS))})
+        GROUP BY word {enough} >= {_LEAST_DAYS}""",  # noqa: S608
+        (*source.areas, *WORDS),
     )
-    themes += [f"word:{row['word']}" for row in words if row["word"] in WORDS]
+    themes += [f"word:{row['word']}" for row in words]
     months = source.snapshot.execute(
         f"""SELECT substr(taken_at, 1, 7) AS month FROM visible
         WHERE area IN ({marks}) AND substr(taken_at, 6, 2) = ? AND taken_at < ?
@@ -192,18 +194,21 @@ def _themes(source: Source, today: date) -> list[str]:
 def _good(source: Source, theme: str) -> list[sqlite3.Row]:
     """Photos of a theme that are worth showing, in order of time"""
     kind, _, value = theme.partition(":")
-    photos: Iterable[str] | None = None
-    condition, values = "1", []
+    condition, values = "visible.id IN (SELECT value FROM json_each(?))", [value]
     if kind == "person":
-        photos = source.photos_of(value)
+        values = [json.dumps(source.photos_of(value))]
     elif kind == "trip":
         trip = _trip(source, value)
-        photos = trip.photos if trip else ()
+        values = [json.dumps(trip.photos if trip else ())]
     elif kind == "word":
         condition = "visible.id IN (SELECT photo FROM content WHERE word = ?)"
         values = [value]
     elif kind == "month":
-        condition, values = "substr(visible.taken_at, 1, 7) = ?", [value]
+        # The inner query is only a fast preselection, see timeline.py.
+        condition = """visible.taken_at BETWEEN ? AND ? AND visible.id IN
+            (SELECT id FROM main.timeline WHERE taken_at BETWEEN ? AND ?
+            UNION ALL SELECT photo FROM log.taken WHERE value BETWEEN ? AND ?)"""
+        values = [value, f"{value}~"] * 3
     elif kind == "favorites":
         condition, values = "substr(visible.taken_at, 1, 4) = ? AND favorite", [value]
     else:
@@ -224,11 +229,10 @@ def _good(source: Source, theme: str) -> list[sqlite3.Row]:
         ORDER BY visible.taken_at, visible.id""",  # noqa: S608
         (*source.areas, *values),
     ).fetchall()
-    wanted = None if photos is None else set(photos)
     seen: set[str] = set()
     found = []
     for row in rows:
-        if row["sha256"] not in seen and (wanted is None or row["id"] in wanted):
+        if row["sha256"] not in seen:
             seen.add(row["sha256"])
             found.append(row)
     return found
