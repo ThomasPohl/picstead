@@ -1233,3 +1233,16 @@ span.face,
   width: 100%;
   min-width: 0;
 }
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.check input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+}

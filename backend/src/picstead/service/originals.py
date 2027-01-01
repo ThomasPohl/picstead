@@ -60,9 +60,19 @@ def find(
         kind = "video/mp4" if playable else None
     if kind is None:
         return None
+    return Source(_reach(areas, row), kind)
+
+
+def untouched(snapshot: sqlite3.Connection, areas: Sequence[Area], photo: str) -> Path | None:
+    """The file exactly as it lies on the storage, in any format."""
+    row = _row(snapshot, areas, photo)
+    return None if row is None else _reach(areas, row)
+
+
+def _reach(areas: Sequence[Area], row: sqlite3.Row) -> Path:
     folder = next(area.path for area in areas if area.id == row["area"])
     try:
-        expected = folder.resolve(strict=True) / row["path"]
+        expected: Path = folder.resolve(strict=True) / row["path"]
         path = expected.resolve(strict=True)
         size = path.stat().st_size
     except OSError as error:
@@ -70,7 +80,7 @@ def find(
     # A link could lead out of the area. A different size means another file took the place.
     if path != expected or size != row["size"]:
         raise Unreachable
-    return Source(path, kind)
+    return path
 
 
 def describe(

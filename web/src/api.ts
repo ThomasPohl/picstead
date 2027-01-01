@@ -410,6 +410,9 @@ export const api = {
   changeAlbum: async (album: string, change: AlbumChange): Promise<void> => {
     await request("POST", `albums/${album}`, { body: change });
   },
+  /** The untouched file, a version that browsers can show, or the smaller preview */
+  download: ([id]: Photo, kind: "file" | "original" | "preview", signal: AbortSignal): Promise<Response> =>
+    request("GET", `photos/${encodeURIComponent(id)}/${kind}`, { signal }),
   info: async ([id]: Photo): Promise<Info> =>
     (await request("GET", `photos/${encodeURIComponent(id)}/info`)).json(),
   stack: async (photo: string): Promise<StackResult> =>

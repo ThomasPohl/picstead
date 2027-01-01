@@ -5,10 +5,11 @@ import { DateDialog, useDateChange, withStacks } from "./date-dialog";
 import { randomId } from "./edits";
 import { useEdits } from "./edits-hook";
 import { count, errorText, number } from "./format";
-import { Album as AlbumIcon, Heart, Pencil, Tag, Trash } from "./icons";
+import { Album as AlbumIcon, Heart, Pencil, Share, Tag, Trash } from "./icons";
 import { useNotify } from "./notify";
 import { PhotographerDialog, usePhotographerChange } from "./photographer-dialog";
 import { PlaceDialog, usePlaceChange } from "./place-dialog";
+import { ShareDialog } from "./share-dialog";
 import { TagDialog, changeTags } from "./tag-dialog";
 
 interface Props {
@@ -35,6 +36,7 @@ export function SelectionBar({ photos, album, tag, person, onDone, onChanged }: 
   const [crediting, setCrediting] = useState(false);
   const [changing, setChanging] = useState(false);
   const [placing, setPlacing] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const changePlace = usePlaceChange();
   const changePhotographer = usePhotographerChange();
   const changeDates = useDateChange(onChanged);
@@ -169,6 +171,15 @@ export function SelectionBar({ photos, album, tag, person, onDone, onChanged }: 
       <button
         type="button"
         class="round"
+        aria-label="Teilen"
+        disabled={unusable}
+        onClick={() => setSharing(true)}
+      >
+        <Share />
+      </button>
+      <button
+        type="button"
+        class="round"
         aria-label="Angaben ändern"
         disabled={unusable}
         onClick={() => setChanging(true)}
@@ -216,6 +227,7 @@ export function SelectionBar({ photos, album, tag, person, onDone, onChanged }: 
           onClose={() => setTagging(false)}
         />
       )}
+      {sharing && <ShareDialog photos={photos} onClose={() => setSharing(false)} />}
       {changing && (
         <Dialog title="Angaben ändern" onClose={() => setChanging(false)}>
           <ul>

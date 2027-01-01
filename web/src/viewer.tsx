@@ -3,10 +3,11 @@ import type { EditField } from "./api";
 import { useEdits } from "./edits-hook";
 import { photoDate, photoName } from "./format";
 import { Gestures } from "./gestures";
-import { Heart, Info, Play, Rotate, Stack } from "./icons";
+import { Heart, Info, Play, Rotate, Share, Stack } from "./icons";
 import { InfoSheet } from "./info";
 import { type Layout, type Position, neighbor } from "./layout";
 import type { Library } from "./library";
+import { ShareDialog } from "./share-dialog";
 import { Slide, needsOriginal, screenSize, sizeOf } from "./slide";
 import { type StackTools, stackAddress } from "./stack-page";
 import { fit } from "./zoom";
@@ -52,6 +53,7 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem, 
   const [sharp, setSharp] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [details, setDetails] = useState(false);
+  const [sharing, setSharing] = useState(false);
   useLayoutEffect(() => {
     setNotice(null);
     setSharp(false);
@@ -277,6 +279,15 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem, 
         <button
           type="button"
           class="round"
+          aria-label="Teilen"
+          disabled={!photo}
+          onClick={() => setSharing(true)}
+        >
+          <Share />
+        </button>
+        <button
+          type="button"
+          class="round"
           aria-label="Nach rechts drehen"
           disabled={!photo?.[2]}
           onClick={rotate}
@@ -326,6 +337,7 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem, 
             </button>
           ),
       )}
+      {sharing && photo && <ShareDialog photos={[photo]} onClose={() => setSharing(false)} />}
       {details && photo && (
         <InfoSheet
           key={photo[0]}

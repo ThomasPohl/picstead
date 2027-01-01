@@ -64,6 +64,8 @@ Die App zeichnet nur die sichtbaren Bilder und bricht Abrufe ab, die nach einem 
 
 ## Originale
 
+`/api/photos/{nummer}/file` liefert die Originaldatei unverändert und mit ihrem Namen. Zum Teilen erzeugt dagegen das Gerät selbst eine neue JPEG-Fassung, siehe `export.ts`: gedreht wie in der App, mit dem gültigen Datum, aber ohne Ort und Kamera. Ist das Original nicht erreichbar, nimmt es die Vorschau. So muss der Dienst keine Bilder rechnen.
+
 `/api/photos/{nummer}/original` liefert alle Pixel eines Fotos oder ein Video, auch in Teilen. Die App fragt erst danach, wenn jemand so weit hineinzoomt, dass die Vorschau zu grob wird, oder ein Video startet.
 
 - Gibt es eine große oder umgewandelte Fassung, kommt sie. Sonst liest der Dienst das Original, und zwar nur lesend.

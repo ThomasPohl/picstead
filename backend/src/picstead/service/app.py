@@ -5,7 +5,7 @@ import threading
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import asynccontextmanager
 from datetime import date
-from typing import Annotated, Any, Literal, Self, cast
+from typing import Annotated, Any, Literal, Self, TypeVar, cast
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
@@ -62,6 +62,9 @@ _SECURITY_HEADERS = {
     "Referrer-Policy": "no-referrer",
     "X-Content-Type-Options": "nosniff",
 }
+
+
+T = TypeVar("T")
 
 
 def clean_name(name: str) -> str:
@@ -857,20 +860,39 @@ def create_app(config: Config) -> FastAPI:
         """The video of a Live Photo."""
         return original_file(photo, current, snapshot, live=True)
 
-    def original_file(
-        photo: str, current: Session, snapshot: sqlite3.Connection | None, live: bool = False
+    @app.get("/api/photos/{photo}/file")
+    def untouched_file(
+        photo: Annotated[str, Path(max_length=64)], current: SignedIn, snapshot: Library
     ) -> FileResponse:
+        """The file itself with its name and everything it contains, to be saved elsewhere."""
         areas = config.areas_for(current.user)
+        path = reach(lambda: snapshot and originals.untouched(snapshot, areas, photo))
+        if not path:
+            raise HTTPException(404, "Unknown photo")
+        headers = {"Cache-Control": "private, no-store"}
+        return FileResponse(
+            path, media_type="application/octet-stream", filename=path.name, headers=headers
+        )
+
+    def reach(look: Callable[[], T]) -> T:
         try:
             # A storage that hangs must not occupy all threads, or the whole app would hang.
             if not reaching.acquire(blocking=False):
                 raise originals.Unreachable
             try:
-                source = snapshot and originals.find(snapshot, previews, areas, photo, live=live)
+                return look()
             finally:
                 reaching.release()
         except originals.Unreachable as error:
             raise HTTPException(503, "The original cannot be reached") from error
+
+    def original_file(
+        photo: str, current: Session, snapshot: sqlite3.Connection | None, live: bool = False
+    ) -> FileResponse:
+        areas = config.areas_for(current.user)
+        source = reach(
+            lambda: snapshot and originals.find(snapshot, previews, areas, photo, live=live)
+        )
         if not source:
             raise HTTPException(404, "Nothing a browser could show")
         headers = {"Cache-Control": "private, max-age=3600", "Vary": "Cookie"}

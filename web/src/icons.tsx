@@ -62,6 +62,21 @@ export function Trash() {
   );
 }
 
+export function Share() {
+  return (
+    <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true">
+      <path
+        d="M12 15V3.5M7.5 7.5L12 3l4.5 4.5M8 11H5v10h14V11h-3"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+  );
+}
+
 export function Pencil() {
   return (
     <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true">
