@@ -11,6 +11,7 @@ import { ACCOUNT } from "./page-header";
 import { PEOPLE } from "./people-page";
 import { reviewOf } from "./review-page";
 import { EMPTY, criteriaOf, searchAddress } from "./search";
+import { SORTING } from "./sorting-page";
 
 export const COLLECTIONS = "#sammlungen";
 export const TASKS = "#aufgaben";
@@ -22,7 +23,7 @@ export function sectionOf(page: string): Section {
   const criteria = criteriaOf(page);
   if (criteria) return criteria.album || criteria.person ? "collections" : "search";
   if ([COLLECTIONS, ALBUMS, PEOPLE, CAMERAS, METERS].includes(page) || isMap(page)) return "collections";
-  if (page === TASKS || page.split("?")[0] === CLEANUP || reviewOf(page)) return "tasks";
+  if (page === TASKS || page === SORTING || page.split("?")[0] === CLEANUP || reviewOf(page)) return "tasks";
   if (page === ACCOUNT || page === ADMIN) return "account";
   return "photos";
 }

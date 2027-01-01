@@ -49,6 +49,14 @@ def album_of(area: str, path: str) -> Album | None:
     return Album(number, folder, name, taken)
 
 
+def event_folder(path: str) -> tuple[str, int] | None:
+    """The folder of an event such as "20270802_Urlaub", and how many folders it lies in"""
+    for depth, folder in enumerate(PurePosixPath(path).parts[:-1]):
+        if _EVENT.match(folder):
+            return folder, depth
+    return None
+
+
 def _has_name(folder: str) -> bool:
     if _CAMERA.fullmatch(folder) or _MONTH.fullmatch(folder):
         return False

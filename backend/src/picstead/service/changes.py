@@ -527,6 +527,34 @@ def attach(snapshot: sqlite3.Connection, folder: Path) -> None:
     )
 
 
+# Every change by hand adds a row to one of these.
+LOGS = (
+    "change",
+    "album_change",
+    "taken_change",
+    "tag_change",
+    "face_change",
+    "by_change",
+    "owner_change",
+    "place_change",
+    "trip_change",
+    "theme_change",
+    "area_change",
+    "reading_change",
+    "caption_change",
+)
+
+
+def entries(connection: sqlite3.Connection, schema: str = "main") -> int:
+    """Grows with every change by hand."""
+    return sum(
+        connection.execute(
+            f"SELECT coalesce(max(number), 0) FROM {schema}.{table}"  # noqa: S608
+        ).fetchone()[0]
+        for table in LOGS
+    )
+
+
 def view_version(snapshot: sqlite3.Connection) -> int:
     """Grows whenever a change by hand changes which photos a page shows, or their order."""
     row = snapshot.execute(

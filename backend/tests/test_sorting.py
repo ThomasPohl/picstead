@@ -1,0 +1,108 @@
+import csv
+import io
+import random
+import shutil
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from picstead.nightly.run import run
+from picstead.service.sorting import clean
+
+from .conftest import Library, sign_in
+
+
+def save(path: Path, taken: str = "") -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    exif = Image.Exif()
+    if taken:
+        exif.get_ifd(0x8769)[0x9003] = taken
+    color = tuple(random.randbytes(3))
+    Image.new("RGB", (40, 30), color).save(path, exif=exif)
+
+
+@pytest.fixture
+def shared(library: Library) -> Path:
+    folder = library.photos / "gemeinsam"
+    shutil.rmtree(folder)
+    save(folder / "Scans Oma" / "IMG_5.jpg", "1970:01:01 10:00:00")
+    save(folder / "eingang" / "Telefon" / "IMG_1.jpg", "2020:05:06 10:00:00")
+    save(folder / "DCIM" / "img_1.JPG", "2020:05:07 10:00:00")
+    save(folder / "DCIM" / "IMG_2.jpg")
+    save(folder / "2020" / "2020-05" / "IMG_9.jpg", "2020:05:08 10:00:00")
+    save(folder / "20190703_Zoo" / "Tiere" / "IMG_3.jpg", "2019:07:03 10:00:00")
+    save(folder / "2019" / "20190801_See" / "IMG_4.jpg", "2019:08:01 10:00:00")
+    return folder
+
+
+def moves(client: TestClient, years: bool = False) -> dict[str, str]:
+    answer = client.get(f"/api/sorting/table?years={years}")
+    assert answer.headers["content-type"].startswith("text/csv")
+    rows = csv.DictReader(io.StringIO(answer.content.decode("utf-8-sig")), delimiter=";")
+    return {row["Datei"]: f"{row['Neuer Bereich']}: {row['Neuer Ort']}" for row in rows}
+
+
+def test_where_photos_would_go(client: TestClient, library: Library, shared: Path) -> None:
+    before = sorted(shared.rglob("*"))
+    run(library.config)
+    sign_in(client, "ben")
+    # "Scans Oma" is a name that somebody chose.
+    assert moves(client) == {
+        "./eingang/Telefon/IMG_1.jpg": "Gemeinsam: ./2020/2020-05/IMG_1.jpg",
+        "./DCIM/img_1.JPG": "Gemeinsam: ./2020/2020-05/img_1_2.JPG",
+    }
+    plan = client.get("/api/sorting").json()
+    assert (plan["photos"], plan["total"], plan["outside"]) == (2, 1, 1)
+    assert plan["stays"] == {"event": 2, "named": 1, "sorted": 1, "undated": 1}
+    assert plan["targets"][0]["sources"] == 2
+    assert moves(client, years=True)["./20190703_Zoo/Tiere/IMG_3.jpg"] == (
+        "Gemeinsam: ./2019/20190703_Zoo/Tiere/IMG_3.jpg"
+    )
+    assert sorted(shared.rglob("*")) == before
+
+
+def test_albums_become_events(client: TestClient, library: Library, shared: Path) -> None:
+    run(library.config)
+    sign_in(client, "ben")
+    photos = {
+        name: client.get(f"/api/search?q={name}").json()["photos"][0][0]
+        for name in ("eingang", "dcim")
+    }
+    both = client.get("/api/search?q=2020-05").json()["photos"]
+    ids = [photo[0] for photo in both if photo[1] < "2020-05-08"]
+    assert set(photos.values()) & set(ids)
+    album = f"/api/albums/{random.randbytes(16).hex()}"
+    body = {"id": random.randbytes(16).hex(), "action": "create"}
+    answer = client.post(album, json={**body, "name": "Tag: am Meer?", "photos": ids})
+    assert answer.status_code == 204
+    # Both have the same name, apart from upper and lower case.
+    assert moves(client) == {
+        "./eingang/Telefon/IMG_1.jpg": "Gemeinsam: ./2020/20200506_Tag_am_Meer/IMG_1.jpg",
+        "./DCIM/img_1.JPG": "Gemeinsam: ./2020/20200506_Tag_am_Meer/img_1_2.JPG",
+    }
+    plan = client.get("/api/sorting").json()
+    assert plan["renamed"] == 1
+    assert plan["targets"][0]["reason"] == "album"
+
+
+def test_nobody_sees_private_folders(client: TestClient, library: Library, shared: Path) -> None:
+    save(library.photos / "privat-anna" / "DCIM" / "IMG_7.jpg", "2021:01:01 10:00:00")
+    run(library.config)
+    sign_in(client, "anna")
+    assert "./DCIM/IMG_7.jpg" in moves(client)
+    photo = client.get("/api/search?q=2021").json()["photos"][0][0]
+    body = {"id": random.randbytes(16).hex(), "photos": [photo], "area": "gemeinsam"}
+    assert client.post("/api/areas", json=body).status_code == 200
+    assert moves(client)["./DCIM/IMG_7.jpg"] == "Gemeinsam: ./2021/2021-01/IMG_7.jpg"
+    sign_in(client, "ben")
+    assert client.get("/api/search?q=2021").json()["total"] == 1
+    assert "./DCIM/IMG_7.jpg" not in moves(client)
+
+
+def test_names_for_every_system() -> None:
+    assert clean(' Urlaub: "Hallstatt" / See ') == "Urlaub_Hallstatt_See"
+    assert clean("../..") == ""
+    assert clean("Ende.") == "Ende"
+    assert len(clean("x" * 200)) == 80

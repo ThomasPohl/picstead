@@ -1,23 +1,26 @@
 import { createPortal } from "preact/compat";
 import { useEffect, useState } from "preact/hooks";
-import { type Photo, type Town, api } from "./api";
+import { type NewPlace, type Photo, type Town, api } from "./api";
 import { withStacks } from "./date-dialog";
 import { useEdits } from "./edits-hook";
 import { count, errorText } from "./format";
 import { useNotify } from "./notify";
+import { positionOf } from "./position";
 import { Dialog } from "./selection";
 
+/** Numbers of places made by hand start here, see backend/service/locations.py */
+const FIRST_OWN = 2 ** 40;
 const PAUSE = 200; // milliseconds after the last letter
 
 /** Saves the town of these photos and offers to take it back. Resolves to whether it worked. */
 export function usePlaceChange() {
   const edits = useEdits();
   const notify = useNotify();
-  return async (photos: Photo[], town: Town | null, refresh: () => void): Promise<boolean> => {
+  return async (photos: Photo[], town: Town | NewPlace | null, refresh: () => void): Promise<boolean> => {
     const failed = (error: unknown) => notify({ text: errorText(error) });
     try {
       const all = await withStacks(photos);
-      const undo = await edits.changePlace(all, town?.id ?? null);
+      const undo = await edits.changePlace(all, town && "id" in town ? town.id : town);
       const what = count(all.length, "Aufnahme", "Aufnahmen");
       notify({
         text: town ? `${what} mit Ort ${town.name}.` : `Eigener Ort bei ${what} entfernt.`,
@@ -33,17 +36,14 @@ export function usePlaceChange() {
 }
 
 interface Props {
-  onTown: (town: Town | null) => Promise<void>;
+  onTown: (town: Town | NewPlace | null) => Promise<void>;
   onClose: () => void;
 }
 
-/** Asks for a town by its name */
-export function PlaceDialog({ onTown, onClose }: Props) {
-  const [text, setText] = useState("");
+/** Towns whose names start with a text, null while nobody has asked for any */
+function useTowns(wanted: string): { towns: Town[] | null; problem: string } {
   const [towns, setTowns] = useState<Town[] | null>(null);
   const [problem, setProblem] = useState("");
-  const [busy, setBusy] = useState(false);
-  const wanted = text.trim();
 
   useEffect(() => {
     setProblem("");
@@ -63,13 +63,26 @@ export function PlaceDialog({ onTown, onClose }: Props) {
       clearTimeout(timer);
     };
   }, [wanted]);
+  return { towns, problem };
+}
 
-  async function save(town: Town | null) {
+/** Asks for a town by its name */
+export function PlaceDialog({ onTown, onClose }: Props) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const wanted = text.trim();
+  const { towns, problem } = useTowns(wanted);
+
+  async function save(town: Town | NewPlace | null) {
     setBusy(true);
     await onTown(town);
     setBusy(false);
   }
 
+  if (creating) {
+    return <NewPlaceDialog start={wanted} busy={busy} onPlace={save} onClose={() => setCreating(false)} />;
+  }
   return createPortal(
     <Dialog title="Ort festlegen" onClose={onClose}>
       <form onSubmit={(event) => event.preventDefault()}>
@@ -88,21 +101,102 @@ export function PlaceDialog({ onTown, onClose }: Props) {
       <p role="status" class={problem ? "warning" : "dim"}>
         {problem || (towns && !towns.length && "Keinen Ort mit diesem Namen gefunden.")}
       </p>
-      <ul>
-        {towns?.map((town) => (
-          <li key={town.id}>
-            <button type="button" disabled={busy} onClick={() => void save(town)}>
-              {town.name}
-              <small class="dim">{[town.near && `bei ${town.near}`, town.country].filter(Boolean).join(", ")}</small>
-            </button>
-          </li>
-        ))}
-      </ul>
+      <TownList towns={towns} busy={busy} onTown={save} />
       <p class="choices">
+        {towns && (
+          <button type="button" disabled={busy} onClick={() => setCreating(true)}>
+            „{wanted}“ neu anlegen
+          </button>
+        )}
         <button type="button" disabled={busy} onClick={() => void save(null)}>
           Eigenen Ort entfernen
         </button>
       </p>
+    </Dialog>,
+    document.body,
+  );
+}
+
+function TownList({
+  towns,
+  busy,
+  onTown,
+}: { towns: Town[] | null; busy: boolean; onTown: (town: Town) => Promise<void> }) {
+  return (
+    <ul>
+      {towns?.map((town) => (
+        <li key={town.id}>
+          <button type="button" disabled={busy} onClick={() => void onTown(town)}>
+            {town.name}
+            <small class="dim">{[town.near && `bei ${town.near}`, town.country].filter(Boolean).join(", ")}</small>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+interface NewPlaceProps {
+  start: string;
+  busy: boolean;
+  onPlace: (place: NewPlace) => Promise<void>;
+  onClose: () => void;
+}
+
+/** For villages that the list does not know. The map needs to know roughly where they are. */
+function NewPlaceDialog({ start, busy, onPlace, onClose }: NewPlaceProps) {
+  const [name, setName] = useState(start);
+  const [where, setWhere] = useState("");
+  const position = positionOf(where);
+  const { towns, problem } = useTowns(position ? "" : where.trim());
+  const own = name.trim();
+  return createPortal(
+    <Dialog title="Neuer Ort" onClose={onClose}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (own && position) void onPlace({ name: own, ...position });
+        }}
+      >
+        <label>
+          Name
+          <input
+            autocomplete="off"
+            maxLength={100}
+            value={name}
+            onInput={(event) => setName(event.currentTarget.value)}
+          />
+        </label>
+        <label>
+          Nachbarort oder Koordinaten
+          <input
+            type="search"
+            autocomplete="off"
+            maxLength={100}
+            placeholder="z. B. Hallstatt oder 47.56, 13.65"
+            value={where}
+            onInput={(event) => setWhere(event.currentTarget.value)}
+          />
+        </label>
+        <p class="dim">
+          Dort erscheint der Ort auf der Karte. Koordinaten sind genauer, Karten-Apps zeigen sie meist
+          nach langem Drücken auf die Stelle.
+        </p>
+        {position && (
+          <button type="submit" class="primary" disabled={busy || !own}>
+            Speichern
+          </button>
+        )}
+      </form>
+      <p role="status" class={problem ? "warning" : "dim"}>
+        {problem || (towns && !towns.length && "Keinen Ort mit diesem Namen gefunden.")}
+      </p>
+      <TownList
+        // Places made by hand are no good neighbors, their position may be a guess.
+        towns={own ? (towns?.filter(({ id }) => id < FIRST_OWN) ?? null) : null}
+        busy={busy}
+        onTown={({ id }) => onPlace({ name: own, near: id })}
+      />
     </Dialog>,
     document.body,
   );

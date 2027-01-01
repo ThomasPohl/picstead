@@ -1,11 +1,15 @@
 """The web service. It never writes to the originals or to the library."""
 
+import csv
+import io
 import sqlite3
 import threading
 import time
+from collections import Counter
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import asynccontextmanager
 from datetime import date, datetime
+from functools import partial
 from typing import Annotated, Any, Literal, Self, TypeVar, cast
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response
@@ -23,6 +27,7 @@ from picstead.service import (
     admin,
     ai_access,
     albums,
+    answers,
     area_changes,
     captions,
     changes,
@@ -38,6 +43,7 @@ from picstead.service import (
     photographers,
     review,
     search,
+    sorting,
     stacks,
     tags,
     taken,
@@ -189,17 +195,44 @@ class PhotographerChange(BaseModel):
         return self
 
 
+class NewPlace(BaseModel):
+    """A place that the list of towns does not know, next to a town or at a position"""
+
+    name: str = Field(max_length=100)
+    near: int | None = Field(None, ge=1, lt=1 << 40)
+    latitude: float | None = Field(None, ge=-90, le=90)
+    longitude: float | None = Field(None, ge=-180, le=180)
+
+    @field_validator("name")
+    @classmethod
+    def clean(cls, name: str) -> str:
+        if not (name := clean_name(name)):
+            raise ValueError("A name is needed")
+        return name
+
+    @model_validator(mode="after")
+    def complete(self) -> Self:
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError("A position has two parts")
+        if (self.near is None) == (self.latitude is None):
+            raise ValueError("Exactly one way is needed")
+        return self
+
+
 class PlaceChange(BaseModel):
-    """Either a town for photos, or None to remove it, or the number of a change to undo"""
+    """A town or a new place for photos, None to remove it, or the number of a change to undo"""
 
     id: str = Field(pattern=r"^[0-9a-f]{32}$")
     photos: list[Annotated[str, Field(max_length=64)]] = Field([], max_length=MAX_PHOTOS)
     town: int | None = Field(None, ge=1, lt=1 << 62)
+    new: NewPlace | None = None
     undo: str | None = Field(None, pattern=r"^[0-9a-f]{32}$")
 
     @model_validator(mode="after")
     def complete(self) -> Self:
         if bool(self.photos) == bool(self.undo) or (self.undo and self.town):
+            raise ValueError("Exactly one way is needed")
+        if self.new and (self.undo or self.town):
             raise ValueError("Exactly one way is needed")
         return self
 
@@ -513,6 +546,11 @@ def create_app(config: Config) -> FastAPI:
         areas = area_store.version
         return f"{run}-{changes.view_version(snapshot)}" + (f"-{areas}" if areas else "")
 
+    def full_state(snapshot: sqlite3.Connection) -> str:
+        """Changes with everything, for example also with a new favorite or name"""
+        return f"{current_state(snapshot)}/{changes.entries(snapshot, 'log')}"
+
+    known_answers = answers.Answers()
     faces = people.Cache()
     known_trips = trips.Cache()
     newest_stacks: tuple[str, stacks.Stacks] = ("", stacks.Stacks())
@@ -539,7 +577,8 @@ def create_app(config: Config) -> FastAPI:
         """Everything needed to lay out the timeline before any photo is known."""
         ids = area_ids(current)
         run: dict[str, Any] | None = None
-        counts: dict[tuple[str, str], int] = {}
+        months: list[tuple[str, int]] = []
+        counts: Counter[tuple[str, str]] = Counter()
         if snapshot is not None:
             run = dict(
                 snapshot.execute(
@@ -547,10 +586,13 @@ def create_app(config: Config) -> FastAPI:
                 ).fetchone(),
                 id=current_state(snapshot),
             )
-            rows = snapshot.execute(
-                "SELECT area, media, count(*) AS n FROM visible GROUP BY area, media"
+            shown = timeline_stacks(snapshot, current)
+            hides_meters = meters.is_hidden(snapshot, current.user)
+            months, counts = known_answers.get(
+                ("months", hides_meters, *ids),
+                current_state(snapshot),
+                partial(timeline.months, snapshot, shown, ids),
             )
-            counts = {(row["area"], row["media"]): row["n"] for row in rows}
         return {
             "user": current.user,
             "admin": current.admin,
@@ -559,14 +601,12 @@ def create_app(config: Config) -> FastAPI:
                     "id": area.id,
                     "name": area.name,
                     "others": sorted(area.members - {current.user}),
-                    "images": counts.get((area.id, "image"), 0),
-                    "videos": counts.get((area.id, "video"), 0),
+                    "images": counts[area.id, "image"],
+                    "videos": counts[area.id, "video"],
                 }
                 for area in area_store.for_user(current.user)
             ],
-            "months": timeline.months(snapshot, timeline_stacks(snapshot, current), ids)
-            if snapshot
-            else [],
+            "months": months,
             "run": run,
             "faces": config.faces is not None,
             "meters": config.meters is not None,
@@ -614,7 +654,11 @@ def create_app(config: Config) -> FastAPI:
             raise HTTPException(404, "Nothing indexed yet")
         return {
             "run": current_state(snapshot),
-            "years": memories.find(snapshot, area_ids(current), today),
+            "years": known_answers.get(
+                ("memories", today, *area_ids(current)),
+                full_state(snapshot),
+                lambda: memories.find(snapshot, area_ids(current), today),
+            ),
         }
 
     def own_trips(current: Session, snapshot: sqlite3.Connection) -> list[trips.Trip]:
@@ -669,7 +713,11 @@ def create_app(config: Config) -> FastAPI:
             raise HTTPException(404, "Nothing indexed yet")
         return {
             "run": current_state(snapshot),
-            "cards": highlights.of_day(themes(current, snapshot), today),
+            "cards": known_answers.get(
+                ("highlights", current.user, today, *area_ids(current)),
+                full_state(snapshot),
+                lambda: highlights.of_day(themes(current, snapshot), today),
+            ),
         }
 
     @app.get("/api/highlights/hidden")
@@ -851,15 +899,22 @@ def create_app(config: Config) -> FastAPI:
 
     @app.get("/api/suggestions")
     def suggestions(current: SignedIn, snapshot: Library) -> dict[str, list[str]]:
+        kinds = ("places", "cameras", "tags", "contents", "people", "photographers")
+        if snapshot is None:
+            return {kind: [] for kind in kinds}
         ids = area_ids(current)
-        return {
-            "places": search.places(snapshot, ids) if snapshot else [],
-            "cameras": search.cameras(snapshot, ids) if snapshot else [],
-            "tags": tags.names(snapshot, ids) if snapshot else [],
-            "contents": search.contents(snapshot, ids) if snapshot else [],
-            "people": people.names(snapshot, faces.get(snapshot), ids) if snapshot else [],
-            "photographers": photographers.names(snapshot, ids) if snapshot else [],
-        }
+
+        def find() -> dict[str, list[str]]:
+            return {
+                "places": search.places(snapshot, ids),
+                "cameras": search.cameras(snapshot, ids),
+                "tags": tags.names(snapshot, ids),
+                "contents": search.contents(snapshot, ids),
+                "people": people.names(snapshot, faces.get(snapshot), ids),
+                "photographers": photographers.names(snapshot, ids),
+            }
+
+        return known_answers.get(("suggestions", *ids), full_state(snapshot), find)
 
     @app.get("/api/search")
     def find(
@@ -914,7 +969,11 @@ def create_app(config: Config) -> FastAPI:
             raise HTTPException(404, "Nothing indexed yet")
         return {
             "run": current_state(snapshot),
-            "albums": albums.find(snapshot, area_ids(current)),
+            "albums": known_answers.get(
+                ("albums", *area_ids(current)),
+                full_state(snapshot),
+                lambda: albums.find(snapshot, area_ids(current)),
+            ),
         }
 
     @app.get("/api/tiles/{run}")
@@ -939,17 +998,65 @@ def create_app(config: Config) -> FastAPI:
         if snapshot is None:
             raise HTTPException(404, "Nothing indexed yet")
         ids = area_ids(current)
+
+        def find() -> dict[str, Any]:
+            return {
+                "duplicates": duplicates.find(snapshot, ids),
+                "versions": duplicates.versions(snapshot, ids),
+                "trash": duplicates.trash(snapshot, ids),
+                "review": review.counts(snapshot, ids),
+            }
+
         return {
             "run": current_state(snapshot),
-            "duplicates": duplicates.find(snapshot, ids),
-            "versions": duplicates.versions(snapshot, ids),
-            "trash": duplicates.trash(snapshot, ids),
-            "review": review.counts(snapshot, ids),
+            **known_answers.get(("cleanup", *ids), full_state(snapshot), find),
         }
 
     @app.get("/api/gaps")
     def gaps(current: SignedIn, snapshot: Library) -> list[dict[str, Any]]:
-        return review.gaps(snapshot, area_ids(current)) if snapshot else []
+        if snapshot is None:
+            return []
+        ids = area_ids(current)
+        return known_answers.get(
+            ("gaps", *ids), full_state(snapshot), lambda: review.gaps(snapshot, ids)
+        )
+
+    @app.get("/api/sorting")
+    def sorting_preview(
+        current: SignedIn, snapshot: Library, years: bool = False
+    ) -> dict[str, Any]:
+        """Where photos would go. Nothing is moved."""
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        ids = area_ids(current)
+        return {
+            "run": current_state(snapshot),
+            **known_answers.get(
+                ("sorting", years, *ids),
+                full_state(snapshot),
+                lambda: sorting.summary(sorting.plan(snapshot, ids, years=years)),
+            ),
+        }
+
+    @app.get("/api/sorting/table")
+    def sorting_table(current: SignedIn, snapshot: Library, years: bool = False) -> Response:
+        """The same with every file, for a spreadsheet"""
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        names = {area.id: area.name for area in area_store.for_user(current.user)}
+        lines = io.StringIO(newline="")
+        table = csv.writer(lines, delimiter=";")
+        table.writerow(("Bereich", "Datei", "Neuer Bereich", "Neuer Ort"))
+        for area, path, new_area, new_path in sorting.table(
+            sorting.plan(snapshot, list(names), years=years)
+        ):
+            table.writerow((names[area], path, names[new_area], new_path))
+        return Response(
+            # With the mark, spreadsheet programs recognize the encoding.
+            lines.getvalue().encode("utf-8-sig", "replace"),
+            media_type="text/csv",
+            headers={"Content-Disposition": 'attachment; filename="einsortieren.csv"'},
+        )
 
     @app.get("/api/review/{kind}")
     def suggested(kind: review.Kind, current: SignedIn, snapshot: Library) -> dict[str, Any]:
@@ -1087,9 +1194,22 @@ def create_app(config: Config) -> FastAPI:
 
     @app.get("/api/towns")
     def find_towns(
-        current: SignedIn, q: Annotated[str, Query(max_length=100)] = ""
+        current: SignedIn, snapshot: Library, q: Annotated[str, Query(max_length=100)] = ""
     ) -> list[dict[str, Any]]:
-        return towns.find(config.library_dir, q)
+        made = locations.find_own(snapshot, area_ids(current), q) if snapshot else []
+        return [*made, *towns.find(config.library_dir, q)]
+
+    def new_place(log: sqlite3.Connection, new: NewPlace) -> int:
+        if new.latitude is not None and new.longitude is not None:
+            spot = new.latitude, new.longitude
+            # Far out at sea there is no town, and no country either.
+            town = towns.closest(config.library_dir, *spot)
+        else:
+            town = towns.get(config.library_dir, new.near or 0)
+            if town is None:
+                raise HTTPException(404, "Unknown town")
+            spot = town["latitude"], town["longitude"]
+        return locations.create(log, new.name, town["country"] if town else "", *spot)
 
     @app.post("/api/places", status_code=204)
     def change_place(
@@ -1108,9 +1228,15 @@ def create_app(config: Config) -> FastAPI:
             locations.undo(log, id=body.id, user=current.user, photos=photos, change=body.undo)
             return
         photos = known_photos(snapshot, current, body.photos)
-        town = towns.get(config.library_dir, body.town) if body.town else None
-        if body.town and town is None:
-            raise HTTPException(404, "Unknown town")
+        town: sqlite3.Row | int | None = None
+        if body.new:
+            town = new_place(log, body.new)
+        elif body.town in {row["id"] for row in locations.own(snapshot, area_ids(current))}:
+            town = body.town
+        elif body.town:
+            town = towns.get(config.library_dir, body.town)
+            if town is None:
+                raise HTTPException(404, "Unknown town")
         locations.set_all(log, id=body.id, user=current.user, photos=photos, town=town)
 
     @app.post("/api/areas")

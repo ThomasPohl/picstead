@@ -15,7 +15,7 @@ from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
-from picstead.service.changes import DATABASE
+from picstead.service import changes
 
 log = logging.getLogger(__name__)
 
@@ -24,26 +24,10 @@ _INTERVAL = 60  # seconds
 _AFTER_FAILURE = 10 * 60  # a storage that is off answers slowly
 _NAME = re.compile(r"changes-\d{4}-\d\d-\d\d\.db")
 
-_LOGS = (
-    "change",
-    "album_change",
-    "taken_change",
-    "tag_change",
-    "face_change",
-    "by_change",
-    "owner_change",
-    "place_change",
-    "trip_change",
-    "theme_change",
-    "area_change",
-    "reading_change",
-    "caption_change",
-)
-
 
 class LogCopy:
     def __init__(self, service_dir: Path, target: Path) -> None:
-        self._source = service_dir / DATABASE
+        self._source = service_dir / changes.DATABASE
         self._draft = service_dir / "changes-copy.db"
         self._target = target
         self._copied: int | None = None
@@ -70,7 +54,7 @@ class LogCopy:
         """Copy if something changed since the last time."""
         try:
             with closing(sqlite3.connect(self._source, timeout=10)) as connection:
-                state = _state(connection)
+                state = changes.entries(connection)
                 if state != self._copied and state != 0:
                     self._copy(connection)
             self._copied = state
@@ -102,11 +86,3 @@ class LogCopy:
         copies = sorted(path for path in self._target.iterdir() if _NAME.fullmatch(path.name))
         for old in copies[:-KEEP]:
             old.unlink()
-
-
-def _state(connection: sqlite3.Connection) -> int:
-    """Grows with every change."""
-    return sum(
-        connection.execute(f"SELECT coalesce(max(number), 0) FROM {log}").fetchone()[0]  # noqa: S608
-        for log in _LOGS
-    )

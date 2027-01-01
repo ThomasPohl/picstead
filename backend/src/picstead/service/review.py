@@ -21,7 +21,7 @@ _BLURRY = 0.06
 # Phones name them so, or they are PNG files in the shape of a phone without a camera.
 SCREENSHOTS = """(lower(photo.path) GLOB '*screenshot*'
         OR lower(photo.path) GLOB '*screen shot*' OR lower(photo.path) GLOB '*bildschirmfoto*'
-        OR (lower(photo.path) GLOB '*.png' AND visible.camera IS NULL
+        OR (lower(photo.path) GLOB '*.png' AND file.camera IS NULL
             AND min(file.width, file.height) >= 640
             AND max(file.width, file.height) * 1.0 / min(file.width, file.height)
                 BETWEEN 1.7 AND 2.4))"""
@@ -68,8 +68,11 @@ def _select(
     return snapshot.execute(
         f"""SELECT {columns} FROM visible JOIN photo ON photo.id = visible.id
         JOIN file ON file.area = photo.area AND file.path = photo.path
-        WHERE visible.area IN ({marks}) AND visible.color IS NOT NULL
-            AND visible.media = 'image' AND {_SQL[kind]}
+        WHERE visible.id IN
+                -- Much faster than asking the view for every photo
+                (SELECT photo.id FROM file CROSS JOIN photo USING (area, path) WHERE {_SQL[kind]})
+            AND visible.area IN ({marks}) AND visible.color IS NOT NULL
+            AND visible.media = 'image'
             AND visible.id NOT IN
                 (SELECT photo FROM log.edit WHERE field IN ('favorite', 'keep') AND value = 1)
         {end}""",  # noqa: S608

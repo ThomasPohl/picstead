@@ -3,12 +3,56 @@
 The log keeps its own copy of every town in use, so it does not depend on towns.py.
 """
 
+import hashlib
 import sqlite3
 from collections.abc import Sequence
 from datetime import UTC, datetime
+from typing import Any
 
 from picstead.database import transaction
-from picstead.text import search_text
+from picstead.text import fold, search_text, spellings
+
+# Above all numbers of GeoNames, and still exact in the browser
+_FIRST_OWN = 1 << 40
+
+
+def create(
+    log: sqlite3.Connection, name: str, country: str, latitude: float, longitude: float
+) -> int:
+    """A place that the list of towns does not know. The same place keeps its number."""
+    spot = f"{latitude:.4f},{longitude:.4f}"
+    digest = hashlib.sha256(f"{fold(name)}\0{spot}".encode()).digest()
+    number = _FIRST_OWN + int.from_bytes(digest[:5])
+    with transaction(log):
+        log.execute(
+            """INSERT OR REPLACE INTO town (id, name, country, search, latitude, longitude)
+            VALUES (?, ?, ?, ?, ?, ?)""",
+            (number, name, country, search_text([name, country]), latitude, longitude),
+        )
+    return number
+
+
+def own(snapshot: sqlite3.Connection, areas: Sequence[str]) -> list[sqlite3.Row]:
+    """Places made by hand. Others only see those of photos that they see."""
+    return snapshot.execute(
+        f"""SELECT id, name, country FROM log.town WHERE id >= {_FIRST_OWN} AND id IN
+            (SELECT place FROM visible WHERE area IN ({", ".join("?" * len(areas))})
+                AND id IN (SELECT photo FROM log.photo_place))
+        ORDER BY name, id""",  # noqa: S608
+        areas,
+    ).fetchall()
+
+
+def find_own(
+    snapshot: sqlite3.Connection, areas: Sequence[str], query: str
+) -> list[dict[str, Any]]:
+    """Like towns.find"""
+    text = fold(query)
+    return [
+        {**dict(row), "near": None}
+        for row in own(snapshot, areas)
+        if text and any(word.startswith(text) for word in spellings([row["name"]]))
+    ]
 
 
 def set_all(
@@ -17,9 +61,12 @@ def set_all(
     id: str,
     user: str,
     photos: Sequence[sqlite3.Row],
-    town: sqlite3.Row | None,
+    town: sqlite3.Row | int | None,
 ) -> None:
-    """The same town for all. None lets the position decide again."""
+    """The same town for all. None lets the position decide again. A number is one of `own`."""
+    if isinstance(town, int):
+        _store(log, id, user, [(photo, town) for photo in photos])
+        return
     if town:
         names = [town["name"], town["original"], town["country"]]
         log.execute(
