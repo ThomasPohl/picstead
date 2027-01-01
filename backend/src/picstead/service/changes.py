@@ -453,6 +453,19 @@ MIGRATIONS = (
         PRIMARY KEY (request, number)
     ) WITHOUT ROWID
     """,
+    """
+    -- Confirmed imports, see import_requests.py
+    CREATE TABLE import_change (
+        number INTEGER PRIMARY KEY AUTOINCREMENT,
+        id TEXT NOT NULL UNIQUE,
+        made_at TEXT NOT NULL,
+        user TEXT NOT NULL,
+        area TEXT NOT NULL,
+        export TEXT NOT NULL,
+        digest TEXT NOT NULL,
+        withdrawn INTEGER NOT NULL DEFAULT 0
+    )
+    """,
 )
 
 
@@ -631,6 +644,7 @@ LOGS = (
     "sort_change",
     "date_rule_change",
     "empty_change",
+    "import_change",
 )
 
 

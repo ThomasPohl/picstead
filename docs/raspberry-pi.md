@@ -344,6 +344,40 @@ Der Papierkorb der App blendet Bilder nur aus. Endgültig löschen lässt sich e
 - **Kommt eine gelöschte Datei wieder**, etwa aus dem Backup oder weil ein Handy sie noch einmal sichert, liegt sie in der App wieder im Papierkorb. Gelöscht wird sie erst, wenn jemand sie zurückholt, noch einmal in den Papierkorb legt und 30 Tage später das Löschen bestätigt.
 - **Ein eigener Papierkorb des Datenspeichers** behält die Dateien womöglich weiter. Platz wird dann erst frei, wenn auch er geleert ist.
 
+## Bilder aus Google Fotos und iCloud übernehmen
+
+Der Lauf vergleicht einen Export mit dem Bestand, und die App zeigt, was neu, doppelt oder schon gelöscht ist. Erst nach einer Bestätigung kopiert der nächste Lauf, was fehlt. Der Export ändert sich nie, und vorhandene Dateien bleiben, wie sie sind.
+
+1. **Den Export holen.** Bei Google mit [Takeout](https://takeout.google.com) nur „Google Fotos“ wählen, bei Apple unter [privacy.apple.com](https://privacy.apple.com) eine Kopie der Fotos anfordern.
+2. **Ablegen.** Alle Archive eines Exports in denselben Ordner entpacken, und zwar so:
+
+   ```text
+   /mnt/import/           der Ordner aus der Konfiguration
+     test/                die Kennung (id) des Bereichs, in den die Bilder sollen
+       google-2027/       ein Export, der Name ist frei
+         Takeout/…
+   ```
+
+   Der Ordner braucht so viel Platz wie der Export und darf in keinem Bereich liegen. Für den Benutzer `picstead-run` muss er lesbar sein, mehr nicht. Die JSON-Dateien von Google gehören dazu, sie enthalten Datum und Ort.
+
+3. **Schreiben lassen.** Der Lauf braucht im Bereich das Schreibrecht wie beim [Einsortieren](#bilder-einsortieren), Schritte 1 und 2.
+4. **Freigeben** und danach `sudo systemctl restart picstead` ausführen:
+
+   ```toml
+   [import]
+   folder = "/mnt/import"
+   areas = ["test"]
+   ```
+
+5. Der nächste Lauf prüft den Export. Das dauert je Bild etwa so lange wie das Einlesen, bei vielen Bildern also mehrere Nächte. Danach steht das Ergebnis in der App unter „Aufgaben“, „Import“ zum Bestätigen.
+
+- **Ziel** ist der Ordner `Import/<Name des Exports>` im Bereich. Alben behalten darin ihren Ordner. Alles andere lässt sich danach [einsortieren](#bilder-einsortieren).
+- **Nicht übernommen** werden gleiche Dateien, gleich große oder kleinere Fassungen vorhandener Bilder und alles, was in der App gelöscht ist oder im Papierkorb liegt. Ist die Fassung im Export größer, kommt sie dazu, und unter „Doppelte Bilder“ entscheidet jemand, welche bleibt.
+- **Abbrechen** geht jederzeit. Was schon kopiert ist, bleibt. Ein unterbrochener Import geht beim nächsten Lauf weiter.
+- **Datum und Ort aus Google Fotos** zählen nur, wenn das Bild selbst, sein Name und das Video nichts sagen. Das gilt auch für Bilder, die schon da waren.
+- **Den Export aufheben**, bis alles geprüft ist. Geht der Index verloren, liest der Lauf Datum und Ort von Google nur aus dem Export wieder ein.
+- **Nicht übernommen** werden bisher Beschreibungen, Personen und die Zuordnung zu Alben, wenn das Bild schon da war.
+
 ## Vorab prüfen, was ein Import brächte
 
 Wer seine Bilder aus Google Fotos oder iCloud exportiert hat, kann den entpackten Ordner mit dem Bestand vergleichen. Der Befehl liest nur und übernimmt nichts:

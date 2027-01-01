@@ -310,6 +310,73 @@ MIGRATIONS = (
     ) WITHOUT ROWID;
     CREATE INDEX trash_file_photo ON trash_file (photo)
     """,
+    """
+    -- Exports from a cloud, see nightly/import_check.py
+    CREATE TABLE import_export (
+        area TEXT NOT NULL,
+        name TEXT NOT NULL,
+        -- Photos and videos, and how many of them the run has read so far
+        total INTEGER NOT NULL,
+        checked INTEGER NOT NULL,
+        -- Archives that nobody has unpacked yet
+        packed INTEGER NOT NULL,
+        -- Stands for everything an import would bring. Empty until all files are read.
+        digest TEXT NOT NULL DEFAULT '',
+        -- What the results are based on
+        state TEXT NOT NULL DEFAULT '',
+        PRIMARY KEY (area, name)
+    ) WITHOUT ROWID;
+    CREATE TABLE import_file (
+        number INTEGER PRIMARY KEY,
+        area TEXT NOT NULL,
+        export TEXT NOT NULL,
+        path TEXT NOT NULL,
+        size INTEGER NOT NULL,
+        mtime_ns INTEGER NOT NULL,
+        sha256 TEXT NOT NULL,
+        result TEXT NOT NULL,
+        -- The smaller photo in the library, if this one is better
+        same_as TEXT,
+        -- Where it would go. Another name is used if that one is taken.
+        target TEXT,
+        state TEXT NOT NULL CHECK (state IN ('checked', 'planned', 'copying', 'copied', 'done')),
+        new_path TEXT,
+        request TEXT,
+        UNIQUE (area, export, path)
+    );
+    CREATE INDEX import_file_request ON import_file (request, state);
+    CREATE TABLE import_request (
+        number INTEGER PRIMARY KEY,
+        id TEXT NOT NULL UNIQUE,
+        area TEXT NOT NULL,
+        export TEXT NOT NULL,
+        files INTEGER NOT NULL DEFAULT 0,
+        copied INTEGER NOT NULL DEFAULT 0,
+        -- Number of files that were not copied, by reason
+        problems TEXT NOT NULL DEFAULT '{}',
+        blocked TEXT,
+        finished_at TEXT
+    );
+    -- What an export says about a photo besides what is in the photo itself
+    CREATE TABLE told (
+        area TEXT NOT NULL,
+        sha256 TEXT NOT NULL,
+        taken_at TEXT,
+        latitude REAL,
+        longitude REAL,
+        PRIMARY KEY (area, sha256)
+    ) WITHOUT ROWID;
+    -- Helps to recognize smaller versions of photos that were deleted for good
+    CREATE TABLE deleted_look (
+        area TEXT NOT NULL,
+        sha256 TEXT NOT NULL,
+        look TEXT NOT NULL,
+        width INTEGER NOT NULL,
+        height INTEGER NOT NULL,
+        taken_at TEXT NOT NULL,
+        PRIMARY KEY (area, sha256)
+    ) WITHOUT ROWID
+    """,
 )
 
 

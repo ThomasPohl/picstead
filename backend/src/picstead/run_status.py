@@ -18,6 +18,7 @@ RESTORE_TEST = "restore-test.json"
 # In the folder for settings. The service writes it and the run reads it.
 SORT_REQUESTS = "sorting.json"
 TRASH_REQUESTS = "trash.json"
+IMPORT_REQUESTS = "import.json"
 # Before that, nobody can delete a photo in the trash for good.
 TRASH_DAYS = 30
 _LOG_BYTES = 1_000_000

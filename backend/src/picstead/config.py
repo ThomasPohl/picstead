@@ -113,6 +113,15 @@ class Mcp:
 
 
 @dataclass(frozen=True)
+class Imports:
+    """Exports from a cloud that may be copied into areas, see nightly/importing.py"""
+
+    # One folder for each area, named like its id, and one for each export in it
+    folder: Path
+    areas: frozenset[str]
+
+
+@dataclass(frozen=True)
 class Config:
     library_dir: Path
     service_dir: Path
@@ -140,11 +149,14 @@ class Config:
     sorting: frozenset[str] = frozenset()
     # Areas whose trash may be emptied for good, see nightly/emptying.py
     trash: frozenset[str] = frozenset()
+    imports: Imports | None = None
 
     def own_folders(self) -> list[Path]:
         folders = [self.library_dir, self.service_dir, self.log_copy_dir, self.settings_dir]
         if self.helper:
             folders.append(self.helper.folder)
+        if self.imports:
+            folders.append(self.imports.folder)
         return [folder for folder in folders if folder]
 
 
@@ -200,6 +212,7 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
     backup = _Table("backup", root.take("backup", dict, {}))
     sorting = _Table("sorting", root.take("sorting", dict, {}))
     trash = _Table("trash", root.take("trash", dict, {}))
+    imports = _Table("import", root.take("import", dict, {}))
     area_tables = root.take("areas", list, [])
     root.done()
 
@@ -234,10 +247,11 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
         run_on_request=run.take("on_request", bool, False),
         sorting=_parse_open(sorting),
         trash=_parse_open(trash),
+        imports=_parse_imports(imports, path),
         areas=tuple(_parse_area(_Table("areas", item), path) for item in area_tables),
     )
-    tables = (storage, server, run, faces, contents, meters, mcp, helper, backup, sorting, trash)
-    for table in tables:
+    own = (storage, server, run, faces, contents, meters, mcp, helper, backup)
+    for table in (*own, sorting, trash, imports):
         table.done()
     _check(config)
     return config
@@ -313,6 +327,14 @@ def _parse_open(table: _Table) -> frozenset[str]:
     return frozenset(areas)
 
 
+def _parse_imports(table: _Table, path: Any) -> Imports | None:
+    folder = table.take("folder", str, "")
+    areas = _parse_open(table)
+    if areas and not folder:
+        raise ConfigError("import.areas needs import.folder")
+    return Imports(path(folder), areas) if areas else None
+
+
 def _parse_area(table: _Table, path: Any) -> Area:
     members = table.take("members", list)
     if not all(isinstance(member, str) for member in members):
@@ -346,12 +368,16 @@ def _check(config: Config) -> None:
         folders.append(("storage.settings", config.settings_dir.resolve()))
     if config.helper:
         folders.append(("helper.folder", config.helper.folder.resolve()))
+    if config.imports:
+        folders.append(("import.folder", config.imports.folder.resolve()))
     if config.meters and not config.contents:
         raise ConfigError("meters.enabled needs contents.enabled")
     if config.sorting and not config.settings_dir:
         raise ConfigError("sorting.areas needs storage.settings")
     if config.trash and not config.settings_dir:
         raise ConfigError("trash.areas needs storage.settings")
+    if config.imports and not config.settings_dir:
+        raise ConfigError("import.areas needs storage.settings")
     if config.run_on_request and not config.settings_dir:
         raise ConfigError("run.on_request needs storage.settings")
     for index, (name, folder) in enumerate(folders):

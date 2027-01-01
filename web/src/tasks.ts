@@ -2,6 +2,7 @@ import type { Cleanup } from "./api";
 import { CLEANUP } from "./cleanup";
 import { DATE_CONFLICTS } from "./date-conflicts";
 import { count } from "./format";
+import { IMPORT } from "./import-text";
 import { reviewAddress } from "./review-page";
 
 export interface Task {
@@ -17,7 +18,7 @@ export interface Task {
 const PREVIEWS = 4;
 
 /** What waits for a decision. New kinds of decisions only need an entry here. */
-export function tasksIn({ duplicates, versions, review, dates }: Cleanup): Task[] {
+export function tasksIn({ duplicates, versions, review, dates, imports }: Cleanup): Task[] {
   const tasks: Task[] = [];
   if (duplicates.total + versions.total) {
     const parts = [
@@ -32,6 +33,15 @@ export function tasksIn({ duplicates, versions, review, dates }: Cleanup): Task[
       photos: [...duplicates.groups, ...versions.groups]
         .flatMap(([first]) => first?.id ?? [])
         .slice(0, PREVIEWS),
+    });
+  }
+  if (imports) {
+    tasks.push({
+      title: "Bilder übernehmen",
+      detail: `${count(imports, "Export ist", "Exporte sind")} geprüft und ${imports === 1 ? "enthält" : "enthalten"} Neues`,
+      action: "Ansehen",
+      address: IMPORT,
+      photos: [],
     });
   }
   if (dates) {

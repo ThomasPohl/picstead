@@ -54,6 +54,8 @@ const STEPS: Record<string, string> = {
   list: "Sucht neue Dateien",
   move: "Sortiert Dateien ein",
   delete: "Leert den Papierkorb",
+  import: "Übernimmt Bilder aus einem Export",
+  "import-check": "Prüft einen Export",
   read: "Liest Dateien ein",
   sort: "Ordnet Orte und Daten zu",
   compare: "Vergleicht ähnliche Bilder",

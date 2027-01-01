@@ -1999,6 +1999,10 @@ a.account {
   overflow-wrap: anywhere;
 }
 
+.task ul + p {
+  margin-top: 1rem;
+}
+
 .task .covers {
   grid-template-columns: repeat(4, minmax(0, 88px));
   margin-bottom: 12px;

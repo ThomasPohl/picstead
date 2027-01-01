@@ -57,7 +57,8 @@ export function playTime(seconds: number): string {
 }
 
 export function fileSize(bytes: number): string {
-  const [value, unit] = bytes < 1e6 ? [bytes / 1e3, "KB"] : [bytes / 1e6, "MB"];
+  const [value, unit] =
+    bytes < 1e6 ? [bytes / 1e3, "KB"] : bytes < 1e9 ? [bytes / 1e6, "MB"] : [bytes / 1e9, "GB"];
   const digits = value < 10 ? 1 : 0;
   return `${value.toLocaleString("de-DE", { maximumFractionDigits: digits })} ${unit}`;
 }

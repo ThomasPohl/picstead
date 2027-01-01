@@ -1,7 +1,7 @@
 """The nightly run: read new files, keep photo numbers stable, publish a snapshot.
 
-Only moving.py and emptying.py change anything where the originals are, and only where somebody
-allowed it.
+Only moving.py, emptying.py and importing.py change anything where the originals are, and only
+where somebody allowed it.
 """
 
 import json
@@ -27,6 +27,8 @@ from picstead.nightly import (
     dates,
     emptying,
     faces,
+    import_check,
+    importing,
     live,
     metadata,
     meters,
@@ -34,6 +36,7 @@ from picstead.nightly import (
     places,
     sharpness,
     stacks,
+    told,
     versions,
     videos,
 )
@@ -50,7 +53,7 @@ log = logging.getLogger(__name__)
 
 # Which statement about the time counts unless a person decides otherwise. The date of the file
 # is only kept as a hint: it changes with every copy.
-TAKEN_ORDER = ("exif", "video", "filename", "container", "folder")
+TAKEN_ORDER = ("exif", "video", "filename", "container", told.SOURCE, "folder")
 
 # Marks videos that nobody looked into yet.
 _WITHOUT_FFMPEG = -analyzer.VERSION
@@ -129,6 +132,9 @@ def _run(
         ).lastrowid
         assert early is not None  # noqa: S101
         publish(connection, config.library_dir, early)
+    # The other half is for reading what was copied.
+    half = (time.monotonic() + deadline) / 2 if deadline is not None else None
+    importing.copy_all(connection, config, half)
     run_id = connection.execute(
         "INSERT INTO run (started_at, state) VALUES (?, 'running')", (_now(),)
     ).lastrowid
@@ -165,7 +171,9 @@ def _run(
             log.info("Area %s after %.0f s: %s", area.id, seconds, dict(counts))
 
     progress.step("sort")
+    importing.verify(connection)
     _update_name_dates(connection)
+    told.apply(connection, TAKEN_ORDER)
     places.look_up(connection)
     places.write_towns(config.library_dir)
     live.join(connection)
@@ -191,6 +199,8 @@ def _run(
     # After publishing, because this may take long and new photos should not wait for it.
     with ImageWorker(config.image_timeout_seconds) as worker:
         metadata.read_all(connection, config, worker, handed, deadline)
+    if import_check.check_all(connection, config, previews, deadline):
+        _publish_again(connection, config, run_id)
     more_texts = captions.update(connection, config.library_dir)
     if config.faces or config.contents or more_texts:
         _use_models(connection, config, run_id, deadline)
@@ -210,6 +220,10 @@ def _use_models(
         apart.call(contents.update, config, config.contents.minutes, deadline)
     if config.meters:
         apart.call(meters.update, config, config.meters.minutes, deadline)
+    _publish_again(connection, config, run_id)
+
+
+def _publish_again(connection: sqlite3.Connection, config: Config, run_id: int) -> None:
     second = connection.execute(
         """INSERT INTO run (started_at, finished_at, state, report)
         SELECT finished_at, ?, state, report FROM run WHERE id = ?""",

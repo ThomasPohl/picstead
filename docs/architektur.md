@@ -354,6 +354,18 @@ Bei einem Live Photo werden zuerst beide Dateien geprüft, dann verschwindet das
 - **Vergleichen** zeigt zwei Fassungen nebeneinander (`compare.tsx`). Zoomen und Verschieben gelten für beide. Das geht auch mit zwei ausgewählten Bildern.
 - Die App schlägt vor, die Fassung mit den meisten Bildpunkten zu behalten. `distinct` hält fest, dass jemand auch die anderen behalten will.
 
+## Import aus einer Cloud
+
+Unter `[import]` in der Konfiguration steht, in welche Bereiche der Lauf kopieren darf. Der Dienst sieht nur Zahlen.
+
+1. **Prüfen** (`nightly/import_check.py`): Nach dem Einlesen sieht der Lauf jede neue Datei des Exports einmal an und merkt sich Prüfsumme und Merkmale in `import.db`. Daraus entsteht das Ergebnis in `import_file`, neu berechnet, sobald sich Export oder Bestand ändern. Erst wenn alle Dateien gelesen sind, steht fest, welche Fassung die beste ist.
+2. **Verglichen** wird mit dem Bereich selbst und mit Bereichen, die alle seine Mitglieder ohnehin sehen. Sonst verriete das Ergebnis etwas über fremde private Bilder. Gelöschte Bilder erkennt der Lauf an der Prüfsumme, kleinere Fassungen davon an Aufnahmezeit und Merkmal (`deleted_look`). Ein Vorschaubild bleibt dafür nicht liegen.
+3. **Auftrag** (`service/import_requests.py`): Die Bestätigung gilt für genau ein Ergebnis, festgehalten in einer Prüfsumme. Was im Papierkorb liegt, weiß nur der Dienst und schreibt es dazu.
+4. **Kopieren** (`nightly/importing.py`): Die Datei entsteht unter einem versteckten Namen und bekommt ihren eigenen erst, wenn die Prüfsumme stimmt. Nichts wird überschrieben, ein vergebener Name bekommt eine Nummer. Jeder Schritt steht vorher in der Datenbank. Nach dem Einlesen vergleicht der Lauf die Prüfsumme noch einmal. Höchstens die halbe Laufzeit geht ins Kopieren, damit die Bilder in derselben Nacht erscheinen.
+5. **Angaben von Google** (`nightly/takeout.py`, `nightly/told.py`) gehören zum Inhalt einer Datei (`told`) und gelten als eigene Quelle `export`. Beim Datum kommt sie nach Kamera, Dateiname und Videodatei und vor dem Ordner.
+
+Ein Video gehört zu einem Live Photo, wenn es neben einem Bild gleichen Namens liegt und höchstens fünf Sekunden dauert. Ist das Bild schon da, bleibt auch das Video im Export.
+
 ## Vergleich mit einem fremden Ordner
 
 `picstead compare`, siehe `nightly/import_preview.py`, sagt vor einem Import, welche Bilder neu, doppelt oder besser als im Bestand sind. Es nutzt dieselben Regeln wie die Suche nach anderen Fassungen, liest nur und speichert nichts.
@@ -419,5 +431,5 @@ Die Karte braucht keinen Kartendienst. Niemand außerhalb erfährt also, wo Foto
 
 ## Was noch fehlt
 
-- Bilder aus Google Fotos und iCloud übernehmen. Bisher vergleicht `picstead compare` nur.
+- Beim Import auch Beschreibungen übernehmen und Alben für Bilder, die schon da sind
 - Dateien zwischen Bereichen verschieben

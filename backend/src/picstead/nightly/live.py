@@ -14,10 +14,10 @@ from picstead.database import transaction
 
 log = logging.getLogger(__name__)
 
-_LONGEST = 5  # seconds. Phones record about three.
+LONGEST = 5  # seconds. Phones record about three.
 _MAX_GAP = 5  # seconds between the times that both files name
 # Some programs add this to the video.
-_VIDEO_ENDING = "_hevc"
+VIDEO_ENDING = "_hevc"
 _FROM_CAMERA = (".heic", ".heif")
 
 
@@ -28,7 +28,7 @@ def join(connection: sqlite3.Connection) -> None:
         WHERE missing_since IS NULL AND color IS NOT NULL
             AND (media = 'image' OR duration <= ?)
         ORDER BY area, path""",
-        (_LONGEST,),
+        (LONGEST,),
     )
     images: dict[tuple[str, str], list[sqlite3.Row]] = defaultdict(list)
     films: dict[tuple[str, str], list[sqlite3.Row]] = defaultdict(list)
@@ -37,7 +37,7 @@ def join(connection: sqlite3.Connection) -> None:
         if row["media"] == "image":
             images[row["area"], name].append(row)
         else:
-            films[row["area"], name.removesuffix(_VIDEO_ENDING)].append(row)
+            films[row["area"], name.removesuffix(VIDEO_ENDING)].append(row)
     found = []
     for key, videos in films.items():
         # A converted JPEG may lie next to the file of the camera.

@@ -19,6 +19,8 @@ import { useLibrary } from "./library-hook";
 import { MapPage, isMap } from "./map-page";
 import { Memories, useMemories } from "./memories";
 import { METERS, MetersPage } from "./meters-page";
+import { ImportPage } from "./import-page";
+import { IMPORT } from "./import-text";
 import { SORTING, SortingPage } from "./sorting-page";
 import { COLLECTIONS, Navigation, TASKS } from "./navigation";
 import { Notices } from "./notify";
@@ -219,6 +221,8 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
         <DateConflictsPage areas={overview.areas} state={run} onChanged={onRefresh} onError={onError} />
       ) : page === SORTING ? (
         <SortingPage areas={overview.areas} state={run} onError={onError} />
+      ) : page === IMPORT ? (
+        <ImportPage areas={overview.areas} state={run} onError={onError} />
       ) : page === ALBUMS ? (
         <AlbumsPage overview={overview} onError={onError} />
       ) : page === CAMERAS ? (

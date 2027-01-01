@@ -20,6 +20,8 @@ export interface Overview {
   faces: boolean;
   /** Whether it reads meters */
   meters: boolean;
+  /** Whether exports from a cloud may be imported into one of the areas */
+  imports: boolean;
   /** The copy of everything entered by hand. null if none is set up. */
   logCopy: { at: string | null; failed: boolean } | null;
   /** The latest backup of the photos. null if Picstead does not know how to find out. */
@@ -214,7 +216,7 @@ export type PhotographerRequest = { photos: string[]; name: string | null } | { 
 export type CameraRequest = { camera: string; owners: CameraOwner[] } | { undo: string };
 
 /** What may name the date of a photo */
-export type TakenSource = "exif" | "video" | "filename" | "container" | "folder" | "file";
+export type TakenSource = "exif" | "video" | "filename" | "container" | "export" | "folder" | "file";
 
 /** How to change dates. At most MOST_PHOTOS in one request. */
 export type DateRequest =
@@ -347,7 +349,7 @@ export interface SortRequest {
   files: number;
   /** null while the run has not done it yet */
   finished: string | null;
-  blocked: "read-only" | "unreachable" | "locked" | null;
+  blocked: "read-only" | "unreachable" | "locked" | "full" | null;
   moved: number;
   /** Files that stay, by reason */
   problems: Record<string, number>;
@@ -358,6 +360,46 @@ export interface SortRequest {
 export interface TrashRequest
   extends Pick<SortRequest, "id" | "at" | "user" | "area" | "files" | "finished" | "blocked" | "problems"> {
   deleted: number;
+}
+
+export type ImportResult =
+  | "new"
+  | "better"
+  | "known"
+  | "version"
+  | "repeated"
+  | "companion"
+  | "deleted"
+  | "unreadable"
+  | "imported";
+
+/** An export from a cloud and what it would add to an area */
+export interface ImportExport {
+  area: string;
+  name: string;
+  total: number;
+  checked: number;
+  /** Archives that nobody has unpacked */
+  packed: number;
+  /** Stands for exactly these results. Empty if there is nothing to copy, or not yet. */
+  digest: string;
+  results: Partial<Record<ImportResult, { files: number; size: number }>>;
+}
+
+export interface ImportRequest
+  extends Pick<SortRequest, "id" | "at" | "user" | "area" | "finished" | "blocked" | "problems"> {
+  export: string;
+  withdrawn: boolean;
+  /** null if the run has not seen it yet */
+  files: number | null;
+  copied: number;
+}
+
+export interface Imports {
+  /** Areas where the configuration allows it */
+  areas: string[];
+  exports: ImportExport[];
+  requests: ImportRequest[];
 }
 
 export interface Trash {
@@ -475,6 +517,8 @@ export interface Cleanup {
   review: Record<ReviewKind, number>;
   /** Photos whose sources name different dates */
   dates: number;
+  /** Exports from a cloud with something new that nobody has confirmed yet */
+  imports: number;
 }
 
 export interface DateRule {
@@ -764,6 +808,11 @@ export const api = {
     void (await request("DELETE", `sorting/${encodeURIComponent(id)}`)),
   sorting: async (years: boolean): Promise<Sorting> =>
     (await request("GET", `sorting?years=${years}`)).json(),
+  imports: async (): Promise<Imports> => (await request("GET", "imports")).json(),
+  startImport: async (wish: { id: string; area: string; export: string; digest: string }): Promise<void> =>
+    void (await request("POST", "imports", { body: wish })),
+  stopImport: async (id: string): Promise<void> =>
+    void (await request("DELETE", `imports/${encodeURIComponent(id)}`)),
   trash: async (): Promise<Trash> => (await request("GET", "trash")).json(),
   emptyTrash: async (trash: { id: string; area: string; digest: string }): Promise<void> =>
     void (await request("POST", "trash", { body: trash })),

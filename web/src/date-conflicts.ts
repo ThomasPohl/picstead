@@ -8,6 +8,7 @@ const NAMES: Record<TakenSource, string> = {
   video: "Kamera",
   filename: "Dateiname",
   container: "Videodatei",
+  export: "Google Fotos",
   folder: "Ordnername",
   file: "Änderungsdatum",
 };

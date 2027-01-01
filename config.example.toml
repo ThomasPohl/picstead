@@ -82,6 +82,13 @@ minutes = 30
 # [trash]
 # areas = ["test"]
 
+# In diese Bereiche darf der Lauf Bilder aus Google Fotos oder iCloud kopieren, aber nur, was jemand
+# in der App unter "Import" bestätigt hat. Ab Werk nirgends. In "folder" liegt je Bereich ein Ordner
+# mit seiner id und darin jeder Export in einem eigenen, siehe docs/raspberry-pi.md.
+# [import]
+# folder = "/mnt/import"
+# areas = ["test"]
+
 # Zugang für KI-Programme wie Claude (MCP). Sie lesen nur Angaben zu den Bildern, und jede Person
 # legt ihre Zugänge selbst auf der Seite "Konto" an. Nur Geräte aus dem Heimnetz kommen heran.
 [mcp]

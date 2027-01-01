@@ -139,6 +139,7 @@ def _renumber(log: sqlite3.Connection, snapshot: sqlite3.Connection) -> tuple[in
         log.execute("DELETE FROM ruled_state")
         # If files came back from a backup, an old request must not delete them again.
         log.execute("UPDATE empty_change SET withdrawn = 1")
+        log.execute("UPDATE import_change SET withdrawn = 1")
     return len(entries) - len(lost) + len(found), len(lost) - len(found)
 
 

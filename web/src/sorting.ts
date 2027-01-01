@@ -15,6 +15,7 @@ const PROBLEMS: Record<string, string> = {
 const BLOCKED: Record<NonNullable<SortRequest["blocked"]>, string> = {
   "read-only": "Der Lauf darf in diesem Ordner nicht schreiben. Die Anleitung erklärt, wie das geht.",
   unreachable: "Der Ordner war nicht erreichbar.",
+  full: "Auf dem Datenspeicher ist kein Platz mehr.",
   locked: "Die Konfiguration erlaubt das Einsortieren hier nicht mehr.",
 };
 

@@ -35,6 +35,7 @@ from picstead.service import (
     date_rules,
     duplicates,
     highlights,
+    import_requests,
     locations,
     mcp,
     mcp_tools,
@@ -285,6 +286,12 @@ class TrashRequest(BaseModel):
     digest: str = Field(max_length=64)
 
 
+class ImportRequest(TrashRequest):
+    """Confirms to copy what `digest` stands for from an export into its area."""
+
+    export: str = Field(max_length=255)
+
+
 class AreaChange(BaseModel):
     """Either another area for photos or the number of a change to undo"""
 
@@ -407,7 +414,9 @@ class DateChange(BaseModel):
     id: str = Field(pattern=r"^[0-9a-f]{32}$")
     photos: list[Annotated[str, Field(max_length=64)]] = Field([], max_length=MAX_PHOTOS)
     value: str | None = None
-    source: Literal["exif", "video", "filename", "container", "folder", "file"] | None = None
+    source: Literal["exif", "video", "filename", "container", "export", "folder", "file"] | None = (
+        None
+    )
     # Later by this many minutes, or earlier if negative. 150 years are more than enough.
     shift: int | None = Field(None, ge=-80_000_000, le=80_000_000)
     # The file decides again.
@@ -590,6 +599,11 @@ def create_app(config: Config) -> FastAPI:
         """The only areas a request may touch. Every query on photos must use this."""
         return [area.id for area in area_store.for_user(current.user)]
 
+    def importable(current: Session) -> list[str]:
+        """Areas of this person that the configuration allows imports into"""
+        allowed = config.imports.areas if config.imports else ()
+        return [area for area in area_ids(current) if area in allowed]
+
     def current_state(snapshot: sqlite3.Connection) -> str:
         """Changes with everything that adds or hides photos. The app then loads them anew."""
         run = snapshot.execute("SELECT max(id) FROM run").fetchone()[0]
@@ -660,6 +674,7 @@ def create_app(config: Config) -> FastAPI:
             "run": run,
             "faces": config.faces is not None,
             "meters": config.meters is not None,
+            "imports": bool(importable(current)),
             "backup": backup and backup.state(),
             "runLate": run is not None
             and time.time() - datetime.fromisoformat(run["finished_at"]).timestamp() > _RUN_LATE
@@ -1044,7 +1059,11 @@ def create_app(config: Config) -> FastAPI:
         return changes.edits(snapshot, area_ids(current)) if snapshot else {}
 
     @app.get("/api/cleanup")
-    def cleanup(current: SignedIn, snapshot: Library) -> dict[str, Any]:
+    def cleanup(
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> dict[str, Any]:
         if snapshot is None:
             raise HTTPException(404, "Nothing indexed yet")
         ids = area_ids(current)
@@ -1061,6 +1080,7 @@ def create_app(config: Config) -> FastAPI:
         return {
             "run": current_state(snapshot),
             **known_answers.get(("cleanup", *ids), full_state(snapshot), find),
+            "imports": import_requests.count(log, snapshot, importable(current)),
         }
 
     @app.get("/api/gaps")
@@ -1115,7 +1135,11 @@ def create_app(config: Config) -> FastAPI:
         with asking:
             try:
                 yield
-            except (sort_requests.RequestError, trash_requests.RequestError) as error:
+            except (
+                sort_requests.RequestError,
+                trash_requests.RequestError,
+                import_requests.RequestError,
+            ) as error:
                 raise HTTPException(409, str(error)) from error
 
     def sort_area(current: Session, log: sqlite3.Connection, request: str) -> str:
@@ -1270,6 +1294,59 @@ def create_app(config: Config) -> FastAPI:
             raise HTTPException(404, "Unknown request")
         with request_errors():
             trash_requests.withdraw(log, snapshot, request_folder(), request)
+
+    @app.get("/api/imports")
+    def imports(
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> dict[str, Any]:
+        """Exports from a cloud. Only for areas where the configuration allows an import."""
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        areas = importable(current)
+        return {
+            "areas": areas,
+            "exports": import_requests.exports(snapshot, areas),
+            "requests": import_requests.latest(log, snapshot, area_ids(current)),
+        }
+
+    @app.post("/api/imports", status_code=204)
+    def start_import(
+        body: ImportRequest,
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> None:
+        """Leaves a request for the run. Nothing is copied before that."""
+        if snapshot is None or body.area not in area_ids(current):
+            raise HTTPException(404, "Unknown area")
+        if config.imports is None or body.area not in config.imports.areas:
+            raise HTTPException(403, "Importing is not allowed")
+        with request_errors():
+            import_requests.ask(
+                log,
+                snapshot,
+                request_folder(),
+                id=body.id,
+                user=current.user,
+                area=body.area,
+                export=body.export,
+                seen=body.digest,
+            )
+
+    @app.delete("/api/imports/{request}", status_code=204)
+    def stop_import(
+        request: str,
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> None:
+        """Takes back a request. What the run has copied already stays."""
+        if snapshot is None or import_requests.area_of(log, request) not in area_ids(current):
+            raise HTTPException(404, "Unknown request")
+        with request_errors():
+            import_requests.withdraw(log, snapshot, request_folder(), request)
 
     @contextmanager
     def leaving_trash(

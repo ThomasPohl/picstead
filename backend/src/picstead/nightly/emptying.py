@@ -12,7 +12,6 @@ again, whatever the service asks for:
 Requests reach the run like those in moving.py, see service/trash_requests.py.
 """
 
-import json
 import logging
 import os
 import sqlite3
@@ -34,37 +33,14 @@ from picstead.nightly.moving import (
     judge,
 )
 from picstead.nightly.progress import progress
+from picstead.nightly.requests import Requests
 from picstead.nightly.scan import fingerprint
 from picstead.run_status import TRASH_DAYS, TRASH_REQUESTS
 
 log = logging.getLogger(__name__)
 
 
-class _Requests:
-    """What the service asks for at this moment. People may change their mind during a run."""
-
-    def __init__(self, config: Config) -> None:
-        self._file = config.settings_dir and config.settings_dir / TRASH_REQUESTS
-        self._state: tuple[int, int] | None = None
-        self._found: dict[str, dict[str, Any]] = {}
-
-    def get(self) -> Mapping[str, dict[str, Any]]:
-        """By number. Raises OSError or ValueError if they cannot be read."""
-        if self._file is None:
-            return {}
-        try:
-            info = self._file.stat()
-            if self._state != (state := (info.st_mtime_ns, info.st_ino)):
-                text = self._file.read_text(encoding="utf-8")
-                try:
-                    self._found = {str(item["id"]): item for item in json.loads(text)["requests"]}
-                except (KeyError, TypeError) as error:
-                    raise ValueError("Not a list of requests") from error
-                self._state = state
-        except FileNotFoundError:
-            return {}
-        return self._found
-
+class _Requests(Requests):
     def wants(self, request: str, photo: str) -> bool:
         found = self.get().get(request, {"files": []})
         return any(file["photo"] == photo for file in found["files"])
@@ -72,7 +48,7 @@ class _Requests:
 
 def empty_all(connection: sqlite3.Connection, config: Config) -> bool:
     """Called before the folders are read. Returns whether any file is gone now."""
-    requests = _Requests(config)
+    requests = _Requests(config, TRASH_REQUESTS)
     try:
         wanted = requests.get()
     except (OSError, ValueError) as error:
@@ -252,6 +228,14 @@ def _finish(connection: sqlite3.Connection, area: str, row: sqlite3.Row) -> None
         connection.execute(
             "UPDATE trash_file SET state = 'done' WHERE request = ? AND number = ?",
             (row["request"], row["number"]),
+        )
+        # An import must not bring it back, not even in another size.
+        connection.execute(
+            """INSERT OR IGNORE INTO deleted_look (area, sha256, look, width, height, taken_at)
+            SELECT area, sha256, look, width, height, taken_at FROM file
+            WHERE area = ? AND path = ? AND media = 'image' AND look IS NOT NULL
+                AND width > 0 AND height > 0 AND taken_source = 'exif'""",
+            (area, row["path"]),
         )
         connection.execute("DELETE FROM file WHERE area = ? AND path = ?", (area, row["path"]))
         # The number stays known. If the file comes back, for example from a phone that saves

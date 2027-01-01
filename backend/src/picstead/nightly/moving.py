@@ -1,6 +1,7 @@
 """Moves photos into the folders that somebody confirmed in the web app.
 
-Only this code and emptying.py change anything where the originals are. The rules here:
+Only this code, emptying.py and importing.py change anything where the originals are. The rules
+here:
 
 - Only areas in [sorting] of the configuration. The web app cannot change that.
 - Files are renamed within their area, never copied, overwritten or deleted.
@@ -35,10 +36,11 @@ log = logging.getLogger(__name__)
 
 # Shown in the app, see web/src/sorting.ts
 Problem = Literal["taken", "gone", "changed", "invalid", "withdrawn", "early", "other"]
-Blocked = Literal["read-only", "unreachable", "locked"]
+Blocked = Literal["read-only", "unreachable", "locked", "full"]
 
 # Without the right to write, the first file already fails. Later ones are open in a program.
 _DENIED = {errno.EACCES, errno.EPERM, errno.EBUSY}
+_FULL = {errno.ENOSPC, errno.EDQUOT}
 _BAD_NAME = {errno.EINVAL, errno.ENAMETOOLONG, errno.ENOTDIR, errno.EILSEQ}
 
 
@@ -206,7 +208,7 @@ def _move_group(
         for row, old, _ in ready:
             check_source(connection, area, row, old)
         for row, old, new in ready:
-            _make_folders(connection, root, area, PurePosixPath(row["new_path"]).parent)
+            make_folders(connection, root, area, PurePosixPath(row["new_path"]).parent)
             rename(old, new)
             moved.append((old, new))
     except (OSError, RefusedError) as error:
@@ -217,7 +219,7 @@ def _move_group(
             # The next run finds out where the files are.
             raise NotNowError("unreachable") from worse
         for row in group:
-            _remove_made_folders(connection, root, area, PurePosixPath(row["new_path"]).parent)
+            remove_made_folders(connection, root, area, PurePosixPath(row["new_path"]).parent)
         if isinstance(error, OSError):
             raise judge(error, root, first=first) from error
         raise
@@ -238,13 +240,15 @@ def _move_group(
                     (row["new_path"], area, row["path"]),
                 )
     for row in group:
-        _remove_made_folders(connection, root, area, PurePosixPath(row["path"]).parent)
+        remove_made_folders(connection, root, area, PurePosixPath(row["path"]).parent)
 
 
 def judge(error: OSError, root: Path, *, first: bool) -> RefusedError | NotNowError:
     """Whether only these files stay, or everything has to wait"""
     if isinstance(error, FileExistsError):
         return RefusedError("taken")
+    if error.errno in _FULL:
+        return NotNowError("full")
     if error.errno == errno.EROFS or (error.errno in _DENIED and first):
         return NotNowError("read-only")
     if error.errno in _DENIED:
@@ -304,7 +308,7 @@ def _down_to(file: Path, path: str) -> Iterator[Path]:
     yield from file.parents[: path.count("/")]
 
 
-def _make_folders(
+def make_folders(
     connection: sqlite3.Connection, root: Path, area: str, folder: PurePosixPath
 ) -> None:
     for part in [*reversed(folder.parents), folder]:
@@ -319,7 +323,7 @@ def _make_folders(
         )
 
 
-def _remove_made_folders(
+def remove_made_folders(
     connection: sqlite3.Connection, root: Path, area: str, folder: PurePosixPath
 ) -> None:
     """Folders that were only made for sorting and are empty again, after an undo"""
