@@ -3,16 +3,18 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preac
 import { ProgramAccess } from "./access";
 import { ADMIN, AdminPage, OwnPassword } from "./admin-page";
 import { ALBUMS, AlbumsPage } from "./albums-page";
+import { AreasContext } from "./area-dialog";
 import { ApiError, api, type Device, type Overview } from "./api";
 import { themeOf } from "./collage";
 import { CollagePage, HiddenThemes } from "./collage-page";
 import { CleanupPage } from "./cleanup";
-import { copySummary, dateTime, deviceName, errorText, mediaSummary, runSummary } from "./format";
+import { backupSummary, copySummary, dateTime, deviceName, errorText, mediaSummary, runSummary, warnings } from "./format";
 import { Edits } from "./edits";
 import { EditsContext } from "./edits-hook";
 import { useLibrary } from "./library-hook";
 import { MapPage, isMap } from "./map-page";
 import { Memories, useMemories } from "./memories";
+import { METERS, MetersPage } from "./meters-page";
 import { Notices } from "./notify";
 import { CAMERAS, CamerasPage } from "./cameras-page";
 import { PEOPLE, PeoplePage } from "./people-page";
@@ -178,6 +180,7 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
   }
   return (
     <EditsContext.Provider value={edits}>
+      <AreasContext.Provider value={overview.areas}>
       <Notices>
       {page === CLEANUP ? (
         <CleanupPage state={run} onChanged={onRefresh} onError={onError} />
@@ -185,6 +188,8 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
         <AlbumsPage overview={overview} onError={onError} />
       ) : page === CAMERAS ? (
         <CamerasPage state={run} onError={onError} />
+      ) : page === METERS ? (
+        <MetersPage state={run} onChanged={onRefresh} onError={onError} />
       ) : page === PEOPLE ? (
         <PeoplePage state={run} onError={onError} />
       ) : theme ? (
@@ -224,6 +229,7 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
         />
       )}
       </Notices>
+      </AreasContext.Provider>
     </EditsContext.Provider>
   );
 }
@@ -257,6 +263,12 @@ function Photos({ overview, position, memories, onOutdated, onError }: PhotosPro
         </nav>
       </header>
       {run?.state === "failed" && <p class="warning">{runSummary(run)}</p>}
+      {overview.admin &&
+        warnings(overview).map((text) => (
+          <p key={text} class="warning">
+            {text} <a href={ADMIN}>Verwaltung</a>
+          </p>
+        ))}
       {months.length === 0 && (
         <p class="dim">{run ? "Noch keine Bilder." : runSummary(run)}</p>
       )}
@@ -279,6 +291,9 @@ function Account({ overview, onError }: Pick<HomeProps, "overview" | "onError">)
         </a>
       </header>
       <p class={overview.run?.state === "failed" ? "warning" : "dim"}>{runSummary(overview.run)}</p>
+      {overview.backup && (
+        <p class={overview.backup.late ? "warning" : "dim"}>{backupSummary(overview.backup)}</p>
+      )}
       {overview.logCopy && (
         <p class={overview.logCopy.failed ? "warning" : "dim"}>{copySummary(overview.logCopy)}</p>
       )}

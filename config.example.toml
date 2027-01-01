@@ -51,12 +51,24 @@ minutes = 60
 enabled = false
 minutes = 60
 
+# Strom- und Gaszähler in Fotos ablesen. Braucht [contents], das die Fotos findet, und einmal
+# "picstead models" für weitere 30 MB.
+[meters]
+enabled = false
+minutes = 30
+
 # Ein anderer Rechner kann Vorschaubilder, Personen, Bildinhalte und Videos vorab erledigen und
 # legt die Ergebnisse in diesen Ordner, siehe docs/raspberry-pi.md.
 # [helper]
 # folder = "/mnt/uebergabe"
 # Personen, Bildinhalte und alte Videos ganz dem anderen Rechner überlassen
 # only = false
+
+# Das Backup der Fotos macht ein anderes Programm. Schreibt es nach jedem Erfolg diese Datei,
+# warnt die App, sobald sie älter ist, siehe docs/raspberry-pi.md.
+# [backup]
+# file = "/mnt/handangaben/backup-ok"
+# days = 8
 
 # Zugang für KI-Programme wie Claude (MCP). Sie lesen nur Angaben zu den Bildern, und jede Person
 # legt ihre Zugänge selbst auf der Seite "Konto" an. Nur Geräte aus dem Heimnetz kommen heran.

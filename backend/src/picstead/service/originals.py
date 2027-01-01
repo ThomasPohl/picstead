@@ -38,10 +38,13 @@ def find(
     previews: PreviewStore,
     areas: Sequence[Area],
     photo: str,
+    homes: Sequence[Area],
     *,
     live: bool = False,
 ) -> Source | None:
     """The file of a photo, or the video of a Live Photo.
+
+    The areas are those of the account. The file may lie in any other one, see area_changes.py.
 
     None if the photo is unknown, in a foreign area, or in a format browsers cannot show.
     """
@@ -60,17 +63,21 @@ def find(
         kind = "video/mp4" if playable else None
     if kind is None:
         return None
-    return Source(_reach(areas, row), kind)
+    return Source(_reach(homes, row), kind)
 
 
-def untouched(snapshot: sqlite3.Connection, areas: Sequence[Area], photo: str) -> Path | None:
+def untouched(
+    snapshot: sqlite3.Connection, areas: Sequence[Area], photo: str, homes: Sequence[Area]
+) -> Path | None:
     """The file exactly as it lies on the storage, in any format."""
     row = _row(snapshot, areas, photo)
-    return None if row is None else _reach(areas, row)
+    return None if row is None else _reach(homes, row)
 
 
-def _reach(areas: Sequence[Area], row: sqlite3.Row) -> Path:
-    folder = next(area.path for area in areas if area.id == row["area"])
+def _reach(homes: Sequence[Area], row: sqlite3.Row) -> Path:
+    folder = next((area.path for area in homes if area.id == row["home"]), None)
+    if folder is None:
+        raise Unreachable
     try:
         expected: Path = folder.resolve(strict=True) / row["path"]
         path = expected.resolve(strict=True)
@@ -92,16 +99,20 @@ def describe(
         return None
     claims = snapshot.execute(
         "SELECT field, source, value FROM claim WHERE area = ? AND path = ? ORDER BY field, source",
-        (row["area"], row["path"]),
+        (row["home"], row["path"]),
     )
     if row["taken_source"] == "hand":
         by_hand = [{"field": "taken_at", "source": "hand", "value": row["taken_at"]}]
     else:
         by_hand = []
     path = PurePosixPath(row["path"])
+    home = next((area.name for area in areas if area.id == row["home"]), None)
     return {
         "area": next(area.name for area in areas if area.id == row["area"]),
-        "folder": "" if path.parent == PurePosixPath() else str(path.parent),
+        # Where the file lies, if somebody moved the photo to another area
+        "home": None if home is None or row["home"] == row["area"] else home,
+        # The folders of an area are only for its members.
+        "folder": "" if home is None or path.parent == PurePosixPath() else str(path.parent),
         "name": path.name,
         "sha256": row["sha256"],
         "size": row["size"],
@@ -131,7 +142,8 @@ def _live_row(
     snapshot: sqlite3.Connection, areas: Sequence[Area], photo: str
 ) -> sqlite3.Row | None:
     row: sqlite3.Row | None = snapshot.execute(
-        f"""SELECT file.* FROM timeline JOIN photo ON photo.id = timeline.live
+        f"""SELECT file.*, file.area AS home
+        FROM dated AS timeline JOIN photo ON photo.id = timeline.live
         JOIN file ON file.area = photo.area AND file.path = photo.path
         WHERE timeline.id = ? AND timeline.area IN ({", ".join("?" * len(areas))})""",  # noqa: S608
         (photo, *(area.id for area in areas)),
@@ -143,7 +155,7 @@ def _row(snapshot: sqlite3.Connection, areas: Sequence[Area], photo: str) -> sql
     marks = ", ".join("?" * len(areas))
     row: sqlite3.Row | None = snapshot.execute(
         f"""SELECT timeline.*, file.path, file.size, file.playable,
-            place.name AS place_name, place.country
+            place.name AS place_name, place.country, photo.area AS home
         FROM dated AS timeline JOIN photo ON photo.id = timeline.id
         JOIN file ON file.area = photo.area AND file.path = photo.path
         LEFT JOIN place ON place.id = timeline.place

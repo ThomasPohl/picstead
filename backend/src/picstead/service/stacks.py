@@ -30,7 +30,7 @@ class Stacks:
 
 
 def load(snapshot: sqlite3.Connection) -> Stacks:
-    """All stacks of all areas. A stack never spans several areas."""
+    """All stacks of all areas. A stack never spans several areas, also not by hand."""
     rows = snapshot.execute(
         """SELECT stack.stack, visible.id, visible.area, visible.taken_at,
             visible.id IN (SELECT photo FROM log.edit WHERE field = 'split' AND value = 1)
@@ -39,10 +39,10 @@ def load(snapshot: sqlite3.Connection) -> Stacks:
         FROM stack JOIN visible ON visible.id = stack.photo
         LEFT JOIN (SELECT photo, max(number) AS number FROM log.change
             WHERE field = 'cover' GROUP BY photo) AS chosen ON chosen.photo = visible.id
-        ORDER BY stack.stack, visible.taken_at, visible.id"""
+        ORDER BY stack.stack, visible.area, visible.taken_at, visible.id"""
     )
     stacks = Stacks()
-    for _, found in groupby(rows, key=lambda row: str(row["stack"])):
+    for _, found in groupby(rows, key=lambda row: (row["stack"], row["area"])):
         part: list[sqlite3.Row] = []
         for row in found:
             if row["split"]:

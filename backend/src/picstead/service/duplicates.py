@@ -50,7 +50,8 @@ def find(snapshot: sqlite3.Connection, areas: Sequence[str]) -> dict[str, Any]:
 def versions(snapshot: sqlite3.Connection, areas: Sequence[str]) -> dict[str, Any]:
     """Groups of the same picture in different files, newest first. The best one comes first."""
     marks = ", ".join("?" * len(areas))
-    candidates = f"""SELECT version.original, visible.* FROM version
+    candidates = f"""SELECT version.original || ' ' || visible.area AS original, visible.*
+        FROM version
         JOIN visible ON visible.id = version.photo
         WHERE visible.area IN ({marks})
             AND visible.id NOT IN
@@ -112,10 +113,14 @@ def has_visible_copy(snapshot: sqlite3.Connection, photo: sqlite3.Row) -> bool:
         """SELECT 1 FROM visible WHERE area = ? AND sha256 = ? AND id != ?
         UNION ALL
         SELECT 1 FROM version JOIN visible ON visible.id = version.photo
-        WHERE version.original = (SELECT original FROM version WHERE photo = ?)
+        WHERE visible.area = ?
+            AND version.original = (SELECT original FROM version WHERE photo = ?)
             AND visible.id != ?
         LIMIT 1""",
-        (photo["area"], photo["sha256"], photo["id"], photo["id"], photo["id"]),
+        (
+            *(photo["shown_in"], photo["sha256"], photo["id"]),
+            *(photo["shown_in"], photo["id"], photo["id"]),
+        ),
     ).fetchone()
     return row is not None
 

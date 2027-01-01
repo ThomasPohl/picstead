@@ -87,28 +87,37 @@ class Cache:
         self._lock = threading.Lock()
         self._run: int | None = None
         self._change: int | None = None
+        self._move: int | None = None
         self._found = People()
 
     def get(self, snapshot: sqlite3.Connection) -> People:
         run = snapshot.execute("SELECT max(id) FROM run").fetchone()[0]
         change = snapshot.execute("SELECT max(number) FROM log.face_change").fetchone()[0]
+        move = snapshot.execute("SELECT max(number) FROM log.area_change").fetchone()[0]
         with self._lock:
-            if self._run != run:
+            if self._run != run or self._move != move:
                 self._found = _load(snapshot)
-                self._change = None
+                self._run = None
             if self._run != run or self._change != change:
                 self._found = _label(snapshot, self._found)
-            self._run, self._change = run, change
+            self._run, self._change, self._move = run, change, move
             return self._found
 
 
 def _load(snapshot: sqlite3.Connection) -> People:
     people = People()
-    for row in snapshot.execute(
-        """SELECT face.photo, area, x, y, face.width, face.height, quality, number
-        FROM face JOIN timeline ON timeline.id = face.photo ORDER BY photo, x, y"""
+    # Faces in photos that were moved to another area leave their group, because a name given
+    # there must not show up here. Negative numbers never belong to a group of the run.
+    apart: dict[tuple[int, str], int] = {}
+    for photo, area, x, y, width, height, quality, group, home in snapshot.execute(
+        """SELECT face.photo, dated.area, x, y, face.width, face.height, quality, number,
+            timeline.area
+        FROM face JOIN dated ON dated.id = face.photo JOIN timeline ON timeline.id = face.photo
+        ORDER BY face.photo, x, y"""
     ):
-        face = Face(*row)
+        if area != home:
+            group = apart.setdefault((group, area), -len(apart) - 1)
+        face = Face(photo, area, x, y, width, height, quality, group)
         people.faces[face.id] = face
         people.by_photo.setdefault(face.photo, []).append(face)
         people.by_group.setdefault(face.group, []).append(face)
@@ -335,6 +344,24 @@ def rename(people: People, areas: Collection[str], old: str, new: str) -> list[E
         if name and key_of(name) == key and face.area in areas:
             entries += _clear(people, face, False)
             entries.append(Entry(face.photo, face.box, False, True, new))
+    return entries
+
+
+def before_move(people: People, photos: Collection[str]) -> list[Entry]:
+    """Keeps names when photos leave their area: the faces in them leave their groups."""
+    entries = []
+    groups = set()
+    for face in (face for photo in photos for face in people.by_photo.get(photo, ())):
+        if face.id not in people.single and (name := people.groups.get(face.group)):
+            entries.append(Entry(face.photo, face.box, False, True, name))
+        if (face.id, True) in people.labels:
+            groups.add(face.group)
+    for group in sorted(groups):
+        # Those that stay may have their name only from a face that leaves.
+        staying = [face for face in people.by_group[group] if face.photo not in photos]
+        if staying and group in people.groups:
+            best = max(staying, key=lambda face: face.quality)
+            entries.append(Entry(best.photo, best.box, True, True, people.groups[group]))
     return entries
 
 

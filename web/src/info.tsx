@@ -1,6 +1,7 @@
 import { Fragment } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useContext, useEffect, useState } from "preact/hooks";
 import { type Info, type Photo, type TakenSource, api } from "./api";
+import { AreaDialog, AreasContext, audience, useAreaChange } from "./area-dialog";
 import { farApart, isExact } from "./dates";
 import { DateDialog, useDateChange } from "./date-dialog";
 import { mapAddress } from "./map-page";
@@ -9,6 +10,8 @@ import { useEdits } from "./edits-hook";
 import { useNotify } from "./notify";
 import { FaceTile, PersonDialog, usePeopleChange } from "./people-page";
 import { cameraSettings, metadataName, metadataValue, sections } from "./metadata";
+import { amount, seriesName } from "./meters";
+import { MeterDialog, useMeterChange } from "./meters-page";
 import { PhotographerDialog, usePhotographerChange } from "./photographer-dialog";
 import { PlaceDialog, usePlaceChange } from "./place-dialog";
 import { TagDialog, changeTags } from "./tag-dialog";
@@ -139,6 +142,70 @@ function Place({ photo, first }: { photo: Photo; first: Info }) {
         <PlaceDialog
           onTown={async (town) => {
             if (await change([photo], town, reload)) setAsking(false);
+          }}
+          onClose={() => setAsking(false)}
+        />
+      )}
+    </>
+  );
+}
+
+/** Shows who sees the photo and changes that */
+function Area({ photo, info, onChanged }: Omit<DetailsProps, "onClose">) {
+  const areas = useContext(AreasContext);
+  const [asking, setAsking] = useState(false);
+  const change = useAreaChange(onChanged);
+  const area = areas.find(({ name }) => name === info.area);
+  return (
+    <>
+      <dt>Bereich</dt>
+      <dd>
+        {info.area}
+        {area && <small>{audience(area)}</small>}
+        {info.home && <small>Die Datei liegt weiter in „{info.home}“</small>}
+        {areas.length > 1 && (
+          <button type="button" class="link" onClick={() => setAsking(true)}>
+            Ändern
+          </button>
+        )}
+      </dd>
+      {asking && (
+        <AreaDialog
+          onArea={async (chosen) => {
+            if (await change([photo], chosen)) setAsking(false);
+          }}
+          onClose={() => setAsking(false)}
+        />
+      )}
+    </>
+  );
+}
+
+/** Shows and changes what a photo of a meter says. It stays open. */
+function Meter({ photo, first }: { photo: Photo; first: Info["reading"] }) {
+  const [reading, setReading] = useState(first);
+  const [asking, setAsking] = useState(false);
+  const change = useMeterChange();
+  const reload = () => void api.info(photo).then((info) => setReading(info.reading), () => {});
+  const { kind, value, register } = reading ?? {};
+  return (
+    <>
+      <dt>Zählerstand</dt>
+      <dd>
+        {kind && value && `${seriesName({ kind, register: register ?? null })}: ${amount(value, kind)}`}
+        {reading && !value && "Nicht lesbar"}
+        {reading?.value && <small>{reading.hand ? "Von Hand" : "Automatisch gelesen"}</small>}
+        <button type="button" class="link" onClick={() => setAsking(true)}>
+          {value ? "Ändern" : "Eintragen"}
+        </button>
+      </dd>
+      {asking && (
+        <MeterDialog
+          photo={photo}
+          reading={reading}
+          known={[]}
+          onEntry={async (entry) => {
+            if (await change(photo, entry, reload)) setAsking(false);
           }}
           onClose={() => setAsking(false)}
         />
@@ -304,7 +371,7 @@ function Details({ photo, info, onChanged }: DetailsProps) {
     ["Objektiv", info.metadata?.find(([section, name]) => section === "EXIF" && name === "LensModel")?.[2]],
     ["Einstellungen", cameraSettings(info.metadata)],
     ["Datei", info.name],
-    ["Ordner", [info.area, ...info.folder.split("/")].filter(Boolean).join(" / ")],
+    ["Ordner", info.folder.split("/").filter(Boolean).join(" / ")],
     ["Größe", shape.filter(Boolean).join(", ")],
   ];
   return (
@@ -344,6 +411,8 @@ function Details({ photo, info, onChanged }: DetailsProps) {
       <Tags photo={photo} first={info.tags} />
       <Place photo={photo} first={info} />
       <Photographer photo={photo} first={info.photographer} />
+      <Area photo={photo} info={info} onChanged={onChanged} />
+      {(info.reading || info.meters) && photo[3] === 0 && <Meter photo={photo} first={info.reading} />}
       {info.albums.length > 0 && <dt>{info.albums.length > 1 ? "Alben" : "Album"}</dt>}
       {info.albums.map(({ id, name }) => (
         <dd key={id}>

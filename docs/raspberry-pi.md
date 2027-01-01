@@ -207,6 +207,19 @@ picstead run
 
 Fehlen die Abschnitte noch, sie aus `config.example.toml` übernehmen. Jede Suche dauert höchstens eine Stunde je Lauf, große Sammlungen brauchen mehrere Nächte. Mit `enabled = false` löscht der nächste Lauf alle Merkmale. Die vergebenen Namen bleiben und gelten wieder, wenn man die Suche erneut einschaltet.
 
+## Zählerstände ablesen
+
+Der Lauf erkennt Fotos von Strom- und Gaszählern und liest Stand und Zählernummer. In der App stehen sie unter „Suche“, „Zählerstände“, mit Verlauf und Verbrauch pro Tag. Falsche Werte lassen sich dort ändern, nicht lesbare eintragen.
+
+```sh
+sudoedit /etc/picstead/config.toml   # enabled = true in [contents] und [meters]
+picstead models                      # lädt einmal 27 MB zusätzlich
+sudo systemctl restart picstead
+picstead run
+```
+
+Am besten gelingt es gerade von vorn, ohne Spiegelung auf der Anzeige und so nah, dass der Zähler das Bild füllt. Für Zähler mit mehreren Anzeigen braucht jede ein eigenes Foto.
+
 ## Aufwendige Schritte auslagern
 
 Ein PC kann Vorschaubilder, Personen, Bildinhalte und Videos viel schneller berechnen als der Pi. Das lohnt sich vor allem beim ersten Einlesen. Der PC liest die Originale nur und legt fertige Ergebnisse in einen Übergabeordner auf dem Datenspeicher. Der nächste Lauf auf dem Pi prüft und übernimmt sie. Ist der PC aus, rechnet der Pi selbst.
@@ -311,6 +324,24 @@ sudo sh -c 'cd /var/lib/picstead/library &&
 picstead run
 sudo systemctl start picstead
 ```
+
+### An das Backup der Fotos erinnern
+
+Die Fotos selbst sichert ein anderes Programm, am besten auf eine externe Platte. Picstead kann warnen, wenn das ausbleibt. Dafür muss dieses Programm nach jedem Erfolg eine Datei ändern, die der Dienst sehen kann, zum Beispiel in einem Skript:
+
+```sh
+rsync -a /volume1/photo/ /volumeUSB1/photo/ && touch /volume1/handangaben/backup-ok
+```
+
+In der Konfiguration:
+
+```toml
+[backup]
+file = "/mnt/handangaben/backup-ok"
+days = 8
+```
+
+Ist die Datei älter als acht Tage, erscheint in der App ein Hinweis. Ob sich das Backup wirklich zurückspielen lässt, zeigt nur ein Versuch.
 
 ## Wenn etwas nicht klappt
 

@@ -1,10 +1,12 @@
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useRef, useState } from "preact/hooks";
 import { type Album, ApiError, type Photo, api } from "./api";
+import { AreaDialog, AreasContext, useAreaChange } from "./area-dialog";
+import { Compare, pixels } from "./compare";
 import { DateDialog, useDateChange, withStacks } from "./date-dialog";
 import { randomId } from "./edits";
 import { useEdits } from "./edits-hook";
-import { count, errorText, number } from "./format";
+import { count, errorText, number, photoDate } from "./format";
 import { Album as AlbumIcon, Heart, Pencil, Share, Trash } from "./icons";
 import { useNotify } from "./notify";
 import { PhotographerDialog, usePhotographerChange } from "./photographer-dialog";
@@ -37,11 +39,16 @@ export function SelectionBar({ photos, album, tag, person, onDone, onChanged }: 
   const [changing, setChanging] = useState(false);
   const [placing, setPlacing] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [moving, setMoving] = useState(false);
+  const [comparing, setComparing] = useState(false);
+  const areas = useContext(AreasContext);
+  const changeArea = useAreaChange(onChanged);
   const changePlace = usePlaceChange();
   const changePhotographer = usePhotographerChange();
   const changeDates = useDateChange(onChanged);
   const ids = photos.map(([id]) => id);
   const favorites = ids.length > 0 && ids.every((id) => edits.get(id).favorite);
+  const [first, second] = photos;
   const unusable = busy || !ids.length;
 
   /** Ends the selection only if everything was saved. */
@@ -69,9 +76,9 @@ export function SelectionBar({ photos, album, tag, person, onDone, onChanged }: 
       };
     });
 
-  const trash = () =>
+  const trash = (chosen = photos) =>
     save(async () => {
-      const all = await withStacks(photos);
+      const all = await withStacks(chosen);
       await edits.changeMany(all, "trash", 1);
       onChanged();
       return {
@@ -191,10 +198,15 @@ export function SelectionBar({ photos, album, tag, person, onDone, onChanged }: 
         class="round"
         aria-label="In den Papierkorb"
         disabled={unusable}
-        onClick={trash}
+        onClick={() => trash()}
       >
         <Trash />
       </button>
+      {photos.length === 2 && photos.every(([, , color, isVideo]) => color && !isVideo) && (
+        <button type="button" disabled={busy} onClick={() => setComparing(true)}>
+          Vergleichen
+        </button>
+      )}
       {album?.own && (
         <button type="button" disabled={unusable} onClick={() => remove(album)}>
           Aus Album
@@ -228,6 +240,7 @@ export function SelectionBar({ photos, album, tag, person, onDone, onChanged }: 
                 ["Ort festlegen", setPlacing],
                 ["Schlagwörter", setTagging],
                 ["Fotografiert von", setCrediting],
+                ...(areas.length > 1 ? [["Wer das sehen darf", setMoving] as const] : []),
               ] as const
             ).map(([name, open]) => (
               <li key={name}>
@@ -251,6 +264,28 @@ export function SelectionBar({ photos, album, tag, person, onDone, onChanged }: 
             if (await changePlace(photos, town, () => edits.collectionsChanged())) onDone();
           }}
           onClose={() => setPlacing(false)}
+        />
+      )}
+      {moving && (
+        <AreaDialog
+          onArea={async (area) => {
+            if (await changeArea(photos, area)) onDone();
+          }}
+          onClose={() => setMoving(false)}
+        />
+      )}
+      {comparing && first && second && (
+        <Compare
+          items={[first, second].map((photo) => ({
+            photo,
+            title: photoDate(photo),
+            detail: pixels(photo),
+          }))}
+          onKeep={(id) => {
+            setComparing(false);
+            void trash(photos.filter((photo) => photo[0] !== id));
+          }}
+          onClose={() => setComparing(false)}
         />
       )}
       {crediting && (

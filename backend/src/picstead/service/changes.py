@@ -5,6 +5,7 @@ be assigned again if the library with its photo numbers is ever lost. The table 
 holds the current values and can be rebuilt from the log at any time.
 """
 
+import json
 import sqlite3
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -292,6 +293,60 @@ MIGRATIONS = (
         PRIMARY KEY (user, theme)
     ) WITHOUT ROWID
     """,
+    """
+    -- Photos in another area, see area_changes.py. The log, and what follows from it.
+    -- "area" is the one where the file lies.
+    CREATE TABLE area_change (
+        number INTEGER PRIMARY KEY AUTOINCREMENT,
+        -- One request may change many photos.
+        id TEXT NOT NULL,
+        made_at TEXT NOT NULL,
+        user TEXT NOT NULL,
+        photo TEXT NOT NULL,
+        area TEXT NOT NULL,
+        path TEXT NOT NULL,
+        sha256 TEXT NOT NULL,
+        target TEXT NOT NULL,
+        UNIQUE (id, photo)
+    );
+    CREATE INDEX area_change_photo ON area_change (photo, number);
+
+    CREATE TABLE photo_area (
+        photo TEXT PRIMARY KEY,
+        area TEXT NOT NULL
+    ) WITHOUT ROWID
+    """,
+    """
+    -- Meter readings entered by hand, see meters.py. The log, and what follows from it.
+    CREATE TABLE reading_change (
+        number INTEGER PRIMARY KEY AUTOINCREMENT,
+        -- One request may change several copies of a photo.
+        id TEXT NOT NULL,
+        made_at TEXT NOT NULL,
+        user TEXT NOT NULL,
+        photo TEXT NOT NULL,
+        area TEXT NOT NULL,
+        path TEXT NOT NULL,
+        sha256 TEXT NOT NULL,
+        -- 0: what was read in the photo counts again.
+        entered INTEGER NOT NULL,
+        -- NULL: not a meter
+        kind TEXT,
+        value TEXT,
+        register TEXT,
+        meter TEXT,
+        UNIQUE (id, photo)
+    );
+    CREATE INDEX reading_change_photo ON reading_change (photo, number);
+
+    CREATE TABLE photo_reading (
+        photo TEXT PRIMARY KEY,
+        kind TEXT,
+        value TEXT,
+        register TEXT,
+        meter TEXT
+    ) WITHOUT ROWID
+    """,
 )
 
 
@@ -371,46 +426,45 @@ def find_photos(
     snapshot: sqlite3.Connection, areas: Sequence[str], photos: Sequence[str]
 ) -> list[sqlite3.Row]:
     """Like find_photo for many. Unknown ones and those in foreign areas are missing."""
-    wanted = list(dict.fromkeys(photos))
     return snapshot.execute(
-        f"""SELECT photo.id, photo.area, photo.path, timeline.sha256
-        FROM timeline JOIN photo ON photo.id = timeline.id
-        WHERE timeline.id IN ({", ".join("?" * len(wanted))})
+        f"""SELECT photo.id, photo.area, photo.path, timeline.sha256, timeline.area AS shown_in
+        FROM dated AS timeline JOIN photo ON photo.id = timeline.id
+        WHERE timeline.id IN (SELECT value FROM json_each(?))
             AND timeline.area IN ({", ".join("?" * len(areas))})""",  # noqa: S608
-        (*wanted, *areas),
+        (json.dumps(photos), *areas),
     ).fetchall()
 
 
 def find_photo(
     snapshot: sqlite3.Connection, areas: Sequence[str], photo: str
 ) -> sqlite3.Row | None:
-    """What the log needs to know about a photo. None if it is unknown or in a foreign area."""
-    marks = ", ".join("?" * len(areas))
-    row: sqlite3.Row | None = snapshot.execute(
-        f"""SELECT photo.id, photo.area, photo.path, timeline.sha256
-        FROM timeline JOIN photo ON photo.id = timeline.id
-        WHERE timeline.id = ? AND timeline.area IN ({marks})""",  # noqa: S608
-        (photo, *areas),
-    ).fetchone()
-    return row
+    """What the log needs to know about a photo. None if it is unknown or in a foreign area.
+
+    `area` is the one with the file, `shown_in` the one it belongs to in the app.
+    """
+    return next(iter(find_photos(snapshot, areas, [photo])), None)
 
 
 def attach(snapshot: sqlite3.Connection, folder: Path) -> None:
     """Make the current edits available to queries on a snapshot, read-only.
 
     Queries about photos use the view `visible`, which leaves out the trash. The view
-    `dated` contains it. Both know the dates and towns entered by hand.
+    `dated` contains it. Both know the dates, towns and areas chosen by hand. Nothing else
+    may decide who sees a photo, because the table `timeline` only knows where the file lies.
     """
     snapshot.execute("ATTACH ? AS log", (f"{(folder / DATABASE).as_uri()}?mode=ro",))
     snapshot.execute(
         """CREATE TEMP VIEW dated AS
-        SELECT area, coalesce(taken.value, taken_at) AS taken_at, id, sha256, media, color, width,
+        SELECT coalesce(photo_area.area, timeline.area) AS area,
+            coalesce(taken.value, taken_at) AS taken_at, id, sha256, media, color, width,
             height, coalesce(photo_place.town, place) AS place, folders, camera,
             CASE WHEN taken.value IS NULL THEN taken_source ELSE 'hand' END AS taken_source,
-            duration, path, album, live, conflict AND taken.value IS NULL AS conflict,
+            duration, path, CASE WHEN photo_area.area IS NULL THEN album END AS album, live,
+            conflict AND taken.value IS NULL AS conflict,
             estimated AND photo_place.town IS NULL AS estimated, artist
         FROM main.timeline LEFT JOIN log.taken ON taken.photo = timeline.id
-        LEFT JOIN log.photo_place ON photo_place.photo = timeline.id"""
+        LEFT JOIN log.photo_place ON photo_place.photo = timeline.id
+        LEFT JOIN log.photo_area ON photo_area.photo = timeline.id"""
     )
     # Hides the table of the library, which does not know the towns entered by hand.
     snapshot.execute(
@@ -425,6 +479,27 @@ def attach(snapshot: sqlite3.Connection, folder: Path) -> None:
         """CREATE TEMP VIEW visible AS SELECT * FROM dated WHERE id NOT IN
         (SELECT photo FROM log.edit WHERE field = 'trash' AND value = 1)"""
     )
+    # One row for each photo of a meter. An entry by hand replaces all that was read.
+    snapshot.execute(
+        """CREATE TEMP VIEW meter_photo AS
+        SELECT visible.id, visible.area, visible.taken_at, visible.sha256,
+            entered.photo IS NOT NULL AS hand,
+            CASE WHEN entered.photo IS NULL THEN reading.kind ELSE entered.kind END AS kind,
+            CASE WHEN entered.photo IS NULL THEN reading.value ELSE entered.value END AS value,
+            CASE WHEN entered.photo IS NULL THEN reading.register ELSE entered.register END
+                AS register,
+            CASE WHEN entered.photo IS NULL THEN reading.meter ELSE entered.meter END AS meter,
+            entered.photo IS NOT NULL OR reading.sure AS sure
+        FROM visible LEFT JOIN main.reading ON reading.sha256 = visible.sha256
+        LEFT JOIN log.photo_reading AS entered ON entered.photo = visible.id
+        WHERE visible.id IN (SELECT photo FROM log.photo_reading
+                UNION ALL SELECT id FROM main.reading CROSS JOIN main.file USING (sha256)
+                    JOIN main.photo USING (area, path)
+                    -- Without both it was hardly a meter.
+                    WHERE kind IS NOT NULL OR meter IS NOT NULL)
+            -- An entry without a kind says that this is no meter.
+            AND (entered.photo IS NULL OR entered.kind IS NOT NULL)"""
+    )
 
 
 def view_version(snapshot: sqlite3.Connection) -> int:
@@ -432,7 +507,10 @@ def view_version(snapshot: sqlite3.Connection) -> int:
     row = snapshot.execute(
         """SELECT (SELECT coalesce(max(number), 0) FROM log.change
                 WHERE field IN ('trash', 'cover', 'split', 'distinct'))
-            + (SELECT coalesce(max(number), 0) FROM log.taken_change)"""
+            + (SELECT coalesce(max(number), 0) FROM log.taken_change)
+            + (SELECT coalesce(max(number), 0) FROM log.area_change)
+            + (SELECT coalesce(max(number), 0) FROM log.reading_change)
+            + (SELECT coalesce(max(number), 0) FROM log.theme_change WHERE theme = 'meters')"""
     ).fetchone()
     return int(row[0])
 

@@ -26,6 +26,7 @@ from picstead.nightly import (
     faces,
     live,
     metadata,
+    meters,
     places,
     sharpness,
     stacks,
@@ -163,6 +164,8 @@ def _run(
         faces.forget(connection, config.library_dir)
     if not config.contents:
         contents.forget(connection, config.library_dir)
+    if not config.meters:
+        meters.forget(connection)
     connection.execute(
         "UPDATE run SET finished_at = ?, state = ?, report = ? WHERE id = ?",
         (_now(), state, json.dumps(report), run_id),
@@ -191,6 +194,8 @@ def _use_models(
         apart.call(faces.update, config, config.faces.minutes, deadline)
     if config.contents:
         apart.call(contents.update, config, config.contents.minutes, deadline)
+    if config.meters:
+        apart.call(meters.update, config, config.meters.minutes, deadline)
     second = connection.execute(
         """INSERT INTO run (started_at, finished_at, state, report)
         SELECT finished_at, ?, state, report FROM run WHERE id = ?""",

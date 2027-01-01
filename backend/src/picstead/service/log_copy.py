@@ -33,6 +33,10 @@ _LOGS = (
     "by_change",
     "owner_change",
     "place_change",
+    "trip_change",
+    "theme_change",
+    "area_change",
+    "reading_change",
 )
 
 

@@ -16,6 +16,7 @@ import { mapAddress } from "./map-page";
 import { EMPTY, arrange, criteriaOf, parameters, searchAddress } from "./search";
 import { AlbumTools } from "./selection";
 import { CAMERAS } from "./cameras-page";
+import { METERS } from "./meters-page";
 import { PEOPLE, PersonTools } from "./people-page";
 import { period } from "./trip-names";
 import { Timeline } from "./timeline";
@@ -381,6 +382,14 @@ function Suggestions({ overview, cameras, contents, places, tags, people, onTag,
           <h2>Kameras</h2>
           <a class="button" href={CAMERAS}>
             Wer hat fotografiert?
+          </a>
+        </section>
+      )}
+      {overview.meters && (
+        <section class="chips">
+          <h2>Zähler</h2>
+          <a class="button" href={METERS}>
+            Zählerstände
           </a>
         </section>
       )}

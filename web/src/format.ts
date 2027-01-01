@@ -102,6 +102,22 @@ export function copySummary({ at, failed }: NonNullable<Overview["logCopy"]>): s
   return at ? `Eigene Eingaben gesichert: ${dateTime(at)}` : "Eigene Eingaben: noch keine Kopie.";
 }
 
+export function backupSummary({ at, late }: NonNullable<Overview["backup"]>): string {
+  if (!at) return "Vom Backup der Fotos gibt es noch kein Lebenszeichen.";
+  return late ? `Das letzte Backup der Fotos ist vom ${dateTime(at)}.` : `Backup der Fotos: ${dateTime(at)}`;
+}
+
+/** What somebody who manages Picstead should look at, the most important first */
+export function warnings({ backup, logCopy, run, runLate }: Overview): string[] {
+  return [
+    ...(backup?.late ? [backupSummary(backup)] : []),
+    ...(logCopy?.failed ? [copySummary(logCopy)] : []),
+    ...(run && runLate && run.state !== "failed"
+      ? [`Der letzte Lauf war am ${dateTime(run.finished_at)}. Neue Bilder fehlen deshalb.`]
+      : []),
+  ];
+}
+
 /** A short device name from the User-Agent, which is untrusted text and often misleading. */
 export function deviceName(agent: string): string {
   const devices: [RegExp, string][] = [

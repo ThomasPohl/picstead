@@ -1,11 +1,14 @@
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { type Cleanup, type Copy, type EditField, api } from "./api";
+import { Compare } from "./compare";
 import { count, fileSize, number, takenAt } from "./format";
 import { type Edits } from "./edits";
 import { useEdits } from "./edits-hook";
 import { PACK_SIZE, unpack } from "./library";
 import { REVIEWS, reviewAddress } from "./review-page";
+
+type Version = Cleanup["versions"]["groups"][number][number];
 
 interface Props {
   /** Changes with every new index and every change of the trash */
@@ -21,6 +24,7 @@ export function CleanupPage({ state, onChanged, onError }: Props) {
   /** The chosen copy by group, if it is not the suggested one */
   const [kept, setKept] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [comparing, setComparing] = useState<Version[] | null>(null);
   const [notice, setNotice] = useState<{ text: string; undo?: () => void } | null>(null);
   useLayoutEffect(() => window.scrollTo(0, 0), []);
 
@@ -138,13 +142,24 @@ export function CleanupPage({ state, onChanged, onError }: Props) {
           key={keyOf(group)}
           group={group}
           {...common}
-          detail={({ width, height, size }) =>
-            `${number.format(width)} × ${number.format(height)}, ${fileSize(size)}`
-          }
+          detail={detailOf}
           tile={({ id }) => <Tile url={tiles.get(id)} rotation={edits.get(id).rotation} />}
           onKeepAll={keepAll}
+          onCompare={setComparing}
         />
       ))}
+
+      {comparing && (
+        <Comparison
+          group={comparing}
+          kept={keepOf(comparing)}
+          onKeep={(id) => {
+            setKept((old) => ({ ...old, [keyOf(comparing)]: id }));
+            setComparing(null);
+          }}
+          onClose={() => setComparing(null)}
+        />
+      )}
 
       <h2>Aussortieren</h2>
       <p class="dim">
@@ -187,6 +202,40 @@ export function CleanupPage({ state, onChanged, onError }: Props) {
   );
 }
 
+interface ComparisonProps {
+  group: Version[];
+  kept: string;
+  onKeep: (id: string) => void;
+  onClose: () => void;
+}
+
+/** The chosen version next to another one. With more than two, one after the other. */
+function Comparison({ group, kept, onKeep, onClose }: ComparisonProps) {
+  const [chosen] = useState(kept);
+  const others = group.filter(({ id }) => id !== chosen);
+  const [index, setIndex] = useState(0);
+  const first = group.find(({ id }) => id === chosen);
+  const second = others[index];
+  if (!first || !second) return null;
+  return (
+    <Compare
+      items={[first, second].map((copy) => ({
+        photo: [copy.id, copy.takenAt, "000000", 0, copy.width, copy.height, null, null, 0, 0, 0],
+        title: copy.name,
+        detail: detailOf(copy),
+      }))}
+      keep="Dieses wählen"
+      onKeep={onKeep}
+      onNext={others.length > 1 ? () => setIndex((index + 1) % others.length) : undefined}
+      onClose={onClose}
+    />
+  );
+}
+
+function detailOf({ width, height, size }: Version): string {
+  return `${number.format(width)} × ${number.format(height)}, ${fileSize(size)}`;
+}
+
 interface Choice<T extends Copy> {
   busy: boolean;
   keepOf: (group: Copy[]) => string;
@@ -210,11 +259,12 @@ interface GroupProps<T extends Copy> extends Choice<T> {
   tile?: (copy: T) => ComponentChildren;
   detail?: (copy: T) => string;
   onKeepAll?: (group: T[]) => void;
+  onCompare?: (group: T[]) => void;
 }
 
 /** Files of one picture. One of them is chosen to stay. */
 function Group<T extends Copy>({ group, children, tile, detail, ...choice }: GroupProps<T>) {
-  const { busy, keepOf, onKeep, onTidy, onKeepAll } = choice;
+  const { busy, keepOf, onKeep, onTidy, onKeepAll, onCompare } = choice;
   const others = group.length - 1;
   return (
     <fieldset>
@@ -234,6 +284,11 @@ function Group<T extends Copy>({ group, children, tile, detail, ...choice }: Gro
           </label>
         ))}
         <p class="choices">
+          {onCompare && (
+            <button type="button" disabled={busy} onClick={() => onCompare(group)}>
+              Vergleichen
+            </button>
+          )}
           <button type="button" disabled={busy} onClick={() => onTidy([group])}>
             {others === 1 ? "Andere" : `${others} andere`} in den Papierkorb
           </button>

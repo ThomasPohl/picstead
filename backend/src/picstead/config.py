@@ -41,6 +41,13 @@ class Contents:
 
 
 @dataclass(frozen=True)
+class Meters:
+    """Reads meters in photos. Needs the search for contents, which finds them."""
+
+    minutes: int = 30
+
+
+@dataclass(frozen=True)
 class Faces:
     """Search for people. Without a recognizer of its own, the standard model is used."""
 
@@ -52,6 +59,16 @@ class Faces:
     mean: float = 0.0
     scale: float = 1.0
     bgr: bool = False
+
+
+@dataclass(frozen=True)
+class Backup:
+    """How to find out whether the backup of the photos works, see service/backup.py"""
+
+    # Another program changes it after each successful backup.
+    file: Path
+    # The app warns if it is older.
+    days: int = 8
 
 
 @dataclass(frozen=True)
@@ -109,8 +126,10 @@ class Config:
     image_timeout_seconds: int = 60
     faces: Faces | None = None
     contents: Contents | None = None
+    meters: Meters | None = None
     mcp: Mcp | None = None
     helper: Helper | None = None
+    backup: Backup | None = None
     # Where the service keeps the areas that were set up in the web app, see areas.py
     settings_dir: Path | None = None
     # The app may only choose folders in these.
@@ -171,8 +190,10 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
     run = _Table("run", root.take("run", dict, {}))
     faces = _Table("faces", root.take("faces", dict, {}))
     contents = _Table("contents", root.take("contents", dict, {}))
+    meters = _Table("meters", root.take("meters", dict, {}))
     mcp = _Table("mcp", root.take("mcp", dict, {}))
     helper = _Table("helper", root.take("helper", dict, {}))
+    backup = _Table("backup", root.take("backup", dict, {}))
     area_tables = root.take("areas", list, [])
     root.done()
 
@@ -198,14 +219,16 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
         image_timeout_seconds=run.take("image_timeout_seconds", int, 60),
         faces=_parse_faces(faces, path),
         contents=_parse_contents(contents),
+        meters=_parse_meters(meters),
         mcp=_parse_mcp(mcp),
         helper=_parse_helper(helper, path),
+        backup=_parse_backup(backup, path),
         settings_dir=path(settings) if settings else None,
         photo_roots=tuple(path(folder) for folder in roots),
         run_on_request=run.take("on_request", bool, False),
         areas=tuple(_parse_area(_Table("areas", item), path) for item in area_tables),
     )
-    for table in (storage, server, run, faces, contents, mcp, helper):
+    for table in (storage, server, run, faces, contents, meters, mcp, helper, backup):
         table.done()
     _check(config)
     return config
@@ -235,6 +258,14 @@ def _parse_contents(table: _Table) -> Contents | None:
     return contents if enabled else None
 
 
+def _parse_meters(table: _Table) -> Meters | None:
+    enabled = table.take("enabled", bool, False)
+    meters = Meters(minutes=table.take("minutes", int, 30))
+    if meters.minutes < 1:
+        raise ConfigError("meters.minutes must be positive")
+    return meters if enabled else None
+
+
 def _parse_mcp(table: _Table) -> Mcp | None:
     enabled = table.take("enabled", bool, False)
     address = table.take("address", str, "").rstrip("/")
@@ -255,6 +286,14 @@ def _parse_helper(table: _Table, path: Any) -> Helper | None:
     if only and not folder:
         raise ConfigError("helper.only needs helper.folder")
     return Helper(path(folder), only) if folder else None
+
+
+def _parse_backup(table: _Table, path: Any) -> Backup | None:
+    file = table.take("file", str, "")
+    days = table.take("days", int, 8)
+    if days < 1:
+        raise ConfigError("backup.days must be positive")
+    return Backup(path(file), days) if file else None
 
 
 def _parse_area(table: _Table, path: Any) -> Area:
@@ -290,6 +329,8 @@ def _check(config: Config) -> None:
         folders.append(("storage.settings", config.settings_dir.resolve()))
     if config.helper:
         folders.append(("helper.folder", config.helper.folder.resolve()))
+    if config.meters and not config.contents:
+        raise ConfigError("meters.enabled needs contents.enabled")
     if config.run_on_request and not config.settings_dir:
         raise ConfigError("run.on_request needs storage.settings")
     for index, (name, folder) in enumerate(folders):

@@ -53,6 +53,7 @@ def test_known_photos_lose_the_date_of_their_file(library: Library) -> None:
     connection.execute("ALTER TABLE stack DROP COLUMN rank")
     connection.execute("DROP TABLE content")
     connection.execute("DROP TABLE content_word")
+    connection.execute("DROP TABLE reading")
     connection.execute("DROP INDEX timeline_album")
     connection.execute("ALTER TABLE timeline DROP COLUMN album")
     connection.execute("DROP TABLE album")

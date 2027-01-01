@@ -1,6 +1,6 @@
 /** What people changed by hand. Shown at once, while the service still saves it. */
 
-import { type AlbumChange, ApiError, type CameraOwner, type CameraRequest, type DateRequest, type Edit, type EditField, MOST_PHOTOS, type PeopleRequest, type PhotographerRequest, type PlaceRequest, type TakenSource, api } from "./api";
+import { type AlbumChange, ApiError, type CameraOwner, type CameraRequest, type DateRequest, type Edit, type EditField, MOST_PHOTOS, type MeterEntry, type MeterRequest, type PeopleRequest, type PhotographerRequest, type PlaceRequest, type TakenSource, api } from "./api";
 
 export const UNCHANGED: Edit = { favorite: 0, rotation: 0 };
 const ATTEMPTS = 3;
@@ -140,6 +140,27 @@ export class Edits {
     };
   }
 
+  /** Moves photos and their copies to another area. */
+  async changeArea(
+    photos: string[],
+    area: string,
+  ): Promise<{ changed: number; undo: () => Promise<void> }> {
+    const done: string[] = [];
+    let changed = 0;
+    const save = (body: { photos: string[]; area: string } | { undo: string }) =>
+      this.enqueue(async (id) => {
+        changed += await api.changeArea({ id, ...body });
+        done.push(id);
+      });
+    for (const part of chunks(photos)) await save({ photos: part, area });
+    return {
+      changed,
+      undo: async () => {
+        for (const id of [...done].reverse()) await save({ undo: id });
+      },
+    };
+  }
+
   /** Replaces the owners of a camera. Returns how to take it back. */
   async changeCamera(camera: string, owners: CameraOwner[]): Promise<() => Promise<void>> {
     let done = "";
@@ -151,6 +172,20 @@ export class Edits {
       this.collectionsChanged();
     };
     await save({ camera, owners });
+    return () => save({ undo: done });
+  }
+
+  /** Enters what a photo of a meter shows. Returns how to take it back. */
+  async changeMeter(photo: string, entry: MeterEntry | null): Promise<() => Promise<void>> {
+    let done = "";
+    const save = async (body: MeterRequest) => {
+      await this.enqueue(async (id) => {
+        await api.changeMeter({ id, ...body });
+        done = id;
+      });
+      this.collectionsChanged();
+    };
+    await save({ photo, entry });
     return () => save({ undo: done });
   }
 

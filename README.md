@@ -2,7 +2,7 @@
 
 Picstead zeigt die eigene Fotosammlung im Browser und auf dem Handy, ohne sie aus der Hand zu geben. Die Originale bleiben auf dem eigenen Datenspeicher. Ein nächtlicher Lauf liest sie ein, ein kleiner Dienst liefert die Web-App aus. Beides ist für sparsame Geräte wie einen Raspberry Pi gedacht und läuft auch unter Windows.
 
-**Stand:** Früher Prototyp. Anmeldung, nächtlicher Lauf, Zeitachse, Großansicht, Videos, Live Photos, die Suche nach Datum, Ort und Ordnername, Filter, Favoriten, Schlagwörter, die Suche nach Personen und Bildinhalten, die Zuordnung von Kameras zu Personen, Drehen, Alben aus Ordnernamen und von Hand, das Festlegen von Aufnahmedatum und Ort, das Teilen und Herunterladen, eine Weltkarte, Stapel ähnlicher Bilder, Albumvorschläge für erkannte Reisen, Rückblicke auf frühere Jahre, täglich wechselnde Collagen, das Ausblenden exakter Duplikate und kleinerer Fassungen und Vorschläge zum Aussortieren von Screenshots und unscharfen Bildern funktionieren. Benutzer, Speicherorte und Läufe lassen sich in der App verwalten. Wer möchte, gibt KI-Programmen im Heimnetz lesenden Zugang über [MCP](docs/raspberry-pi.md#ki-programme-anbinden-mcp). Picstead liest die Originale nur und verändert sie nicht.
+**Stand:** Früher Prototyp. Anmeldung, nächtlicher Lauf, Zeitachse, Großansicht, Videos, Live Photos, die Suche nach Datum, Ort und Ordnername, Filter, Favoriten, Schlagwörter, die Suche nach Personen und Bildinhalten, die Zuordnung von Kameras zu Personen, Drehen, Alben aus Ordnernamen und von Hand, das Festlegen von Aufnahmedatum und Ort, das Teilen und Herunterladen, eine Weltkarte, das Zuordnen einzelner Bilder zu einem privaten Bereich, Stapel ähnlicher Bilder, Albumvorschläge für erkannte Reisen, Rückblicke auf frühere Jahre, täglich wechselnde Collagen, das Ablesen von Strom- und Gaszählern, das Ausblenden exakter Duplikate und kleinerer Fassungen und Vorschläge zum Aussortieren von Screenshots und unscharfen Bildern funktionieren. Benutzer, Speicherorte und Läufe lassen sich in der App verwalten. Wer möchte, gibt KI-Programmen im Heimnetz lesenden Zugang über [MCP](docs/raspberry-pi.md#ki-programme-anbinden-mcp). Picstead liest die Originale nur und verändert sie nicht.
 
 ## Ausprobieren
 
@@ -22,7 +22,7 @@ uv run picstead --config ../data/test/config.toml serve
 
 Danach läuft die App unter <http://127.0.0.1:8420>. `anna` sieht beide Bereiche des Testordners, `ben` nur den gemeinsamen.
 
-Die Suche nach Personen braucht zusätzlich `uv sync --extra models`, `enabled = true` im Abschnitt `[faces]` der Konfiguration und einmal `picstead models`. Für die Suche nach Bildinhalten gilt dasselbe mit dem Abschnitt `[contents]`.
+Die Suche nach Personen braucht zusätzlich `uv sync --extra models`, `enabled = true` im Abschnitt `[faces]` der Konfiguration und einmal `picstead models`. Für die Suche nach Bildinhalten gilt dasselbe mit dem Abschnitt `[contents]`, für das Ablesen von Zählern zusätzlich mit `[meters]`.
 
 Für Tempomessungen lassen sich mehr und größere Bilder erzeugen, zum Beispiel mit `--count 1000 --size 4032`.
 
@@ -39,7 +39,7 @@ Der Dienst ist nur auf dem eigenen Gerät erreichbar. Für andere Geräte im Hei
 | `picstead run` | Alle Bereiche einmal einlesen. Mit `--max-minutes 120` hört der Lauf rechtzeitig auf und macht beim nächsten Mal weiter. |
 | `picstead serve` | Den Dienst starten |
 | `picstead assist` | Auf einem schnelleren Rechner die aufwendigen Schritte vorab erledigen, siehe [Anleitung](docs/raspberry-pi.md#aufwendige-schritte-auslagern) |
-| `picstead models` | Die Modelle für die Suche nach Personen und Bildinhalten laden, siehe [Anleitung](docs/raspberry-pi.md#personen-und-bildinhalte-finden) |
+| `picstead models` | Die Modelle für die Suche nach Personen und Bildinhalten und für Zählerstände laden, siehe [Anleitung](docs/raspberry-pi.md#personen-und-bildinhalte-finden) |
 | `picstead user add NAME` | Konto anlegen, ebenso `list`, `password`, `remove` und `admin`, das die Verwaltung in der App erlaubt |
 | `picstead testdata ORDNER` | Künstliche Testbilder erzeugen |
 

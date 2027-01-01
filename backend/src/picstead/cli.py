@@ -129,13 +129,14 @@ def _assist(options: argparse.Namespace) -> int:
 
 
 def _models(options: argparse.Namespace) -> int:
-    from picstead.nightly import contents, faces
+    from picstead.nightly import contents, faces, meters
     from picstead.nightly.models import ModelError, download
 
     config = load_config(options.config)
     needed = [
         *(faces.MODELS if config.faces else ()),
         *([contents.MODEL] if config.contents else ()),
+        *(meters.MODELS if config.meters else ()),
     ]
     if not needed:
         return _fail("First set enabled = true in [faces] or [contents] of the configuration")
