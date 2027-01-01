@@ -17,6 +17,7 @@ import pytest
 from picstead.config import ConfigError, Imports, parse_config
 from picstead.library import DATABASE
 from picstead.nightly import import_check, importing, moving, scan, takeout
+from picstead.nightly.analyzer import Facts
 from picstead.nightly.moving import NotNowError
 from picstead.nightly.run import run
 from picstead.run_status import IMPORT_REQUESTS
@@ -435,6 +436,8 @@ def test_configuration(tmp_path: Path) -> None:
 def test_live_photos_stay_together(trial: ImportTrial, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("picstead.nightly.videos.available", lambda: True)
     monkeypatch.setattr("picstead.nightly.videos.duration", lambda *_: 2.5)
+    monkeypatch.setattr("picstead.nightly.videos.analyze", lambda *_: Facts(duration=2.5))
+    monkeypatch.setattr("picstead.nightly.videos.tags", lambda *_: [])
     monkeypatch.setattr("picstead.nightly.videos.convert_all", lambda *_: None)
     for name in ("known", "new"):
         (trial.export / YEAR / f"{name}.mp4").write_bytes(name.encode())
