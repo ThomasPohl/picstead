@@ -1,6 +1,6 @@
 /** What people changed by hand. Shown at once, while the service still saves it. */
 
-import { type AlbumChange, ApiError, type CaptionRequest, type CameraOwner, type CameraRequest, type DateRequest, type Edit, type EditField, MOST_PHOTOS, type MeterEntry, type MeterRequest, type PeopleRequest, type PhotographerRequest, type PlaceRequest, type TakenSource, api } from "./api";
+import { type AlbumChange, ApiError, type CaptionRequest, type CameraOwner, type CameraRequest, type DateRequest, type Edit, type EditField, MOST_PHOTOS, type MeterEntry, type MeterRequest, type NewPlace, type PeopleRequest, type PhotographerRequest, type PlaceRequest, type TakenSource, api } from "./api";
 
 export const UNCHANGED: Edit = { favorite: 0, rotation: 0 };
 const ATTEMPTS = 3;
@@ -127,14 +127,16 @@ export class Edits {
   }
 
   /** Sets the town of photos, null removes it. Returns how to take it back. */
-  async changePlace(photos: string[], town: number | null): Promise<() => Promise<void>> {
+  async changePlace(photos: string[], place: number | NewPlace | null): Promise<() => Promise<void>> {
     const done: string[] = [];
     const save = (body: PlaceRequest) =>
       this.enqueue(async (id) => {
         await api.changePlace({ id, ...body });
         done.push(id);
       });
-    for (const part of chunks(photos)) await save({ photos: part, town });
+    for (const part of chunks(photos)) {
+      await save(place && typeof place === "object" ? { photos: part, new: place } : { photos: part, town: place });
+    }
     return async () => {
       for (const id of [...done].reverse()) await save({ undo: id });
     };

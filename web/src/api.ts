@@ -196,7 +196,12 @@ export interface Town {
   near: string | null;
 }
 
-export type PlaceRequest = { photos: string[]; town: number | null } | { undo: string };
+/** A place that the list of towns does not know */
+export type NewPlace = { name: string } & ({ near: number } | { latitude: number; longitude: number });
+export type PlaceRequest =
+  | { photos: string[]; town: number | null }
+  | { photos: string[]; new: NewPlace }
+  | { undo: string };
 /** null shows the caption of the file again. */
 export type CaptionRequest = { photo: string; text: string | null } | { undo: string };
 /** An entry of null says that the photo shows no meter. */

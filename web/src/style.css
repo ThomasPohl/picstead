@@ -2019,3 +2019,8 @@ a.primary {
 .sorting .check {
   margin-bottom: 12px;
 }
+
+dialog ul + .choices,
+dialog label + .dim {
+  margin-top: 12px;
+}

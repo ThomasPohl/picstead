@@ -3,6 +3,7 @@
 The nightly run writes it once, see nightly/places.py.
 """
 
+import math
 import sqlite3
 from collections.abc import Iterable
 from contextlib import closing
@@ -92,7 +93,24 @@ def get(folder: Path, number: int) -> sqlite3.Row | None:
         return None
 
 
+def closest(folder: Path, latitude: float, longitude: float) -> sqlite3.Row | None:
+    """The closest town, if there is one within about 200 km"""
+    width = max(0.05, math.cos(math.radians(latitude)))
+    try:
+        with closing(_open(folder)) as connection:
+            row: sqlite3.Row | None = connection.execute(
+                f"""SELECT {COLUMNS} FROM town
+                WHERE latitude BETWEEN ? - 2 AND ? + 2 AND abs(longitude - ?) < 2 / ?
+                ORDER BY pow2(latitude - ?) + pow2((longitude - ?) * ?) LIMIT 1""",  # noqa: S608
+                (latitude, latitude, longitude, width, latitude, longitude, width),
+            ).fetchone()
+            return row
+    except sqlite3.OperationalError:
+        return None
+
+
 def _open(folder: Path) -> sqlite3.Connection:
     connection = sqlite3.connect(f"{(folder / DATABASE).as_uri()}?mode=ro", uri=True)
     connection.row_factory = sqlite3.Row
+    connection.create_function("pow2", 1, lambda value: value * value, deterministic=True)
     return connection

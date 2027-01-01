@@ -195,17 +195,44 @@ class PhotographerChange(BaseModel):
         return self
 
 
+class NewPlace(BaseModel):
+    """A place that the list of towns does not know, next to a town or at a position"""
+
+    name: str = Field(max_length=100)
+    near: int | None = Field(None, ge=1, lt=1 << 40)
+    latitude: float | None = Field(None, ge=-90, le=90)
+    longitude: float | None = Field(None, ge=-180, le=180)
+
+    @field_validator("name")
+    @classmethod
+    def clean(cls, name: str) -> str:
+        if not (name := clean_name(name)):
+            raise ValueError("A name is needed")
+        return name
+
+    @model_validator(mode="after")
+    def complete(self) -> Self:
+        if (self.latitude is None) != (self.longitude is None):
+            raise ValueError("A position has two parts")
+        if (self.near is None) == (self.latitude is None):
+            raise ValueError("Exactly one way is needed")
+        return self
+
+
 class PlaceChange(BaseModel):
-    """Either a town for photos, or None to remove it, or the number of a change to undo"""
+    """A town or a new place for photos, None to remove it, or the number of a change to undo"""
 
     id: str = Field(pattern=r"^[0-9a-f]{32}$")
     photos: list[Annotated[str, Field(max_length=64)]] = Field([], max_length=MAX_PHOTOS)
     town: int | None = Field(None, ge=1, lt=1 << 62)
+    new: NewPlace | None = None
     undo: str | None = Field(None, pattern=r"^[0-9a-f]{32}$")
 
     @model_validator(mode="after")
     def complete(self) -> Self:
         if bool(self.photos) == bool(self.undo) or (self.undo and self.town):
+            raise ValueError("Exactly one way is needed")
+        if self.new and (self.undo or self.town):
             raise ValueError("Exactly one way is needed")
         return self
 
@@ -1167,9 +1194,22 @@ def create_app(config: Config) -> FastAPI:
 
     @app.get("/api/towns")
     def find_towns(
-        current: SignedIn, q: Annotated[str, Query(max_length=100)] = ""
+        current: SignedIn, snapshot: Library, q: Annotated[str, Query(max_length=100)] = ""
     ) -> list[dict[str, Any]]:
-        return towns.find(config.library_dir, q)
+        made = locations.find_own(snapshot, area_ids(current), q) if snapshot else []
+        return [*made, *towns.find(config.library_dir, q)]
+
+    def new_place(log: sqlite3.Connection, new: NewPlace) -> int:
+        if new.latitude is not None and new.longitude is not None:
+            spot = new.latitude, new.longitude
+            # Far out at sea there is no town, and no country either.
+            town = towns.closest(config.library_dir, *spot)
+        else:
+            town = towns.get(config.library_dir, new.near or 0)
+            if town is None:
+                raise HTTPException(404, "Unknown town")
+            spot = town["latitude"], town["longitude"]
+        return locations.create(log, new.name, town["country"] if town else "", *spot)
 
     @app.post("/api/places", status_code=204)
     def change_place(
@@ -1188,9 +1228,15 @@ def create_app(config: Config) -> FastAPI:
             locations.undo(log, id=body.id, user=current.user, photos=photos, change=body.undo)
             return
         photos = known_photos(snapshot, current, body.photos)
-        town = towns.get(config.library_dir, body.town) if body.town else None
-        if body.town and town is None:
-            raise HTTPException(404, "Unknown town")
+        town: sqlite3.Row | int | None = None
+        if body.new:
+            town = new_place(log, body.new)
+        elif body.town in {row["id"] for row in locations.own(snapshot, area_ids(current))}:
+            town = body.town
+        elif body.town:
+            town = towns.get(config.library_dir, body.town)
+            if town is None:
+                raise HTTPException(404, "Unknown town")
         locations.set_all(log, id=body.id, user=current.user, photos=photos, town=town)
 
     @app.post("/api/areas")

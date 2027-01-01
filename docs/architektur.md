@@ -131,6 +131,8 @@ Eine Schätzung ist in der App als „vermutlich“ gekennzeichnet, erscheint ni
 
 Zur Auswahl stehen alle 235.000 Orte aus GeoNames. Der Lauf schreibt sie einmal nach `towns.db`, damit der Dienst die Ortsdaten nicht laden muss. Haben mehrere Orte eines Landes denselben Namen, nennt die App eine große Stadt in der Nähe. Die Sicherung der Handangaben enthält die verwendeten Orte selbst.
 
+GeoNames kennt dort nur Orte ab 500 Einwohnern, und auch einige größere Gemeinden fehlen. Solche Orte lassen sich neu anlegen, mit einem Nachbarort oder Koordinaten für die Karte. Andere Personen sehen einen eigenen Ort nur, wenn er zu einem Bild gehört, das sie sehen dürfen.
+
 ## Verwaltung
 
 Die Routen stehen in `service/admin.py`, die Seite in `web/src/admin-page.tsx`.
