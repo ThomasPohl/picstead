@@ -249,6 +249,16 @@ MIGRATIONS = (
         sure INTEGER NOT NULL
     ) WITHOUT ROWID
     """,
+    """
+    -- Texts in the files, see nightly/captions.py. One row for each file somebody looked into.
+    CREATE TABLE caption (
+        sha256 TEXT PRIMARY KEY,
+        version INTEGER NOT NULL,
+        text TEXT,
+        -- Like place.search, also with keywords
+        search TEXT NOT NULL
+    ) WITHOUT ROWID
+    """,
 )
 
 

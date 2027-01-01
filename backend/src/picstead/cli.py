@@ -1,7 +1,10 @@
-"""Command line: `picstead serve`, `run`, `assist`, `models`, `user`, `restore` and `testdata`."""
+"""Command line: `picstead serve`, `run`, `assist`, `models`, `user`, `restore`, `compare`
+and `testdata`."""
 
 import argparse
+import csv
 import getpass
+import io
 import logging
 import os
 import sys
@@ -43,6 +46,12 @@ def _parser() -> argparse.ArgumentParser:
     restore = commands.add_parser("restore", help="put a copy of the change log back in place")
     restore.add_argument("copy", type=Path, help="file such as changes-2027-08-14.db")
 
+    compare = commands.add_parser(
+        "compare", help="show what an import of a folder would bring, without changing anything"
+    )
+    compare.add_argument("folder", type=Path, help="for example an unpacked export from a cloud")
+    compare.add_argument("--csv", action="store_true", help="print a table with all files")
+
     testdata = commands.add_parser("testdata", help="create a folder with artificial photos")
     testdata.add_argument("folder", type=Path, help="new or empty folder")
     testdata.add_argument("--count", type=int, default=200, help="number of ordinary photos")
@@ -70,6 +79,8 @@ def main(arguments: list[str] | None = None) -> int:
                 return _user(options)
             case "restore":
                 return _restore(options)
+            case "compare":
+                return _compare(options)
             case _:
                 return _testdata(options)
     except (ConfigError, DatabaseError) as error:
@@ -197,6 +208,32 @@ def _restore(options: argparse.Namespace) -> int:
     print(f"Restored the entries of {photos} photos.")
     if unknown:
         print(f"{unknown} of them are not in the index. If they appear later, restore again.")
+    return 0
+
+
+def _compare(options: argparse.Namespace) -> int:
+    from picstead.nightly.import_preview import PreviewError, compare, summary
+
+    config = load_config(options.config)
+    if sys.platform != "win32":
+        os.nice(10)
+    checked = []
+    table = None
+    if options.csv:
+        # With the mark, spreadsheet programs recognize the encoding.
+        if isinstance(sys.stdout, io.TextIOWrapper):
+            sys.stdout.reconfigure(encoding="utf-8", newline="")
+        print("\ufeff", end="")
+        table = csv.writer(sys.stdout, delimiter=";")
+        table.writerow(("file", "bytes", "result", "same as"))
+    try:
+        for one in compare(config, options.folder):
+            checked.append(one)
+            if table:
+                table.writerow((one.path, one.size, one.result, one.same_as))
+    except PreviewError as error:
+        return _fail(error)
+    print(summary(checked), file=sys.stderr if table else sys.stdout)
     return 0
 
 

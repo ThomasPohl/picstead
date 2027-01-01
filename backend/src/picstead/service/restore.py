@@ -37,6 +37,8 @@ _TABLES = (
     "photo_area",
     "reading_change",
     "photo_reading",
+    "caption_change",
+    "photo_caption",
 )
 
 
@@ -107,6 +109,8 @@ def _renumber(log: sqlite3.Connection, snapshot: sqlite3.Connection) -> tuple[in
             SELECT photo, area, path, sha256, made_at FROM area_change
             UNION ALL
             SELECT photo, area, path, sha256, made_at FROM reading_change
+            UNION ALL
+            SELECT photo, area, path, sha256, made_at FROM caption_change
             ORDER BY made_at"""
         )
     }

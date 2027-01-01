@@ -1,6 +1,6 @@
 /** What people changed by hand. Shown at once, while the service still saves it. */
 
-import { type AlbumChange, ApiError, type CameraOwner, type CameraRequest, type DateRequest, type Edit, type EditField, MOST_PHOTOS, type MeterEntry, type MeterRequest, type PeopleRequest, type PhotographerRequest, type PlaceRequest, type TakenSource, api } from "./api";
+import { type AlbumChange, ApiError, type CaptionRequest, type CameraOwner, type CameraRequest, type DateRequest, type Edit, type EditField, MOST_PHOTOS, type MeterEntry, type MeterRequest, type PeopleRequest, type PhotographerRequest, type PlaceRequest, type TakenSource, api } from "./api";
 
 export const UNCHANGED: Edit = { favorite: 0, rotation: 0 };
 const ATTEMPTS = 3;
@@ -175,6 +175,18 @@ export class Edits {
     return () => save({ undo: done });
   }
 
+  /** Writes a caption, null removes it. Returns how to take it back. */
+  async changeCaption(photo: string, text: string | null): Promise<() => Promise<void>> {
+    let done = "";
+    const save = (body: CaptionRequest) =>
+      this.enqueue(async (id) => {
+        await api.changeCaption({ id, ...body });
+        done = id;
+      });
+    await save({ photo, text });
+    return () => save({ undo: done });
+  }
+
   /** Enters what a photo of a meter shows. Returns how to take it back. */
   async changeMeter(photo: string, entry: MeterEntry | null): Promise<() => Promise<void>> {
     let done = "";
@@ -197,7 +209,7 @@ export class Edits {
   /** Changes when photos were taken. If it fails, some of them may have changed. */
   async changeDates(
     photos: string[],
-    change: { value: string } | { source: TakenSource } | { reset: true },
+    change: { value: string } | { source: TakenSource } | { shift: number } | { reset: true },
   ): Promise<{ changed: number; undo: () => Promise<void> }> {
     const done: string[] = [];
     let changed = 0;

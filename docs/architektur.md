@@ -56,6 +56,15 @@ Der Dienst stellt die Pakete beim Abruf zusammen. Die Version ergibt sich aus de
 
 Die App zeichnet nur die sichtbaren Bilder und bricht Abrufe ab, die nach einem Sprung nicht mehr gebraucht werden.
 
+## Ohne Verbindung
+
+Ein Service Worker hält die App und den letzten Stand auf dem Gerät, siehe `web/src/offline.ts`. Ohne VPN oder bei ausgeschaltetem Pi öffnet sich so die Zeitachse mit allem, was das Gerät schon geladen hatte.
+
+- **Der Dienst geht vor.** Der gespeicherte Stand erscheint nur, wenn der Dienst nicht oder erst nach vier Sekunden antwortet. Die App sagt das und versucht es alle 20 Sekunden erneut.
+- **Gespeichert sind** die App selbst, die Übersicht, geöffnete Jahre und Favoriten. Kacheln und Vorschauen kommen aus dem Zwischenspeicher des Browsers. Suche, Alben und Änderungen brauchen eine Verbindung.
+- **Beim Abmelden verschwindet der Stand vom Gerät,** ebenso, sobald der Dienst eine Anmeldung ablehnt. Ein verlorenes Gerät, das nie wieder eine Verbindung bekommt, behält ihn. Davor schützt nur die Gerätesperre.
+- **Nach einem Update** lädt die App sich und den Stand neu, damit beides zusammenpasst.
+
 ## Großansicht
 
 `/api/photos/{nummer}/preview` liefert die große Vorschau. Der Browser fragt jedes Mal nach, ob sie noch gilt, und lädt sie nur bei einer Änderung neu.
@@ -194,6 +203,12 @@ Ist `storage.log_copy` gesetzt, kopiert der Dienst die Datei höchstens einmal j
 - Jede Person kann nur zwischen ihren eigenen Bereichen wechseln und nur eigene Wechsel rückgängig machen.
 - **Grenze:** Im Ordner auf dem Datenspeicher ist die Datei weiter zu sehen, ebenso ihr Name in Meldungen des Laufs.
 
+## Beschreibungen
+
+- **Aus der Datei:** `nightly/captions.py` wählt aus den Metadaten Titel, Beschreibung und Stichwörter. Texte, die nur die Kamera nennen, etwa „SONY DSC“, zählen nicht.
+- **Von Hand:** `/api/captions` schreibt einen eigenen Text, siehe `service/captions.py`. Er ersetzt den aus der Datei in der Anzeige und gilt auch für Kopien im selben Bereich. Die Suche kennt beide.
+- **Dateinamen:** Die Suche findet „IMG_1234“ oder „IMG_1234.jpg“, auch nur die Nummer, sofern sie kein Jahr ist.
+
 ## Schlagwörter
 
 `/api/tags` gibt bis zu 500 Bildern ein Schlagwort oder nimmt es weg, siehe `service/tags.py`. Die Antwort nennt nur die Bilder, bei denen sich wirklich etwas geändert hat. So nimmt „Rückgängig“ niemandem ein älteres Schlagwort weg.
@@ -270,6 +285,7 @@ Auch das ist ausgeschaltet, bis `[meters]` es einschaltet. Es braucht `[contents
 - **Protokoll** ist `taken_change`, der aktuelle Stand steht in `taken`. Rückgängig nennt die Kennung der früheren Änderung, und jedes Bild bekommt zurück, was vorher galt.
 - **Die Sichten `dated` und `visible` setzen das Datum ein.** Deshalb gilt es sofort in Zeitachse, Suche, Alben und Rückblicken. Stapel und Live Photos bildet der nächtliche Lauf weiter aus den Angaben der Dateien.
 - Bilder mit gleichem Datum ohne Uhrzeit stehen in der Reihenfolge ihrer Dateinamen.
+- **Verschieben** ändert alle gewählten Aufnahmen um dieselbe Zeit, etwa wenn die Uhr der Kamera falsch ging. Aufnahmen ohne Uhrzeit bleiben, wie sie sind.
 
 ## Duplikate und Papierkorb
 
@@ -289,6 +305,10 @@ Auch das ist ausgeschaltet, bis `[meters]` es einschaltet. Es braucht `[contents
 - **Ergebnisse bleiben gespeichert** (`comparison`), damit der Lauf nur neue Bilder vergleicht, höchstens 10 Minuten pro Nacht.
 - **Vergleichen** zeigt zwei Fassungen nebeneinander (`compare.tsx`). Zoomen und Verschieben gelten für beide. Das geht auch mit zwei ausgewählten Bildern.
 - Die App schlägt vor, die Fassung mit den meisten Bildpunkten zu behalten. `distinct` hält fest, dass jemand auch die anderen behalten will.
+
+## Vergleich mit einem fremden Ordner
+
+`picstead compare`, siehe `nightly/import_preview.py`, sagt vor einem Import, welche Bilder neu, doppelt oder besser als im Bestand sind. Es nutzt dieselben Regeln wie die Suche nach anderen Fassungen, liest nur und speichert nichts.
 
 ## Aussortieren
 

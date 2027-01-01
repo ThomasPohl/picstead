@@ -8,12 +8,13 @@ months of that year.
 import re
 import sqlite3
 from collections.abc import Sequence
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from picstead.database import transaction
 
 _FORMAT = re.compile(r"(\d{4})-(\d\d)(?:-(\d\d)(?:T(\d\d:\d\d)(:\d\d)?)?)?")
 _OLDEST = 1800
+_WITH_TIME = len("2005-08-14T15:30:00")
 
 
 def clean(value: str) -> str:
@@ -61,6 +62,29 @@ def use_source(
         ).fetchone()
         if claim:
             found.append((photo, claim["value"]))
+    return _store(log, id, user, found)
+
+
+def shift(
+    log: sqlite3.Connection,
+    snapshot: sqlite3.Connection,
+    *,
+    id: str,
+    user: str,
+    photos: Sequence[sqlite3.Row],
+    minutes: int,
+) -> int:
+    """For a camera whose clock was wrong. Photos without a time of day stay as they are."""
+    found = []
+    for photo in photos:
+        row = snapshot.execute("SELECT taken_at FROM dated WHERE id = ?", (photo["id"],)).fetchone()
+        if row is None or len(row["taken_at"]) != _WITH_TIME:
+            continue
+        try:
+            moved = datetime.fromisoformat(row["taken_at"]) + timedelta(minutes=minutes)
+            found.append((photo, clean(moved.isoformat(timespec="seconds"))))
+        except (ValueError, OverflowError):
+            continue  # would be before the first cameras, or in the future
     return _store(log, id, user, found)
 
 

@@ -1,7 +1,7 @@
 import { createPortal } from "preact/compat";
 import { useState } from "preact/hooks";
 import { type Photo, type TakenSource, api } from "./api";
-import { type DateParts, dateOf, partsOf } from "./dates";
+import { type DateParts, dateOf, minutesBetween, partsOf, shiftText } from "./dates";
 import { useEdits } from "./edits-hook";
 import { count, errorText, monthNames, takenAt } from "./format";
 import { useNotify } from "./notify";
@@ -19,6 +19,8 @@ const DAYS = Array.from({ length: 31 }, (_, index) => String(index + 1));
 export type DateChange =
   | { value: string }
   | { source: TakenSource }
+  /** In minutes */
+  | { shift: number }
   /** The file decides again. */
   | { reset: true };
 
@@ -34,11 +36,20 @@ export function useDateChange(onChanged: () => void) {
       if (changed) {
         const what = count(changed, "Aufnahme", "Aufnahmen");
         const text =
-          "value" in change ? `${what} mit Datum ${takenAt(change.value)}.` : `Datum von ${what} geändert.`;
+          "value" in change
+            ? `${what} mit Datum ${takenAt(change.value)}.`
+            : "shift" in change
+              ? `${what}: ${shiftText(change.shift)}.`
+              : `Datum von ${what} geändert.`;
         notify({ text, undo: () => void back() });
         onChanged();
       } else {
-        notify({ text: "Dort steht bei diesen Bildern kein Datum." });
+        notify({
+          text:
+            "shift" in change
+              ? "Das ergibt bei keiner dieser Aufnahmen ein mögliches Datum."
+              : "Dort steht bei diesen Bildern kein Datum.",
+        });
       }
       return changed > 0;
     } catch (error) {
@@ -138,6 +149,7 @@ export function DateDialog({ photos, sources, onChange, onClose }: Props) {
               </button>
             ))}
           </p>
+          <ShiftForm photos={photos} busy={busy} onShift={(shift) => void save({ shift })} />
         </>
       )}
       <p class="choices">
@@ -147,6 +159,47 @@ export function DateDialog({ photos, sources, onChange, onClose }: Props) {
       </p>
     </Dialog>,
     document.body,
+  );
+}
+
+/** For a camera with a wrong clock: the right time of one photo moves all of them. */
+function ShiftForm({
+  photos,
+  busy,
+  onShift,
+}: { photos: Photo[]; busy: boolean; onShift: (minutes: number) => void }) {
+  const first = photos
+    .map(([, takenAt]) => takenAt)
+    .filter((value) => value.includes("T"))
+    .sort()[0];
+  const [right, setRight] = useState(first?.slice(0, 16) ?? "");
+  if (!first) return null;
+  const minutes = minutesBetween(first, right);
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (minutes) onShift(minutes);
+      }}
+    >
+      <h3>Oder Uhrzeit verschieben</h3>
+      <p class="dim">
+        Falls die Uhr der Kamera falsch ging. Die früheste Aufnahme hat {takenAt(first)}.
+      </p>
+      <label>
+        Richtig wäre
+        <input
+          type="datetime-local"
+          value={right}
+          onInput={(event) => setRight(event.currentTarget.value)}
+        />
+      </label>
+      <p class="choices">
+        <button type="submit" disabled={busy || !minutes}>
+          {minutes ? `Alle ${shiftText(minutes)}` : "Verschieben"}
+        </button>
+      </p>
+    </form>
   );
 }
 

@@ -24,6 +24,7 @@ from picstead.service import (
     ai_access,
     albums,
     area_changes,
+    captions,
     changes,
     duplicates,
     highlights,
@@ -266,6 +267,26 @@ class ThemeChange(BaseModel):
     hidden: bool
 
 
+class CaptionChange(BaseModel):
+    """Either a caption for a photo, or None to remove it, or the number of a change to undo"""
+
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    photo: str | None = Field(None, max_length=64)
+    text: str | None = Field(None, max_length=captions.MAX_LENGTH)
+    undo: str | None = Field(None, pattern=r"^[0-9a-f]{32}$")
+
+    @field_validator("text")
+    @classmethod
+    def clean(cls, text: str | None) -> str | None:
+        return captions.clean(text or "") or None
+
+    @model_validator(mode="after")
+    def complete(self) -> Self:
+        if bool(self.photo) == bool(self.undo) or (self.undo and self.text):
+            raise ValueError("Exactly one way is needed")
+        return self
+
+
 class MeterEntry(BaseModel):
     kind: meters.Kind
     value: str = Field(pattern=r"^\d{1,9}(\.\d{1,3})?$")
@@ -300,12 +321,14 @@ class MeterChange(BaseModel):
 
 
 class DateChange(BaseModel):
-    """Exactly one of the four ways to change the date of photos."""
+    """Exactly one of the five ways to change the date of photos."""
 
     id: str = Field(pattern=r"^[0-9a-f]{32}$")
     photos: list[Annotated[str, Field(max_length=64)]] = Field([], max_length=MAX_PHOTOS)
     value: str | None = None
     source: Literal["exif", "video", "filename", "container", "folder", "file"] | None = None
+    # Later by this many minutes, or earlier if negative. 150 years are more than enough.
+    shift: int | None = Field(None, ge=-80_000_000, le=80_000_000)
     # The file decides again.
     reset: Literal[True] | None = None
     # Number of an earlier change. It names the photos.
@@ -318,7 +341,8 @@ class DateChange(BaseModel):
 
     @model_validator(mode="after")
     def complete(self) -> Self:
-        if sum(way is not None for way in (self.value, self.source, self.reset, self.undo)) != 1:
+        ways = (self.value, self.source, self.shift, self.reset, self.undo)
+        if sum(way is not None for way in ways) != 1:
             raise ValueError("Exactly one way is needed")
         if bool(self.photos) == bool(self.undo):
             raise ValueError("Photos do not fit to this change")
@@ -685,6 +709,25 @@ def create_app(config: Config) -> FastAPI:
             **highlights.describe(source, theme),
         }
 
+    @app.post("/api/captions", status_code=204)
+    def change_caption(
+        body: CaptionChange,
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> None:
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        ids = area_ids(current)
+        if body.undo:
+            # A run may have removed some of them meanwhile.
+            photos = changes.find_photos(snapshot, ids, captions.changed_by(log, body.undo))
+            captions.undo(log, id=body.id, user=current.user, photos=photos, change=body.undo)
+            return
+        chosen = known_photos(snapshot, current, [body.photo or ""])
+        photos = changes.find_photos(snapshot, ids, area_changes.with_copies(snapshot, chosen))
+        captions.write(log, id=body.id, user=current.user, photos=photos, text=body.text)
+
     @app.get("/api/meters")
     def meter_readings(current: SignedIn, snapshot: Library) -> dict[str, Any]:
         if snapshot is None:
@@ -903,6 +946,10 @@ def create_app(config: Config) -> FastAPI:
             "trash": duplicates.trash(snapshot, ids),
             "review": review.counts(snapshot, ids),
         }
+
+    @app.get("/api/gaps")
+    def gaps(current: SignedIn, snapshot: Library) -> list[dict[str, Any]]:
+        return review.gaps(snapshot, area_ids(current)) if snapshot else []
 
     @app.get("/api/review/{kind}")
     def suggested(kind: review.Kind, current: SignedIn, snapshot: Library) -> dict[str, Any]:
@@ -1152,6 +1199,10 @@ def create_app(config: Config) -> FastAPI:
         if body.source:
             changed = taken.use_source(
                 log, snapshot, id=body.id, user=current.user, photos=photos, source=body.source
+            )
+        elif body.shift is not None:
+            changed = taken.shift(
+                log, snapshot, id=body.id, user=current.user, photos=photos, minutes=body.shift
             )
         else:
             changed = taken.set_all(

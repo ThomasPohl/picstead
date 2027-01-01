@@ -11,7 +11,7 @@ from typing import Any
 
 from picstead.config import Area
 from picstead.previews import PreviewStore
-from picstead.service import albums, tags
+from picstead.service import albums, captions, tags
 
 _IMAGE_TYPES = {
     ".jpg": "image/jpeg",
@@ -134,6 +134,7 @@ def describe(
                 "SELECT word FROM content WHERE photo = ? ORDER BY word", (photo,)
             )
         ],
+        "caption": captions.of_photo(snapshot, photo),
         "claims": [*by_hand, *(dict(claim) for claim in claims)],
     }
 

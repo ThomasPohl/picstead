@@ -1,3 +1,5 @@
+import { STORED, forget } from "./stored";
+
 /** Typed access to the Picstead service. */
 
 export interface Overview {
@@ -28,6 +30,8 @@ export interface Overview {
    * null until the first nightly run has finished. The id changes whenever photos appear or
    * disappear, also through the trash.
    */
+  /** When this was loaded, if it comes from the device because the service cannot be reached */
+  stored: string | null;
   run: { id: string; finished_at: string; state: "ok" | "partial" | "failed" } | null;
 }
 
@@ -193,6 +197,8 @@ export interface Town {
 }
 
 export type PlaceRequest = { photos: string[]; town: number | null } | { undo: string };
+/** null shows the caption of the file again. */
+export type CaptionRequest = { photo: string; text: string | null } | { undo: string };
 /** An entry of null says that the photo shows no meter. */
 export type MeterRequest = { photo: string; entry: MeterEntry | null } | { undo: string };
 export type PhotographerRequest = { photos: string[]; name: string | null } | { undo: string };
@@ -206,6 +212,8 @@ export type DateRequest =
   /** "2005-08-14T15:30:00" or less precise. "2005-00" is the year alone. */
   | { photos: string[]; value: string }
   | { photos: string[]; source: TakenSource }
+  /** Later by this many minutes. Photos without a time stay as they are. */
+  | { photos: string[]; shift: number }
   | { photos: string[]; reset: true }
   /** The number of an earlier request */
   | { undo: string };
@@ -279,6 +287,8 @@ export interface Info {
   }[];
   /** Entered for this photo, for the camera, or named in the file */
   photographer: { name: string; source: "hand" | "camera" | "exif" } | null;
+  /** What somebody wrote about the photo, here or in the file */
+  caption: { text: string; hand: boolean } | null;
   /** What the photo shows if it is one of a meter */
   reading: Reading | null;
   /** Whether the nightly run reads meters */
@@ -286,6 +296,21 @@ export interface Info {
   claims: Claim[];
   /** Section, name and value of everything in the file. null if nobody has looked yet */
   metadata: [section: string, name: string, value: string][] | null;
+}
+
+/** Numbers of photos in an area for which something is missing */
+export interface Gaps {
+  id: string;
+  total: number;
+  undated: number;
+  placeless: number;
+  /** The place is a guess from other photos. */
+  guessed: number;
+  /** Different sources name different dates. */
+  conflicts: number;
+  /** Identical files, without the first one of each */
+  copies: number;
+  unreadable: number;
 }
 
 export type MeterKind = "power" | "gas" | "water";
@@ -503,11 +528,16 @@ export function originalUrl([id]: Photo): string {
 export const api = {
   signIn: async (name: string, password: string): Promise<void> => {
     await request("POST", "session", { body: { name, password } });
+    await forget();
   },
   signOut: async (): Promise<void> => {
     await request("DELETE", "session");
+    await forget();
   },
-  overview: async (): Promise<Overview> => (await request("GET", "overview")).json(),
+  overview: async (): Promise<Overview> => {
+    const answer = await request("GET", "overview");
+    return { ...(await answer.json()), stored: answer.headers.get(STORED) };
+  },
   year: async (year: string, signal: AbortSignal): Promise<Year> =>
     (await request("GET", `years/${year}`, { signal })).json(),
   pack: async (
@@ -595,6 +625,10 @@ export const api = {
     (await (await request("POST", "areas", { body: change })).json()).changed,
   changePlace: async (change: { id: string } & PlaceRequest): Promise<void> => {
     await request("POST", "places", { body: change });
+  },
+  gaps: async (): Promise<Gaps[]> => (await request("GET", "gaps")).json(),
+  changeCaption: async (change: { id: string } & CaptionRequest): Promise<void> => {
+    await request("POST", "captions", { body: change });
   },
   meters: async (): Promise<Meters> => (await request("GET", "meters")).json(),
   changeMeter: async (change: { id: string } & MeterRequest): Promise<void> => {

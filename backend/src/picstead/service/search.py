@@ -1,4 +1,4 @@
-"""Search by date, place, folder name, tag and person.
+"""Search by date, place, folder name, file name, tag, caption and person.
 
 Every word has to match, but a word may be several things at once: "Mai" is a
 month and the start of "Mainz", and "Sommer" is a season and part of "Sommerfest".
@@ -37,6 +37,11 @@ _ISO = re.compile(r"\b((?:19|20)\d\d)-(\d\d)(?:-(\d\d))?\b")
 _DAY_MONTH = re.compile(r"\b(\d{1,2})\.\s?(\d{1,2})\.(?:\s?((?:19|20)\d\d))?(?!\d)")
 _MONTH_YEAR = re.compile(r"\b(\d{1,2})[./]((?:19|20)\d\d)\b")
 _DAY_NAME = re.compile(r"\b(\d{1,2})\.\s*([a-z]{3,})")
+
+# "IMG_1234.JPG" or "dsc01234". Could also be a folder such as "Sommer2027".
+_FILE = re.compile(r"(?<![\w-])(?=[\w-]*[a-z_])([\w-]*\d{3,}[\w-]*)(\.[a-z0-9]{3,4})?(?![\w-])")
+# The part of a path after the last slash
+_NAME = "lower(replace(path, rtrim(path, replace(path, '/', '')), ''))"
 
 # Position of each photo. A town entered by hand counts more than the file.
 SPOTS = """SELECT photo.id, coalesce(town.latitude, file.latitude) AS latitude,
@@ -205,6 +210,14 @@ def parse(query: str, people: Callable[[str], Sequence[str]] | None = None) -> l
     take(_DAY_MONTH, lambda day, month, year: _date(year, month, day))
     take(_MONTH_YEAR, lambda month, year: _date(year, month, None))
     take(_DAY_NAME, _day_and_name)
+
+    def file(name: str, ending: str | None) -> Condition:
+        whole = [_word(word, people(word) if people else ()) for word in fold(name).split()]
+        sql = " AND ".join(sql for sql, _ in whole)
+        values = [value for _, values in whole for value in values]
+        return f"(instr({_NAME}, ?) > 0 OR ({sql}))", [name + (ending or ""), *values]
+
+    take(_FILE, file)
     words = fold(text).split()
     useful = [word for word in words if word not in _IGNORED]
     # "Die" is also a town in France.
@@ -268,11 +281,16 @@ def _word(word: str, photos: Sequence[str]) -> Condition:
     sql = """instr(folders, ?) > 0
         OR timeline.place IN (SELECT id FROM place WHERE instr(search, ?) > 0)
         OR timeline.id IN (SELECT photo FROM log.photo_tag WHERE instr(search, ?) > 0)
+        OR timeline.id IN (SELECT photo FROM log.photo_caption WHERE instr(search, ?) > 0)
+        OR timeline.sha256 IN (SELECT sha256 FROM caption WHERE instr(search, ?) > 0)
         OR timeline.id IN (SELECT photo FROM content WHERE word IN
             (SELECT name FROM content_word WHERE known_word(search, ?)))"""
-    values: list[Any] = [*[f" {word}"] * 3, word]
+    values: list[Any] = [*[f" {word}"] * 5, word]
     if re.fullmatch(r"(19|20)\d{0,2}", word):
         sql += f" OR substr(taken_at, 1, {len(word)}) = ?"
+        values.append(word)
+    elif re.fullmatch(r"\d{3,}", word):
+        sql += f" OR instr({_NAME}, ?) > 0"
         values.append(word)
     if word in ("favorit", "favoriten"):
         sql += """ OR timeline.id IN

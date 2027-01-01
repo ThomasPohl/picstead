@@ -9,6 +9,7 @@ import { themeOf } from "./collage";
 import { CollagePage, HiddenThemes } from "./collage-page";
 import { CleanupPage } from "./cleanup";
 import { backupSummary, copySummary, dateTime, deviceName, errorText, mediaSummary, runSummary, warnings } from "./format";
+import { GapsList } from "./gaps";
 import { Edits } from "./edits";
 import { EditsContext } from "./edits-hook";
 import { useLibrary } from "./library-hook";
@@ -26,6 +27,8 @@ import { Timeline } from "./timeline";
 
 /** After this time in the background, the app looks for new photos. */
 const REFRESH_AFTER = 5 * 60 * 1000;
+/** Without a connection, it tries again after this time. */
+const RETRY_AFTER = 20 * 1000;
 const ACCOUNT = "#konto";
 const CLEANUP = "#aufraeumen";
 
@@ -59,7 +62,10 @@ export function App() {
     try {
       const overview = await api.overview();
       setState((old) => {
-        const same = old.view === "ready" && old.overview.run?.id === overview.run?.id;
+        const same =
+          old.view === "ready" &&
+          old.overview.run?.id === overview.run?.id &&
+          old.overview.stored === overview.stored;
         return same ? old : { view: "ready", overview };
       });
     } catch (error) {
@@ -170,6 +176,18 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
     return () => document.removeEventListener("visibilitychange", update);
   }, [onRefresh]);
 
+  const offline = overview.stored !== null;
+  useEffect(() => {
+    if (!offline) return;
+    const timer = setInterval(() => void onRefresh(), RETRY_AFTER);
+    const update = () => void onRefresh();
+    window.addEventListener("online", update);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("online", update);
+    };
+  }, [offline, onRefresh]);
+
   const memories = useMemories(run, onError);
   const stack = stackOf(page);
   const review = reviewOf(page);
@@ -262,6 +280,11 @@ function Photos({ overview, position, memories, onOutdated, onError }: PhotosPro
           </a>
         </nav>
       </header>
+      {overview.stored && (
+        <p role="status" class="warning">
+          Keine Verbindung. Du siehst den Stand vom {dateTime(overview.stored)}. Änderungen gehen erst wieder mit Verbindung.
+        </p>
+      )}
       {run?.state === "failed" && <p class="warning">{runSummary(run)}</p>}
       {overview.admin &&
         warnings(overview).map((text) => (
@@ -308,6 +331,7 @@ function Account({ overview, onError }: Pick<HomeProps, "overview" | "onError">)
           ))}
         </ul>
       </section>
+      <GapsList areas={overview.areas} state={overview.run?.id} cleanup={CLEANUP} />
       <section>
         <h2>Aufräumen</h2>
         <p>

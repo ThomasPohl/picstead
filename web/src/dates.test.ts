@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { dateOf, farApart, partsOf } from "./dates";
+import { dateOf, farApart, minutesBetween, partsOf, shiftText } from "./dates";
 import { monthName, takenAt } from "./format";
 
 test("dates survive the form", () => {
@@ -28,4 +28,14 @@ test("only very different dates are far apart", () => {
   expect(farApart("2027-09-30", "2027-09")).toBe(false);
   expect(farApart("2004-01-01T00:00:00", "2027-09-18")).toBe(true);
   expect(farApart("0000-00", "2027-09-18")).toBe(true);
+});
+
+test("a wrong clock", () => {
+  // Also in the night in which summer time starts
+  expect(minutesBetween("2027-03-28T01:30:59", "2027-03-28T03:30")).toBe(120);
+  expect(minutesBetween("2000-01-01T00:00:00", "2027-01-01T00:00")).toBe(9862 * 1440);
+  expect(minutesBetween("2027-01-01", "2027-01-01T10:00")).toBeNull();
+  expect(minutesBetween("2027-01-01T10:00:00", "")).toBeNull();
+  expect(shiftText(60)).toBe("1 Stunde später");
+  expect(shiftText(-(2 * 1440 + 61))).toBe("2 Tage, 1 Stunde und 1 Minute früher");
 });

@@ -1,6 +1,7 @@
 import { Fragment } from "preact";
 import { useContext, useEffect, useState } from "preact/hooks";
 import { type Info, type Photo, type TakenSource, api } from "./api";
+import { CaptionDialog } from "./caption-dialog";
 import { AreaDialog, AreasContext, audience, useAreaChange } from "./area-dialog";
 import { farApart, isExact } from "./dates";
 import { DateDialog, useDateChange } from "./date-dialog";
@@ -177,6 +178,44 @@ function Area({ photo, info, onChanged }: Omit<DetailsProps, "onClose">) {
           onClose={() => setAsking(false)}
         />
       )}
+    </>
+  );
+}
+
+/** Shows and changes the caption. The photo stays open. */
+function Caption({ photo, first }: { photo: Photo; first: Info["caption"] }) {
+  const edits = useEdits();
+  const notify = useNotify();
+  const [caption, setCaption] = useState(first);
+  const [asking, setAsking] = useState(false);
+  const reload = () => api.info(photo).then((info) => setCaption(info.caption), () => {});
+  const failed = (error: unknown) => notify({ text: errorText(error) });
+
+  async function save(text: string | null) {
+    try {
+      const undo = await edits.changeCaption(photo[0], text);
+      notify({
+        text: text ? "Beschreibung gespeichert." : "Eigene Beschreibung entfernt.",
+        undo: () => void undo().then(reload, failed),
+      });
+      await reload();
+      setAsking(false);
+    } catch (error) {
+      failed(error);
+    }
+  }
+
+  return (
+    <>
+      <dt>Beschreibung</dt>
+      <dd>
+        {caption && <span class="caption">{caption.text}</span>}
+        {caption && <small>{caption.hand ? "Von Hand" : "In der Datei"}</small>}
+        <button type="button" class="link" onClick={() => setAsking(true)}>
+          {caption ? "Ändern" : "Hinzufügen"}
+        </button>
+      </dd>
+      {asking && <CaptionDialog caption={caption} onSave={save} onClose={() => setAsking(false)} />}
     </>
   );
 }
@@ -407,6 +446,7 @@ function Details({ photo, info, onChanged }: DetailsProps) {
           />
         )}
       </dd>
+      <Caption photo={photo} first={info.caption} />
       {info.faces.length > 0 && <People photo={photo} first={info.faces} />}
       <Tags photo={photo} first={info.tags} />
       <Place photo={photo} first={info} />

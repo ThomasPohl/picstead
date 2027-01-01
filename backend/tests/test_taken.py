@@ -146,3 +146,35 @@ def test_conflicts_end_with_a_decision(client: TestClient, library: Library) -> 
     assert change(client, [photo], source="folder") == (200, 1)
     assert conflicts() == []
     assert ["2010-08", 2] in client.get("/api/overview").json()["months"]
+
+
+def test_a_wrong_clock(client: TestClient, library: Library) -> None:
+    folder = library.photos / "gemeinsam" / "Uhr"
+    folder.mkdir()
+    for number, taken_at in enumerate(("2004:12:31 23:30:00", "2005:01:01 00:10:05", "")):
+        exif = Image.Exif()
+        if taken_at:
+            exif.get_ifd(0x8769)[0x9003] = taken_at
+        Image.new("RGB", (40, 30), (number, 0, 0)).save(folder / f"{number}.jpg", exif=exif)
+    run(library.config)
+    sign_in(client, "ben")
+
+    def dates() -> list[str]:
+        return [photo[1] for photo in client.get("/api/search?q=uhr").json()["photos"]]
+
+    ids = [photo[0] for photo in client.get("/api/search?q=uhr").json()["photos"]]
+    assert dates() == ["2005-01-01T00:10:05", "2004-12-31T23:30:00", "0000-00"]
+    first = random.randbytes(16).hex()
+    # Sent twice, but moved once. Without a time there is nothing to move.
+    for _ in range(2):
+        assert change(client, ids, first, shift=60) == (200, 2)
+    assert dates() == ["2005-01-01T01:10:05", "2005-01-01T00:30:00", "0000-00"]
+    second = random.randbytes(16).hex()
+    assert change(client, ids, second, shift=-60 * 24 * 366) == (200, 2)
+    assert dates()[0] == "2004-01-01T01:10:05"
+    assert change(client, [], undo=second) == (200, 2)
+    assert dates()[0] == "2005-01-01T01:10:05"
+    # Nobody has photos from the future.
+    assert change(client, ids, shift=79_999_999) == (200, 0)
+    assert change(client, ids, shift=10**12)[0] == 422
+    assert change(client, ids, shift=60, value="2005-01")[0] == 422

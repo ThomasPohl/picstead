@@ -106,7 +106,7 @@ def test_results_are_kept(library: Library, monkeypatch: pytest.MonkeyPatch) -> 
     run(library.config)
     assert rows() == 2
     with monkeypatch.context() as patch:
-        patch.setattr(versions, "_same", None)  # would fail
+        patch.setattr(versions, "same_shrunk", None)  # would fail
         run(library.config)
     assert rows() == 2
     (library.photos / "gemeinsam" / "2001" / "b.jpg").unlink()
