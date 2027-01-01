@@ -365,7 +365,7 @@ Ist die Datei älter als acht Tage, erscheint in der App ein Hinweis. Ob sich da
 
 ### Die Rücksicherung proben
 
-1. Mit dem Backup-Programm einen Ordner an einen **anderen** Ort zurückholen, zum Beispiel ein Jahr nach `/mnt/probe`. Nicht über die vorhandenen Bilder.
+1. Mit dem Backup-Programm einen Ordner an einen **anderen** Ort zurückholen, zum Beispiel ein Jahr nach `/mnt/probe`. Nicht über die vorhandenen Bilder. Am besten einen Ordner, der sich seit dem Backup nicht geändert hat, und den ganzen Ordner.
 2. Auf dem Pi vergleichen. Der Befehl liest nur den zurückgeholten Ordner und vergleicht Prüfsummen mit dem Index:
 
    ```sh
@@ -374,10 +374,15 @@ Ist die Datei älter als acht Tage, erscheint in der App ein Hinweis. Ob sich da
 
 3. Das Ergebnis steht danach auch in der App unter „Verwaltung“. Den Ordner wieder löschen.
 
-Der Ordner muss für den Benutzer `picstead-run` lesbar sein. Wie tief er liegt, ist egal, Picstead findet die passende Stelle im Bestand selbst. Zwei Hinweise:
+Der Ordner muss für den Benutzer `picstead-run` lesbar sein. Wie tief er liegt, ist egal, Picstead findet die passende Stelle im Bestand selbst und nennt sie.
+
+**Bestanden** ist die Probe nur, wenn der Ordner vollständig ist und jede Datei mit dem Bestand übereinstimmt. Sonst:
 
 - **Andere Inhalte** bei gleichem Namen heißen: Das Backup ist beschädigt, oder jemand hat das Bild seit dem Backup geändert. Beide Dateien ansehen.
-- **Fehlende Dateien** sind normal, wenn sie nach dem Backup dazukamen oder nur ein Teil eines Ordners zurückgeholt wurde.
+- **Fehlende Dateien** kamen nach dem Backup dazu, oder der Ordner wurde nur zum Teil zurückgeholt. Im zweiten Fall das Zurückholen wiederholen.
+- **Unbekannte Dateien** liegen nicht mehr im Bestand, oder der Lauf hat sie noch nicht eingelesen. Dann zuerst `picstead run` starten.
+
+Der Befehl zeigt jeweils die ersten zehn Namen, mit `--all` alle.
 
 Den Ordner nicht über einen zweiten Weg auf die Originale zeigen lassen, etwa eine weitere Freigabe. Dann vergliche Picstead die Originale mit sich selbst.
 

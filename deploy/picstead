@@ -42,7 +42,7 @@ run)
 	echo "        picstead restore DATEI" >&2
 	echo "        picstead models" >&2
 	echo "        picstead compare ORDNER [--csv]" >&2
-	echo "        picstead check-backup ORDNER" >&2
+	echo "        picstead check-backup ORDNER [--all]" >&2
 	echo "        picstead run [--max-minutes N] [--accept-missing]" >&2
 	exit 2
 	;;

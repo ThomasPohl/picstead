@@ -89,7 +89,9 @@ def restore_test(folder: Path) -> dict[str, Any] | None:
         found: dict[str, Any] = json.loads((folder / RESTORE_TEST).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    return found
+    # Decided here, so that it also applies to results of earlier versions.
+    problems = ("different", "unreadable", "unknown", "missing")
+    return {**found, "passed": found["same"] > 0 and not any(found[key] for key in problems)}
 
 
 def is_running(folder: Path) -> bool:
