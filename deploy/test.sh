@@ -52,6 +52,10 @@ first() {
 photo=$(first hallstatt image)
 curl -sS --fail -b "$cookies" -o /dev/null "$server/api/photos/$photo/original" ||
 	fail "Der Dienst liefert das Original nicht."
+curl -sS --fail -b "$cookies" -o /dev/null "$server/api/photos/$photo/file" ||
+	fail "the service cannot hand out an original"
+curl -sS --fail -b "$cookies" "$server/api/towns?q=hallstatt" | grep -q '"id":' ||
+	fail "the service cannot read the list of towns"
 if command -v ffmpeg >/dev/null; then
 	video=$(first filmtest video)
 	curl -sS --fail -b "$cookies" -r 4-7 "$server/api/photos/$video/original" | grep -q ftyp ||

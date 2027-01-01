@@ -41,7 +41,7 @@ def is_current(folder: Path) -> bool:
     try:
         with closing(_open(folder)) as connection:
             return bool(connection.execute("PRAGMA user_version").fetchone()[0] == VERSION)
-    except sqlite3.OperationalError:
+    except sqlite3.DatabaseError:  # missing or damaged
         return False
 
 

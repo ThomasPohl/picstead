@@ -86,6 +86,8 @@ def test_changes_are_checked(photo: str, client: TestClient) -> None:
 def test_all_towns_are_written(tmp_path: Path) -> None:
     assert not towns.is_current(tmp_path)
     assert towns.find(tmp_path, "Wien") == []
+    (tmp_path / towns.DATABASE).write_text("damaged, so the next run has to write it again")
+    assert not towns.is_current(tmp_path)
     Gazetteer().write(tmp_path)
     assert towns.is_current(tmp_path)
     assert towns.find(tmp_path, "vienna")[0]["name"] == "Wien"

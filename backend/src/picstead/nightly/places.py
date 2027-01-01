@@ -144,8 +144,8 @@ def write_towns(folder: Path) -> None:
     try:
         Gazetteer().write(folder)
         log.info("Wrote the list of towns")
-    except OSError as error:
-        # On Windows, the service may be reading the old one.
+    except (OSError, sqlite3.Error) as error:
+        # Photos matter more. On Windows, the service may also be reading the old one.
         log.warning("Cannot write the list of towns: %s", error)
 
 
