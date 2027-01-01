@@ -34,7 +34,8 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run ruff check .
       - run: uv run mypy
-      - run: uv run pytest
+      # One after the other, they take more than 15 minutes on Windows.
+      - run: uv run pytest -n auto
 
   # The service must work without the GPL-licensed test tools.
   runtime-only:

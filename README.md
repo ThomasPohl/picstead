@@ -51,7 +51,7 @@ Nach einem Update zeigt die App erst wieder Bilder, wenn `picstead run` einmal g
 
 ```sh
 cd backend
-uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run pytest
+uv run ruff format --check . && uv run ruff check . && uv run mypy && uv run pytest -n auto
 
 cd ../web
 npm run build && npm test

@@ -32,6 +32,7 @@ dev = [
     "numpy>=2.0",
     "onnxruntime>=1.32",
     "pytest>=9.2",
+    "pytest-xdist>=3.6",
     "ruff>=0.17",
 ]
 # Only needed to generate HEIC test images. Its wheels contain x265 (GPL-2.0),
