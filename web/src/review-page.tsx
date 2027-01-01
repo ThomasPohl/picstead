@@ -222,6 +222,7 @@ function Decide({ photo, rotation, tile, left, problem, canUndo, ...actions }: D
           sharp={false}
           playing={false}
           onPlay={() => {}}
+          onEnd={() => {}}
           onProblem={() => {}}
         />
       </div>

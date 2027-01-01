@@ -145,6 +145,49 @@ picstead run
 
 Konfiguration, Konten und Index bleiben erhalten. Eine eigene Kopie von `mnt-fotos.mount` ändert das Skript nicht. Stehen darin noch `file_mode=0400` und `StopWhenUnneeded`, die neue Vorlage übernehmen, sonst lassen sich Videos und Originale nicht öffnen. Nach manchen Updates zeigt die App erst wieder Bilder, wenn ein Lauf fertig ist.
 
+## Handangaben laufend kopieren
+
+Favoriten, eigene Alben, Drehungen und der Papierkorb liegen nur auf dem Pi. Der Dienst kann sie nach jeder Änderung auf den Datenspeicher kopieren, je Tag mit Änderungen eine Datei. Die neuesten 30 bleiben erhalten.
+
+Auf dem Datenspeicher dafür einen **eigenen Ordner außerhalb der Fotos** freigeben und am besten ein eigenes Konto anlegen, das nur dort schreiben darf. Die Zugangsdaten kommen wie bei den Fotos in eine Datei, hier `/etc/picstead/smb-credentials-kopie`. Dann:
+
+```sh
+sudo cp deploy/mnt-handangaben.mount /etc/systemd/system/
+sudoedit /etc/systemd/system/mnt-handangaben.mount
+sudoedit /etc/picstead/config.toml   # log_copy = "/mnt/handangaben" im Abschnitt [storage]
+sudo systemctl daemon-reload
+sudo systemctl restart picstead
+```
+
+In der App steht unter „Konto“, wann die Kopie zuletzt aktuell war. Sie enthält keine Konten und Passwörter, aber Namen und Ordner der Fotos.
+
+Zum Wiederherstellen den Dienst anhalten und die gewünschte Datei angeben:
+
+```sh
+sudo systemctl stop picstead
+sudo ls /mnt/handangaben
+picstead restore /mnt/handangaben/changes-2027-08-14.db
+sudo systemctl start picstead
+```
+
+Das klappt auch nach einer Neuinstallation, sobald ein Lauf alle Fotos eingelesen hat: Picstead findet die Fotos über Pfad und Inhalt wieder. Der bisherige Stand bleibt als `changes-replaced-….db` im Ordner des Dienstes. Die Konten müssen nach einer Neuinstallation neu angelegt werden.
+
+## Personen und Bildinhalte finden
+
+Beides ist ausgeschaltet, bis man es selbst einschaltet. Bilder und Ergebnisse verlassen den Pi nicht.
+
+- **Personen:** Der Lauf sucht in den Vorschaubildern nach Gesichtern und legt ähnliche zusammen. Namen vergibt man in der App unter „Suche“, „Alle Personen“.
+- **Bildinhalte:** Der Lauf erkennt rund 350 Dinge wie „Strand“, „Hund“ oder „Weihnachtsbaum“. Die Suche findet sie wie Orte.
+
+```sh
+sudoedit /etc/picstead/config.toml   # enabled = true in [faces], [contents] oder beiden
+picstead models                      # lädt einmal die Modelle, 40 MB für Personen, 350 MB für Inhalte
+sudo systemctl restart picstead
+picstead run
+```
+
+Fehlen die Abschnitte noch, sie aus `config.example.toml` übernehmen. Jede Suche dauert höchstens eine Stunde je Lauf, große Sammlungen brauchen mehrere Nächte. Mit `enabled = false` löscht der nächste Lauf alle Merkmale. Die vergebenen Namen bleiben und gelten wieder, wenn man die Suche erneut einschaltet.
+
 ## Sichern
 
 Vorschaubilder lassen sich neu erzeugen. Konten, Konfiguration, Bildnummern und alles von Hand Eingegebene, zum Beispiel Favoriten, dagegen nicht.
@@ -180,6 +223,7 @@ sudo systemctl start picstead
 | Viele Fotos fehlen auf einmal | Prüfen, ob der Ordner vollständig verbunden ist. Wurden sie wirklich entfernt: `picstead run --accept-missing` |
 | Videos laufen nicht, Fotos bleiben beim Zoomen unscharf | `sudo systemctl start mnt-fotos.mount`. Danach mit `sudo -u picstead-service ls /mnt/fotos` prüfen, ob der Dienst lesen darf. |
 | Ein altes Video hat noch keine abspielbare Fassung | Umgewandelt wird am Ende des Laufs. `journalctl -u picstead-run` nennt den Stand. |
+| Unter „Konto“ steht, dass die Kopie nicht klappt | `sudo systemctl start mnt-handangaben.mount`. Danach versucht es der Dienst innerhalb von zehn Minuten wieder. |
 | Die App ist nicht erreichbar | `systemctl status picstead` und `journalctl -u picstead -n 50` |
 | Die Anmeldung klappt, danach erscheint sie wieder | Die Seite wurde ohne HTTPS geöffnet. |
 
@@ -189,6 +233,7 @@ sudo systemctl start picstead
 | --- | --- | --- |
 | Benutzer | `picstead-service` | `picstead-run` |
 | Fotos | nur lesen | nur lesen |
+| Kopie der Handangaben | lesen und schreiben | nur lesen, wenn die Rechte es erlauben |
 | Index und Vorschaubilder | nur lesen | lesen und schreiben |
 | Konten, Anmeldungen und Änderungsprotokoll | lesen und schreiben | kein Zugriff |
 | Passwort der Freigabe | kein Zugriff | kein Zugriff |

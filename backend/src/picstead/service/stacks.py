@@ -35,7 +35,7 @@ def load(snapshot: sqlite3.Connection) -> Stacks:
         """SELECT stack.stack, visible.id, visible.area, visible.taken_at,
             visible.id IN (SELECT photo FROM log.edit WHERE field = 'split' AND value = 1)
                 AS split,
-            coalesce(chosen.number, 0) AS chosen
+            coalesce(chosen.number, 0) AS chosen, stack.rank
         FROM stack JOIN visible ON visible.id = stack.photo
         LEFT JOIN (SELECT photo, max(number) AS number FROM log.change
             WHERE field = 'cover' GROUP BY photo) AS chosen ON chosen.photo = visible.id
@@ -71,8 +71,8 @@ def photos(
 def _add(stacks: Stacks, part: list[sqlite3.Row]) -> None:
     if len(part) < 2:
         return
-    # The first one unless somebody chose another.
-    cover = max(part, key=lambda row: int(row["chosen"]))["id"]
+    # Without a choice an edited version, otherwise the first one
+    cover = max(part, key=lambda row: (int(row["chosen"]), int(row["rank"])))["id"]
     stacks.members[cover] = [row["id"] for row in part]
     for row in part:
         stacks.cover_of[row["id"]] = cover

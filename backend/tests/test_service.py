@@ -26,6 +26,8 @@ def test_everything_needs_a_sign_in(client: TestClient) -> None:
         "/api/packs/2027-08/0/x",
         "/api/photos/x/preview",
         "/api/photos/x/original",
+        "/api/photos/x/file",
+        "/api/photos/x/live",
         "/api/photos/x/info",
         "/api/positions",
         "/api/albums",

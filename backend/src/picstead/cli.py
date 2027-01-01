@@ -1,4 +1,4 @@
-"""Command line: `picstead serve`, `picstead run`, `picstead user`, `picstead testdata`."""
+"""Command line: `picstead serve`, `run`, `models`, `user`, `restore` and `testdata`."""
 
 import argparse
 import getpass
@@ -24,11 +24,16 @@ def _parser() -> argparse.ArgumentParser:
         "--accept-missing", action="store_true", help="continue although many photos are gone"
     )
 
+    commands.add_parser("models", help="download the models for people and contents")
+
     user = commands.add_parser("user", help="manage accounts")
     actions = user.add_subparsers(dest="action", required=True)
     actions.add_parser("list")
     for action in ("add", "password", "remove"):
         actions.add_parser(action).add_argument("name")
+
+    restore = commands.add_parser("restore", help="put a copy of the change log back in place")
+    restore.add_argument("copy", type=Path, help="file such as changes-2027-08-14.db")
 
     testdata = commands.add_parser("testdata", help="create a folder with artificial photos")
     testdata.add_argument("folder", type=Path, help="new or empty folder")
@@ -42,15 +47,19 @@ def _parser() -> argparse.ArgumentParser:
 def main(arguments: list[str] | None = None) -> int:
     options = _parser().parse_args(arguments)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    # Imports are local so that the service never loads image libraries.
+    # Imports are local so that the service starts without image libraries.
     try:
         match options.command:
             case "serve":
                 return _serve(options)
             case "run":
                 return _run(options)
+            case "models":
+                return _models(options)
             case "user":
                 return _user(options)
+            case "restore":
+                return _restore(options)
             case _:
                 return _testdata(options)
     except (ConfigError, DatabaseError) as error:
@@ -87,6 +96,26 @@ def _run(options: argparse.Namespace) -> int:
     return 1 if state == "failed" else 0
 
 
+def _models(options: argparse.Namespace) -> int:
+    from picstead.nightly import contents, faces
+    from picstead.nightly.models import ModelError, download
+
+    config = load_config(options.config)
+    needed = [
+        *(faces.MODELS if config.faces else ()),
+        *([contents.MODEL] if config.contents else ()),
+    ]
+    if not needed:
+        return _fail("First set enabled = true in [faces] or [contents] of the configuration")
+    print("Downloading the models. This may take some minutes.")
+    try:
+        new = download(config.library_dir, needed)
+    except (ModelError, OSError) as error:
+        return _fail(error)
+    print("The models are ready." if new else "The models were already there.")
+    return 0
+
+
 def _user(options: argparse.Namespace) -> int:
     from picstead.service import accounts
 
@@ -110,6 +139,19 @@ def _user(options: argparse.Namespace) -> int:
         return _fail(error)
     finally:
         connection.close()
+    return 0
+
+
+def _restore(options: argparse.Namespace) -> int:
+    from picstead.service.restore import RestoreError, restore
+
+    try:
+        photos, unknown = restore(load_config(options.config), options.copy)
+    except RestoreError as error:
+        return _fail(error)
+    print(f"Restored the entries of {photos} photos.")
+    if unknown:
+        print(f"{unknown} of them are not in the index. If they appear later, restore again.")
     return 0
 
 

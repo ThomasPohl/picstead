@@ -26,7 +26,7 @@ Web-App ◀──HTTPS-Proxy──▶ Dienst ◀──nur lesen── veröffent
 - **Jede Datenbank hat genau einen Schreiber.** Der Lauf schreibt die Hauptdatenbank, der Dienst Konten, Anmeldungen und Änderungen von Hand. Beide können deshalb unter getrennten Benutzern laufen.
 - **Ein neuer Stand gilt ganz oder gar nicht.** Der Lauf legt eine vollständige Kopie ab und tauscht danach nur einen Verweis aus. Einen Stand aus einer anderen Version von Picstead ignoriert der Dienst bis zum nächsten Lauf.
 - **Jedes Bild hat eine feste, zufällige Nummer.** Sie bleibt beim Verschieben und Umbenennen erhalten. Exakte Duplikate haben denselben Fingerabdruck, aber verschiedene Nummern.
-- **Jede Angabe behält ihre Quelle.** Für die Aufnahmezeit gilt zuerst EXIF oder die Ortszeit im Video, dann Dateiname, allgemeine Zeitangabe der Videodatei und Ordnername. Das Dateidatum zählt nicht, denn es ist oft nur der Tag des Kopierens. Ohne andere Angabe hat ein Bild kein Datum und steht am Ende der Zeitachse unter „Ohne Datum“. Abweichende Werte bleiben in der Tabelle `claim` erhalten.
+- **Jede Angabe behält ihre Quelle.** Für die Aufnahmezeit gilt zuerst EXIF oder die Ortszeit im Video, dann Dateiname (siehe `nightly/dates.py`), allgemeine Zeitangabe der Videodatei und Ordnername. Das Dateidatum zählt nicht, denn es ist oft nur der Tag des Kopierens. Ohne andere Angabe hat ein Bild kein Datum und steht am Ende der Zeitachse unter „Ohne Datum“. Abweichende Werte bleiben in der Tabelle `claim` erhalten.
 - **Bereiche sind getrennt.** Der Dienst gibt nur Bereiche heraus, in denen das Konto Mitglied ist. Ordner von Bereichen dürfen nicht ineinander liegen, und Verknüpfungen werden nicht verfolgt.
 - **Bilder sind fremde Eingaben.** Sie werden in einem eigenen Prozess geöffnet. Stürzt er ab oder hängt er, wird nur dieses Bild als nicht lesbar vermerkt.
 - **Fehlen plötzlich viele Bilder, hält der Lauf für diesen Bereich an.** Das schützt vor einem nicht verbundenen Ordner. Wer die Bilder wirklich entfernt hat, startet einmal mit `--accept-missing`.
@@ -64,6 +64,8 @@ Die App zeichnet nur die sichtbaren Bilder und bricht Abrufe ab, die nach einem 
 
 ## Originale
 
+`/api/photos/{nummer}/file` liefert die Originaldatei unverändert und mit ihrem Namen. Zum Teilen erzeugt dagegen das Gerät selbst eine neue JPEG-Fassung, siehe `export.ts`: gedreht wie in der App, mit dem gültigen Datum, aber ohne Ort und Kamera. Ist das Original nicht erreichbar, nimmt es die Vorschau. So muss der Dienst keine Bilder rechnen.
+
 `/api/photos/{nummer}/original` liefert alle Pixel eines Fotos oder ein Video, auch in Teilen. Die App fragt erst danach, wenn jemand so weit hineinzoomt, dass die Vorschau zu grob wird, oder ein Video startet.
 
 - Gibt es eine große oder umgewandelte Fassung, kommt sie. Sonst liest der Dienst das Original, und zwar nur lesend.
@@ -71,6 +73,12 @@ Die App zeichnet nur die sichtbaren Bilder und bricht Abrufe ab, die nach einem 
 - Ist der Datenspeicher aus, antwortet der Dienst mit 503. Zeitachse und Großansicht funktionieren weiter.
 
 `/api/photos/{nummer}/info` nennt alle Angaben zu einem Bild mit ihrer Quelle.
+
+Dazu kommen alle Metadaten der Datei, auch die, mit denen Picstead nichts anfängt: EXIF, GPS, IPTC, XMP, Kommentare und die Angaben in Videos. `nightly/metadata.py` liest sie nach dem Veröffentlichen, höchstens eine Stunde je Lauf. Sie liegen in `metadata.db`, weil sie viel Platz brauchen und die Hauptdatenbank bei jedem Lauf kopiert wird. Die Blöcke der Hersteller (MakerNote) sind nicht dokumentiert und fehlen deshalb.
+
+## Live Photos
+
+Handys speichern ein Live Photo als Bild und kurzes Video mit gleichem Namen. `nightly/live.py` verbindet beide, wenn sie im selben Ordner liegen, das Video höchstens 5 Sekunden dauert und die Aufnahmezeiten sich nicht widersprechen. Das Video hat dann keinen eigenen Eintrag: Zeitachse, Alben und Papierkorb behandeln beide als eine Aufnahme. `/api/photos/…/live` liefert es zum Abspielen. Ohne FFmpeg ist die Dauer unbekannt, dann bleiben beide getrennt.
 
 ## Videos
 
@@ -86,6 +94,18 @@ Der Lauf sucht zu jeder GPS-Angabe den Ort in den mitinstallierten Daten von Geo
 
 Die Ortsdaten belegen beim Nachschlagen einige hundert MB Arbeitsspeicher. Der Lauf lädt sie nur, wenn es Bilder mit neuer Position gibt. Deutsche Namen stehen in `names_de.json`, das `backend/tools/build_german_names.py` erzeugt.
 
+### Geschätzte Orte
+
+Bilder ohne Position erhalten nach Möglichkeit den Ort anderer Bilder desselben Bereichs, siehe `estimates.py`. Zuerst zählt dieselbe Kamera im Umkreis von drei Stunden, dann dasselbe Ereignis, möglichst am selben Tag. Mindestens vier von fünf Bildern müssen im selben Ort liegen, sonst bleibt die Angabe leer. Empfangene Bilder tragen die Zeit des Versands, für sie zählt nur das Ereignis. Ordner über mehr als 31 Tage gelten nicht als Ereignis.
+
+Eine Schätzung ist in der App als „vermutlich“ gekennzeichnet, erscheint nicht auf der Karte und entsteht bei jedem Lauf neu. Der Filter „Ort geschätzt“ zeigt alle.
+
+### Orte von Hand
+
+`/api/places` gibt bis zu 500 Bildern einen Ort, siehe `service/locations.py`. Protokoll ist `place_change`, der aktuelle Stand `photo_place`. Ein Ort von Hand zählt mehr als die Position in der Datei und erscheint auf der Karte in der Ortsmitte.
+
+Zur Auswahl stehen alle 235.000 Orte aus GeoNames. Der Lauf schreibt sie einmal nach `towns.db`, damit der Dienst die Ortsdaten nicht laden muss. Haben mehrere Orte eines Landes denselben Namen, nennt die App eine große Stadt in der Nähe. Die Sicherung der Handangaben enthält die verwendeten Orte selbst.
+
 ## Suche
 
 `/api/search?q=` liefert die Treffer in derselben Form wie ein Jahr, höchstens die neuesten 10.000. `/api/tiles/{lauf}?ids=` liefert dazu Pakete mit bis zu 100 Kacheln. In der App stellt `search.ts` die Treffer wie eine kleine Bibliothek dar. Zeitachse und Großansicht sind deshalb dieselben wie bei allen Fotos.
@@ -94,7 +114,7 @@ Die Ortsdaten belegen beim Nachschlagen einige hundert MB Arbeitsspeicher. Der L
 - Datumsangaben gehen als Jahr, Zeitraum, Monat, Tag oder Jahreszeit, zum Beispiel „2024 bis 2026“, „August 2027“, „24.12.“ oder „Winter“.
 - Orte lassen sich auf Deutsch, Englisch und in der Landessprache finden, mit und ohne Umlaute.
 - Bilder ohne GPS-Angabe sind über ihren Ordnernamen zu finden.
-- Dazu kommen Filter für Bereich, Kamera, Art und fehlende Angaben. „Ohne Datum“ findet Bilder, deren Aufnahmezeit unbekannt ist.
+- Dazu kommen Filter für Bereich, Kamera, Art und fehlende Angaben. „Ohne Datum“ findet Bilder, deren Aufnahmezeit unbekannt ist. „Datum widersprüchlich“ findet Bilder, deren Quellen mehr als einen Monat auseinanderliegen, bei Kamera und Dateiname mehr als einen Tag, siehe `picstead/conflicts.py`. Das Dateidatum zählt dabei nicht mit.
 
 ## Alben
 
@@ -118,6 +138,74 @@ Favoriten, Drehungen und der Papierkorb stehen in `changes.db`, die nur der Dien
 
 Die App zeigt eine Änderung sofort und nimmt sie zurück, wenn sie sich nicht speichern lässt. Die Drehung kommt zu der aus EXIF hinzu, und erst der Browser wendet sie an.
 
+Ist `storage.log_copy` gesetzt, kopiert der Dienst die Datei höchstens einmal je Minute dorthin, sobald sich etwas geändert hat. Er schreibt zuerst eine vollständige Kopie auf dem eigenen Gerät, denn eine Datenbank darf nicht über eine Netzwerkfreigabe benutzt werden. `picstead restore` setzt eine Kopie wieder ein. Hat ein neuer Index andere Bildnummern vergeben, findet es die Bilder über Bereich, Pfad und Fingerabdruck.
+
+## Schlagwörter
+
+`/api/tags` gibt bis zu 500 Bildern ein Schlagwort oder nimmt es weg, siehe `service/tags.py`. Die Antwort nennt nur die Bilder, bei denen sich wirklich etwas geändert hat. So nimmt „Rückgängig“ niemandem ein älteres Schlagwort weg.
+
+- Ein Schlagwort gibt es, solange ein Bild es trägt. Groß- und Kleinschreibung spielen keine Rolle.
+- **Protokoll** ist `tag_change`, der aktuelle Stand steht in `photo_tag`.
+- Die freie Suche findet Schlagwörter wie Orte, also auch mit den ersten Buchstaben. Der Filter `tag=` verlangt genau dieses eine.
+- Vorschläge nennen nur Schlagwörter aus Bereichen, die jemand sehen darf.
+
+## Wer hat fotografiert
+
+Es zählt die erste bekannte Angabe, siehe `service/photographers.py`:
+
+1. ein Name von Hand für dieses Bild (`by_change`, aktueller Stand `photo_by`)
+2. die Person, der die Kamera zu dieser Zeit zugeordnet ist (`owner_change`, aktueller Stand `camera_owner`)
+3. der Name in der Datei, den manche Kameras eintragen
+
+Eine Zuordnung gilt je Bereich und nur dort, wo es Bilder dieser Kamera gibt. So verrät sie nichts über Kameras in einem privaten Bereich. Eine Kamera ist nur ihr Modell. Zwei gleiche Modelle lassen sich deshalb nur über den Zeitraum oder von Hand unterscheiden.
+
+## Personen
+
+Die Suche nach Personen ist ausgeschaltet, bis `[faces]` in der Konfiguration sie einschaltet. Der Code dafür wird vorher nicht geladen, seine Bibliotheken sind ein eigener Zusatz (`--extra models`).
+
+- **Lauf:** `nightly/faces.py` sucht in den großen Vorschaubildern neuer Inhalte nach Gesichtern, höchstens `minutes` je Lauf. Danach gruppiert er je Bereich neu, damit ein privater Bereich nie in einen gemeinsamen wirkt.
+- **Merkmale** stehen nur in `faces.db`. Der Dienst öffnet die Datei nie, und sie gehört nicht zum veröffentlichten Stand. Dort stehen nur Rechtecke und Nummern der Gruppen. Beim Ausschalten löscht der nächste Lauf die Datei.
+- **Namen** gehören zu den Handangaben. Protokoll ist `face_change`, der aktuelle Stand `face_label`, siehe `service/people.py`. Ein Eintrag verweist auf eine Stelle in einem Bild und nicht auf Merkmale oder Gruppen, deshalb übersteht er ein anderes Modell.
+- Ein Name gilt für die ganze Gruppe oder nur für ein Gesicht. Der Eintrag für ein einzelnes Gesicht hat Vorrang. „Niemand“ ist ein leerer Name.
+- Eine Person ist, wie ein Schlagwort, nur ihr Name. Zwei Gruppen mit demselben Namen sind eine Person.
+
+### Ein anderes Modell
+
+Das Modell zum Vergleichen ist austauschbar. Es muss im Format ONNX vorliegen, ein ausgerichtetes Gesicht als `1 × 3 × 112 × 112` annehmen und eine Reihe von Zahlen liefern. So rechnen SFace, ArcFace und verwandte Modelle.
+
+| Einstellung in `[faces]` | Bedeutung |
+| --- | --- |
+| `recognizer` | Pfad der Datei, lesbar für den Lauf |
+| `same` | Ab dieser Ähnlichkeit (0 bis 1) gelten Gesichter als gleich. Jedes Modell braucht einen eigenen Wert. |
+| `mean`, `scale` | Das Modell erhält `(Farbwert - mean) / scale`. |
+| `bgr` | `true`, wenn es Blau vor Rot erwartet |
+
+Nach einem Wechsel verwirft der Lauf alle Merkmale und sucht neu. Die Namen bleiben.
+
+## Bildinhalte
+
+Auch diese Suche ist ausgeschaltet, bis `[contents]` sie einschaltet.
+
+- **Ein Modell beschreibt jedes Bild** als Reihe von Zahlen, siehe `nightly/contents.py`. Es bekommt nur die Kachel. Die Zahlen bleiben in `contents.db`.
+- **Die Wörter sind vorbereitet.** `tools/build_words.py` hat aus `tools/words.txt` mit dem passenden Textmodell `data/words.npy` berechnet. Der Pi braucht deshalb kein Textmodell, und die Wörter sind deutsch, obwohl das Modell Englisch gelernt hat. Neue Wörter wirken nach dem nächsten Lauf, ohne die Bilder neu zu beschreiben.
+- **Ein Bild erhält höchstens sechs Wörter.** Es zählt, wie ähnlich ein Wort dem Bild ist und wie ungewöhnlich das für dieses Wort ist. An 4.000 Fotos aus COCO erprobt, waren 84 % der Wörter richtig, und 66 % der größeren Dinge wurden gefunden. Seltene Dinge erkennt es schlechter.
+- **Die Suche** vergleicht ganze Wörter mit höchstens zwei Buchstaben mehr. „Hund“ findet so auch „Hunde“, „Bahn“ aber nicht „Bahnhof“.
+
+Modell und Wörter gehören zusammen. Wer das Modell wechselt, muss die Wörter neu berechnen.
+
+### Modelle im Lauf
+
+Die Schritte mit einem Modell laufen am Ende und in einem eigenen Prozess, siehe `nightly/apart.py`. Neue Bilder sind dann schon zu sehen, und ein Absturz der Bibliotheken hält den Lauf nicht auf. Die Ergebnisse erscheinen als zweiter Stand.
+
+## Datum von Hand
+
+`/api/dates` legt das Aufnahmedatum für bis zu 500 Bilder fest, siehe `service/taken.py`. Möglich sind ein eingegebenes Datum, die Angabe einer bestimmten Quelle, etwa des Ordnernamens, und die Rückkehr zur automatischen Wahl.
+
+- **Es genügt das Jahr.** `2005-00` steht für ein Jahr ohne Monat und sortiert sich hinter dessen Januar ein.
+- **Protokoll** ist `taken_change`, der aktuelle Stand steht in `taken`. Rückgängig nennt die Kennung der früheren Änderung, und jedes Bild bekommt zurück, was vorher galt.
+- **Die Sichten `dated` und `visible` setzen das Datum ein.** Deshalb gilt es sofort in Zeitachse, Suche, Alben und Rückblicken. Stapel und Live Photos bildet der nächtliche Lauf weiter aus den Angaben der Dateien.
+- Bilder mit gleichem Datum ohne Uhrzeit stehen in der Reihenfolge ihrer Dateinamen.
+
 ## Duplikate und Papierkorb
 
 `/api/cleanup` nennt Bilder, die im selben Bereich mehrfach mit genau demselben Inhalt liegen. Vorgeschlagen wird, einen Favoriten zu behalten, sonst die Kopie in einem Ereignisordner, danach die in einem Jahres- oder Monatsordner.
@@ -125,7 +213,7 @@ Die App zeigt eine Änderung sofort und nimmt sie zurück, wenn sie sich nicht s
 - **Der Papierkorb ist nur eine Markierung.** Der Dienst blendet markierte Bilder überall aus. Die Datei bleibt an ihrem Ort, bis es ein Backup und das Verschieben durch den nächtlichen Lauf gibt.
 - **Die letzte Kopie bleibt sichtbar.** Der Dienst lehnt es ab, sie in den Papierkorb zu legen. Eine andere Fassung desselben Bilds zählt dabei als Kopie. Beim Aussortieren und bei ausgewählten Bildern geht das trotzdem, weil dort jemand das Bild selbst bestimmt.
 - **Abfragen nach Bildern nutzen die Sicht `visible`**, nicht die Tabelle `timeline`. Nur so bleibt der Papierkorb ausgeblendet.
-- Der Stand, den die App vergleicht, besteht aus der Nummer des Laufs und der letzten Änderung an Papierkorb oder Stapeln. Ändert er sich, lädt die App neu.
+- Der Stand, den die App vergleicht, besteht aus der Nummer des Laufs und der letzten Änderung an Papierkorb, Stapeln oder Daten. Ändert er sich, lädt die App neu.
 
 ## Andere Fassungen
 
@@ -150,7 +238,8 @@ Der Lauf fasst Bilder desselben Moments zusammen, zum Beispiel eine Serie. Die Z
 - **Zeit und Aussehen zählen:** Die Bilder stammen von derselben Kamera, liegen höchstens 20 Sekunden auseinander und sehen sich ähnlich. Dafür vergleicht `nightly/stacks.py` je Bild 64 Bit, berechnet aus der Kachel, und die Durchschnittsfarbe. Die Grenzwerte sind nur mit künstlichen Bildern erprobt.
 - **Ein Stapel bleibt in seinem Bereich** und ist nur eine Ansicht. Dateien ändern sich nicht.
 - **Korrekturen gehören zu Bildern, nicht zu Stapeln.** `cover` wählt das Titelbild, `split` beginnt bei einem Bild einen neuen Stapel. Auflösen heißt, bei jedem Bild zu trennen. So bleiben Korrekturen gültig, wenn ein späterer Lauf andere Bilder findet.
-- Ohne Auswahl ist das älteste Bild das Titelbild.
+- **Bearbeitete Fassungen** liegen mit ihrem Original auf einem Stapel, wenn der Name es verrät: `IMG_E1234.JPG` gehört zu `IMG_1234.HEIC`, `Zoo-bearbeitet.jpg` zu `Zoo.jpg`. Beide müssen im selben Ordner liegen und, falls bekannt, dieselbe Aufnahmezeit haben.
+- Ohne Auswahl liegt die bearbeitete Fassung oben, sonst das älteste Bild.
 
 ## Karte
 
@@ -167,6 +256,3 @@ Die Karte braucht keinen Kartendienst. Niemand außerhalb erfährt also, wo Foto
 ## Was noch fehlt
 
 - Papierkorb auf dem Datenspeicher, Leeren von Hand frühestens nach 30 Tagen
-- Zugeschnittene oder bearbeitete Kopien beim Aufräumen erkennen
-- Laufende Kopie des Änderungsprotokolls auf den Datenspeicher
-- Zusammengehörige Dateien wie Bild und Video eines Live Photos erkennen

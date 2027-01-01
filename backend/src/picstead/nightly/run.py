@@ -8,7 +8,7 @@ import logging
 import secrets
 import sqlite3
 import time
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -17,7 +17,20 @@ from pathlib import Path, PurePosixPath
 from picstead.config import Area, Config
 from picstead.database import transaction
 from picstead.library import open_library, publish
-from picstead.nightly import analyzer, dates, places, sharpness, stacks, versions, videos
+from picstead.nightly import (
+    analyzer,
+    apart,
+    contents,
+    dates,
+    faces,
+    live,
+    metadata,
+    places,
+    sharpness,
+    stacks,
+    versions,
+    videos,
+)
 from picstead.nightly.analyzer import Facts
 from picstead.nightly.identity import Known, match
 from picstead.nightly.scan import Found, fingerprint, list_area
@@ -98,10 +111,17 @@ def _run(
             seconds = time.monotonic() - started
             log.info("Area %s after %.0f s: %s", area.id, seconds, dict(counts))
 
+    _update_name_dates(connection)
     places.look_up(connection)
+    places.write_towns(config.library_dir)
+    live.join(connection)
     stacks.build(connection, previews)
     versions.find_all(connection, previews, deadline)
     sharpness.measure_all(connection, previews, deadline)
+    if not config.faces:
+        faces.forget(connection, config.library_dir)
+    if not config.contents:
+        contents.forget(connection, config.library_dir)
     connection.execute(
         "UPDATE run SET finished_at = ?, state = ?, report = ? WHERE id = ?",
         (_now(), state, json.dumps(report), run_id),
@@ -112,9 +132,30 @@ def _run(
         removed = previews.remove_except(needed)
         log.info("Removed %s previews of deleted photos", removed)
     # After publishing, because this may take long and new photos should not wait for it.
+    with ImageWorker(config.image_timeout_seconds) as worker:
+        metadata.read_all(connection, config, worker, deadline)
+    if config.faces or config.contents:
+        _use_models(connection, config, run_id, deadline)
     if videos.available():
         videos.convert_all(connection, config, previews, deadline)
     return state
+
+
+def _use_models(
+    connection: sqlite3.Connection, config: Config, run_id: int, deadline: float | None
+) -> None:
+    """May take hours with many new photos, so the results are published on their own."""
+    if config.faces:
+        apart.call(faces.update, config, config.faces.minutes, deadline)
+    if config.contents:
+        apart.call(contents.update, config, config.contents.minutes, deadline)
+    second = connection.execute(
+        """INSERT INTO run (started_at, finished_at, state, report)
+        SELECT finished_at, ?, state, report FROM run WHERE id = ?""",
+        (_now(), run_id),
+    ).lastrowid
+    assert second is not None  # noqa: S101
+    publish(connection, config.library_dir, second)
 
 
 def _index_area(
@@ -274,6 +315,46 @@ def _store(
             "INSERT INTO claim (area, path, field, source, value) VALUES (?, ?, ?, ?, ?)",
             [(area.id, item.path, *key, value) for key, value in claims.items()],
         )
+
+
+def _update_name_dates(connection: sqlite3.Connection) -> None:
+    """Dates in names need no file access, so known files profit from better rules at once."""
+    claims: defaultdict[tuple[str, str], dict[str, str]] = defaultdict(dict)
+    for row in connection.execute("SELECT * FROM claim WHERE field = 'taken_at'"):
+        claims[row["area"], row["path"]][row["source"]] = row["value"]
+    changed = []
+    for (area, path), known in claims.items():
+        relative = PurePosixPath(path)
+        named = {
+            "filename": dates.from_file_name(relative),
+            "folder": dates.from_folder(relative),
+        }
+        if any(known.get(source) != value for source, value in named.items()):
+            merged = {**known, **named}
+            changed.append((area, path, {name: value for name, value in merged.items() if value}))
+    with transaction(connection):
+        for area, path, times in changed:
+            source = next((name for name in TAKEN_ORDER if name in times), None)
+            connection.execute(
+                "UPDATE file SET taken_at = ?, taken_source = ? WHERE area = ? AND path = ?",
+                (times[source] if source else None, source, area, path),
+            )
+            connection.execute(
+                """DELETE FROM claim WHERE area = ? AND path = ? AND field = 'taken_at'
+                    AND source IN ('filename', 'folder')""",
+                (area, path),
+            )
+            connection.executemany(
+                "INSERT INTO claim (area, path, field, source, value)"
+                " VALUES (?, ?, 'taken_at', ?, ?)",
+                [
+                    (area, path, name, times[name])
+                    for name in ("filename", "folder")
+                    if name in times
+                ],
+            )
+    if changed:
+        log.info("Read the dates in %s names again", len(changed))
 
 
 def _update_photos(

@@ -1,16 +1,19 @@
-"""Search by date, place and folder name.
+"""Search by date, place, folder name, tag and person.
 
 Every word has to match, but a word may be several things at once: "Mai" is a
 month and the start of "Mainz", and "Sommer" is a season and part of "Sommerfest".
 """
 
+import json
 import re
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
 from picstead.library import NEWEST_FIRST, UNDATED
+from picstead.service import photographers
+from picstead.service.tags import key_of
 from picstead.text import fold
 
 MAX_LENGTH = 100
@@ -35,6 +38,13 @@ _DAY_MONTH = re.compile(r"\b(\d{1,2})\.\s?(\d{1,2})\.(?:\s?((?:19|20)\d\d))?(?!\
 _MONTH_YEAR = re.compile(r"\b(\d{1,2})[./]((?:19|20)\d\d)\b")
 _DAY_NAME = re.compile(r"\b(\d{1,2})\.\s*([a-z]{3,})")
 
+# Position of each photo. A town entered by hand counts more than the file.
+_SPOTS = """SELECT photo.id, coalesce(town.latitude, file.latitude) AS latitude,
+        coalesce(town.longitude, file.longitude) AS longitude
+    FROM photo JOIN file ON file.area = photo.area AND file.path = photo.path
+    LEFT JOIN log.photo_place ON photo_place.photo = photo.id
+    LEFT JOIN log.town ON town.id = photo_place.town"""
+
 Condition = tuple[str, list[Any]]
 # West, south, east and north in degrees
 Box = tuple[float, float, float, float]
@@ -47,9 +57,14 @@ class Filters:
     area: str | None = None
     camera: str | None = None
     media: Literal["image", "video"] | None = None
-    unknown: Literal["place", "date"] | None = None
+    unknown: Literal["place", "guess", "date", "conflict"] | None = None
     box: Box | None = None
     album: str | None = None
+    tag: str | None = None
+    # Photos that show the wanted person
+    photos: Sequence[str] | None = None
+    # Spellings of the wanted photographer
+    by: Sequence[str] | None = None
 
     def conditions(self) -> list[Condition]:
         found: list[Condition] = []
@@ -59,10 +74,22 @@ class Filters:
             found.append(("camera = ?", [self.camera]))
         if self.media:
             found.append(("media = ?", [self.media]))
+        if self.unknown == "guess":
+            found.append(("timeline.estimated", []))
         if self.unknown == "place":
             found.append(("coalesce(timeline.place, 0) = 0", []))
         if self.unknown == "date":
             found.append(("taken_at = ?", [UNDATED]))
+        if self.unknown == "conflict":
+            found.append(("conflict", []))
+        if self.tag:
+            sql = "timeline.id IN (SELECT photo FROM log.photo_tag WHERE key = ?)"
+            found.append((sql, [key_of(self.tag)]))
+        if self.photos is not None:
+            found.append(_among(self.photos))
+        if self.by is not None:
+            sql = f"{photographers.NAME} IN (SELECT value FROM json_each(?))"  # noqa: S608
+            found.append((sql, [json.dumps(list(self.by))]))
         if self.album:
             sql = """(timeline.album = ? OR timeline.id IN (SELECT photo FROM log.own_album_photo
                 JOIN log.own_album ON own_album.id = album
@@ -70,8 +97,8 @@ class Filters:
             found.append((sql, [self.album, self.album]))
         if self.box:
             west, south, east, north = self.box
-            sql = """timeline.id IN (SELECT photo.id FROM photo JOIN file USING (area, path)
-                WHERE longitude BETWEEN ? AND ? AND latitude BETWEEN ? AND ?)"""
+            sql = f"""timeline.id IN (SELECT id FROM ({_SPOTS})
+                WHERE longitude BETWEEN ? AND ? AND latitude BETWEEN ? AND ?)"""  # noqa: S608
             found.append((sql, [west, east, south, north]))
         return found
 
@@ -81,11 +108,16 @@ def find(
     areas: Sequence[str],
     query: str,
     filters: Filters = Filters(),
+    people: Callable[[str], Sequence[str]] | None = None,
 ) -> tuple[int, list[sqlite3.Row]]:
-    """Number of matches and the newest of them. Without any condition, nothing is found."""
-    conditions = parse(query) + filters.conditions()
+    """Number of matches and the newest of them. Without any condition, nothing is found.
+
+    `people` names the photos of all people with a name that starts with a word.
+    """
+    conditions = parse(query, people) + filters.conditions()
     if not conditions:
         return 0, []
+    snapshot.create_function("known_word", 2, known_word, deterministic=True)
     marks = ", ".join("?" * len(areas))
     where = " AND ".join([f"area IN ({marks})", *(sql for sql, _ in conditions)])
     values = [*areas, *(value for _, values in conditions for value in values)]
@@ -107,8 +139,7 @@ def positions(snapshot: sqlite3.Connection, areas: Sequence[str]) -> list[list[A
     rows = snapshot.execute(
         # SQLite takes the photo from the row with the maximum.
         f"""SELECT avg(longitude), avg(latitude), count(*), visible.id, max(visible.taken_at)
-        FROM visible JOIN photo ON photo.id = visible.id
-        JOIN file ON file.area = photo.area AND file.path = photo.path
+        FROM visible JOIN ({_SPOTS}) AS spot ON spot.id = visible.id
         WHERE visible.area IN ({marks}) AND latitude IS NOT NULL
             AND visible.color IS NOT NULL
         GROUP BY round(longitude * 100), round(latitude * 100)""",  # noqa: S608
@@ -140,7 +171,7 @@ def cameras(snapshot: sqlite3.Connection, areas: Sequence[str]) -> list[str]:
     return [row["camera"] for row in rows]
 
 
-def parse(query: str) -> list[Condition]:
+def parse(query: str, people: Callable[[str], Sequence[str]] | None = None) -> list[Condition]:
     """Translate a query to SQL conditions. Input only ever ends up in the values."""
     text = query[:MAX_LENGTH].casefold()
     for umlaut, letters in (("ä", "ae"), ("ö", "oe"), ("ü", "ue")):
@@ -168,7 +199,10 @@ def parse(query: str) -> list[Condition]:
     words = fold(text).split()
     useful = [word for word in words if word not in _IGNORED]
     # "Die" is also a town in France.
-    conditions += [_word(word) for word in useful or (words if not conditions else [])]
+    conditions += [
+        _word(word, people(word) if people else ())
+        for word in useful or (words if not conditions else [])
+    ]
     return conditions
 
 
@@ -195,16 +229,49 @@ def _months(word: str) -> tuple[int, ...]:
     return tuple(number for number, name in enumerate(_MONTHS, 1) if name.startswith(word))
 
 
-def _word(word: str) -> Condition:
+def known_word(search: str, word: str) -> bool:
+    """Whether a word for contents is meant. "Hund" also finds "Hunde", but "Ei" no "Eis".
+
+    Endings of more than two letters make another word, such as "Bahn" and "Bahnhof".
+    """
+    ending = 2 if len(word) > 2 else 0
+    return any(
+        known.startswith(word) and len(known) <= len(word) + ending for known in search.split()
+    )
+
+
+def contents(snapshot: sqlite3.Connection, areas: Sequence[str]) -> list[str]:
+    """What photos show, the most frequent first"""
+    marks = ", ".join("?" * len(areas))
+    rows = snapshot.execute(
+        f"""SELECT word FROM content JOIN visible ON visible.id = photo
+        WHERE visible.area IN ({marks}) GROUP BY word ORDER BY count(*) DESC, word LIMIT 40""",  # noqa: S608
+        areas,
+    )
+    return [row["word"] for row in rows]
+
+
+def _among(photos: Sequence[str]) -> Condition:
+    return "timeline.id IN (SELECT value FROM json_each(?))", [json.dumps(list(photos))]
+
+
+def _word(word: str, photos: Sequence[str]) -> Condition:
     sql = """instr(folders, ?) > 0
-        OR timeline.place IN (SELECT id FROM place WHERE instr(search, ?) > 0)"""
-    values: list[Any] = [f" {word}", f" {word}"]
+        OR timeline.place IN (SELECT id FROM place WHERE instr(search, ?) > 0)
+        OR timeline.id IN (SELECT photo FROM log.photo_tag WHERE instr(search, ?) > 0)
+        OR timeline.id IN (SELECT photo FROM content WHERE word IN
+            (SELECT name FROM content_word WHERE known_word(search, ?)))"""
+    values: list[Any] = [*[f" {word}"] * 3, word]
     if re.fullmatch(r"(19|20)\d{0,2}", word):
         sql += f" OR substr(taken_at, 1, {len(word)}) = ?"
         values.append(word)
     if word in ("favorit", "favoriten"):
         sql += """ OR timeline.id IN
             (SELECT photo FROM log.edit WHERE field = 'favorite' AND value = 1)"""
+    if photos:
+        among, found = _among(photos)
+        sql += f" OR {among}"
+        values += found
     if months := _months(word):
         sql += f" OR substr(taken_at, 6, 2) IN ({', '.join('?' * len(months))})"
         values += [f"{month:02}" for month in months]

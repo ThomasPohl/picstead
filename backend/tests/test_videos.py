@@ -45,6 +45,11 @@ def test_reads_metadata_and_draws_a_frame(tmp_path: Path) -> None:
     assert facts.claims["taken_at", "video"] == "2027-08-14T09:30:00"
     assert facts.claims["camera", "video"] == "Apple iPhone 14"
     assert (facts.latitude, facts.longitude) == (53.5511, 9.9937)
+    everything = videos.tags(path, 30)
+    assert ("Datei", "com.apple.quicktime.model", "iPhone 14") in everything
+    assert ("Video", "frame_rate") in {entry[:2] for entry in everything}
+    path.write_bytes(b"no video")
+    assert videos.tags(path, 30) == []
 
 
 @needs_ffmpeg
@@ -169,14 +174,19 @@ def test_originals_stay_inside_the_area(client: TestClient, library: Library) ->
     assert info["size"] == target.stat().st_size
     assert {"field": "taken_at", "source": "folder", "value": "2001-02-03"} in info["claims"]
 
+    file = f"/api/photos/{row[0]}/file"
+    answer = client.get(file)
+    assert answer.content == target.read_bytes()
+    assert answer.headers["content-disposition"] == 'attachment; filename="a.png"'
+
     outside = library.folder / "outside.jpg"
     target.rename(outside)
-    assert client.get(url).status_code == 503
+    assert client.get(url).status_code == client.get(file).status_code == 503
     target.symlink_to(outside)
-    assert client.get(url).status_code == 503
+    assert client.get(url).status_code == client.get(file).status_code == 503
     target.unlink()
     target.write_bytes(b"something else")
-    assert client.get(url).status_code == 503
+    assert client.get(url).status_code == client.get(file).status_code == 503
 
 
 def test_private_originals_stay_private(client: TestClient, library: Library) -> None:
@@ -196,6 +206,7 @@ def test_private_originals_stay_private(client: TestClient, library: Library) ->
     assert len(private) == 2
     for photo in private:
         assert client.get(f"/api/photos/{photo}/original").status_code == 404
+        assert client.get(f"/api/photos/{photo}/file").status_code == 404
         assert client.get(f"/api/photos/{photo}/info").status_code == 404
     sign_in(client, "anna")
     for photo in private:

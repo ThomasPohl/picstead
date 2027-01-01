@@ -1,6 +1,6 @@
 /** What people changed by hand. Shown at once, while the service still saves it. */
 
-import { type AlbumChange, ApiError, type Edit, type EditField, MOST_PHOTOS, api } from "./api";
+import { type AlbumChange, ApiError, type CameraOwner, type CameraRequest, type DateRequest, type Edit, type EditField, MOST_PHOTOS, type PeopleRequest, type PhotographerRequest, type PlaceRequest, type TakenSource, api } from "./api";
 
 export const UNCHANGED: Edit = { favorite: 0, rotation: 0 };
 const ATTEMPTS = 3;
@@ -12,8 +12,8 @@ export class Edits {
   private pending = new Map<string, { value: number }>();
   private queue: Promise<void> = Promise.resolve();
   private saves = 0;
-  /** Grows with every change of an album */
-  albumVersion = 0;
+  /** Grows with every change of an album, and of tags where a page may show them */
+  collectionVersion = 0;
   private listeners = new Set<() => void>();
 
   get(photo: string): Edit {
@@ -78,9 +78,106 @@ export class Edits {
         await this.enqueue((id) => api.changeAlbum(album, { id, ...step }));
       }
     } finally {
-      this.albumVersion++;
-      this.notify();
+      this.collectionsChanged();
     }
+  }
+
+  /**
+   * Adds or removes a tag. Returns the photos that really changed. Pages with search results
+   * only notice after collectionsChanged, so that they do not close an open photo.
+   */
+  async changeTag(photos: string[], tag: string, present: boolean): Promise<string[]> {
+    const changed: string[] = [];
+    for (const part of chunks(photos)) {
+      await this.enqueue(async (id) => {
+        changed.push(...(await api.changeTag({ id, photos: part, tag, present })));
+      });
+    }
+    return changed;
+  }
+
+  /** Returns how to take it back. As with tags, pages only notice after collectionsChanged. */
+  async changePeople(change: PeopleRequest): Promise<() => Promise<void>> {
+    const { photos = [] } = "photos" in change ? change : {};
+    const parts = photos.length ? chunks(photos).map((part) => ({ ...change, photos: part })) : [change];
+    const done: string[] = [];
+    const save = (body: PeopleRequest) =>
+      this.enqueue(async (id) => {
+        await api.changePeople({ id, ...body });
+        done.push(id);
+      });
+    for (const part of parts) await save(part);
+    return async () => {
+      for (const id of [...done].reverse()) await save({ undo: id });
+    };
+  }
+
+  /** Returns how to take it back. As with tags, pages only notice after collectionsChanged. */
+  async changePhotographer(photos: string[], name: string | null): Promise<() => Promise<void>> {
+    const done: string[] = [];
+    const save = (body: PhotographerRequest) =>
+      this.enqueue(async (id) => {
+        await api.changePhotographer({ id, ...body });
+        done.push(id);
+      });
+    for (const part of chunks(photos)) await save({ photos: part, name });
+    return async () => {
+      for (const id of [...done].reverse()) await save({ undo: id });
+    };
+  }
+
+  /** Sets the town of photos, null removes it. Returns how to take it back. */
+  async changePlace(photos: string[], town: number | null): Promise<() => Promise<void>> {
+    const done: string[] = [];
+    const save = (body: PlaceRequest) =>
+      this.enqueue(async (id) => {
+        await api.changePlace({ id, ...body });
+        done.push(id);
+      });
+    for (const part of chunks(photos)) await save({ photos: part, town });
+    return async () => {
+      for (const id of [...done].reverse()) await save({ undo: id });
+    };
+  }
+
+  /** Replaces the owners of a camera. Returns how to take it back. */
+  async changeCamera(camera: string, owners: CameraOwner[]): Promise<() => Promise<void>> {
+    let done = "";
+    const save = async (body: CameraRequest) => {
+      await this.enqueue(async (id) => {
+        await api.changeCamera({ id, ...body });
+        done = id;
+      });
+      this.collectionsChanged();
+    };
+    await save({ camera, owners });
+    return () => save({ undo: done });
+  }
+
+  collectionsChanged() {
+    this.collectionVersion++;
+    this.notify();
+  }
+
+  /** Changes when photos were taken. If it fails, some of them may have changed. */
+  async changeDates(
+    photos: string[],
+    change: { value: string } | { source: TakenSource } | { reset: true },
+  ): Promise<{ changed: number; undo: () => Promise<void> }> {
+    const done: string[] = [];
+    let changed = 0;
+    const save = (body: DateRequest) =>
+      this.enqueue(async (id) => {
+        changed += await api.changeDates({ id, ...body });
+        done.push(id);
+      });
+    for (const part of chunks(photos)) await save({ photos: part, ...change });
+    return {
+      changed,
+      undo: async () => {
+        for (const id of [...done].reverse()) await save({ undo: id });
+      },
+    };
   }
 
   private apply(

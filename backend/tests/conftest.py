@@ -9,9 +9,10 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from picstead import testdata
+from picstead import testdata, towns
 from picstead.config import Config, load_config
 from picstead.library import DATABASE
+from picstead.nightly import apart, places
 from picstead.service import accounts, changes
 from picstead.service.app import create_app
 
@@ -56,6 +57,34 @@ def library(template: Path, tmp_path: Path) -> Library:
     folder = tmp_path / "library"
     shutil.copytree(template, folder)
     return Library(folder, load_config(folder / "config.toml"))
+
+
+@pytest.fixture(autouse=True)
+def few_towns(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Writing all towns takes some seconds."""
+
+    def write(folder: Path) -> None:
+        if towns.is_current(folder):
+            return
+        rows = [
+            (1, "Köln", "Deutschland", None, "Cologne", 1_000_000, 50.94, 6.96),
+            (2, "Neustadt", "Deutschland", "Köln", "Neustadt", 900, 50.6, 7.4),
+            (3, "Neustadt", "Deutschland", "Hamburg", "Neustadt", 9000, 54.1, 10.8),
+        ]
+        names = [("Köln", 1), ("Cologne", 1), ("Neustadt", 2), ("Neustadt", 3)]
+        towns.write(folder, rows, names)
+
+    monkeypatch.setattr(places, "write_towns", write)
+
+
+@pytest.fixture
+def models_here(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Steps with models run in this process, so that tests can replace the model."""
+
+    def call(step: apart.Step, config: Config, _: int, deadline: float | None) -> None:
+        apart.work(step, config, deadline)
+
+    monkeypatch.setattr(apart, "call", call)
 
 
 @pytest.fixture

@@ -38,7 +38,7 @@ trap 'rm -rf "$build"' EXIT
 (
 	cd backend
 	"$uv" build --quiet --wheel --out-dir "$build"
-	"$uv" export --quiet --locked --no-default-groups --no-emit-project \
+	"$uv" export --quiet --locked --no-default-groups --extra models --no-emit-project \
 		--output-file "$build/requirements.txt"
 )
 chmod -R a+rX "$build"
@@ -49,7 +49,8 @@ for user in picstead-service picstead-run; do
 	id "$user" >/dev/null 2>&1 || sudo useradd --system --gid picstead --no-create-home \
 		--home-dir /nonexistent --shell /usr/sbin/nologin "$user"
 done
-sudo install -d -m 0755 /etc/picstead /opt/picstead /opt/picstead/web /var/lib/picstead /mnt/fotos
+sudo install -d -m 0755 /etc/picstead /opt/picstead /opt/picstead/web /var/lib/picstead /mnt/fotos \
+	/mnt/handangaben
 sudo install -d -m 0700 -o picstead-service -g picstead /var/lib/picstead/service
 sudo install -d -m 0750 -o picstead-run -g picstead /var/lib/picstead/library
 

@@ -5,6 +5,10 @@ export interface Overview {
   areas: { id: string; name: string; images: number; videos: number }[];
   /** Months such as "2027-08" with their number of photos, newest first */
   months: [month: string, count: number][];
+  /** Whether the nightly run looks for people */
+  faces: boolean;
+  /** The copy of everything entered by hand. null if none is set up. */
+  logCopy: { at: string | null; failed: boolean } | null;
   /**
    * null until the first nightly run has finished. The id changes whenever photos appear or
    * disappear, also through the trash.
@@ -29,6 +33,10 @@ export type Photo = [
   duration: number | null,
   /** Number of photos in the stack below this one. 0 without a stack and outside the timeline. */
   stack: number,
+  /** Has a short video, see liveUrl */
+  isLive: 0 | 1,
+  /** The place is a guess from other photos. */
+  isPlaceEstimated: 0 | 1,
 ];
 
 export interface Year {
@@ -46,10 +54,16 @@ export interface Criteria {
   area: string;
   camera: string;
   media: "" | "image" | "video";
-  /** Photos without a known place or with only a guessed date */
-  unknown: "" | "place" | "date";
+  /** Photos without a known place or date, with a guessed place, or whose sources name very different dates */
+  unknown: "" | "place" | "guess" | "date" | "conflict";
   /** Number of an album */
   album: string;
+  /** Exactly this tag, in any case */
+  tag: string;
+  /** Exactly this name, in any case */
+  person: string;
+  /** Who took the photos */
+  by: string;
   /** Part of the map: west, south, east and north in degrees */
   box: string;
 }
@@ -89,6 +103,74 @@ export interface AlbumChange {
   /** At most MOST_PHOTOS */
   photos?: string[];
 }
+
+/** Similar faces without a name */
+export interface FaceGroup {
+  photos: number;
+  /** The best ones */
+  faces: string[];
+  /** Names of people that look similar */
+  similar: string[];
+}
+
+export interface PeopleResult {
+  enabled: boolean;
+  /** Those with the most photos first */
+  people: { name: string; photos: number; face: string }[];
+  /** Number of all groups */
+  total: number;
+  /** The largest ones */
+  groups: FaceGroup[];
+}
+
+export type PeopleRequest =
+  /** null for a name says that this is nobody to remember. */
+  | { faces: string[]; whole: boolean; name: string | null }
+  | { person: string; name: string }
+  /** These photos do not show the person. */
+  | { person: string; photos: string[] }
+  /** The number of an earlier request */
+  | { undo: string };
+
+export interface CameraOwner {
+  name: string;
+  /** Days, both included. null: no limit */
+  since: string | null;
+  until: string | null;
+}
+
+export interface Camera {
+  camera: string;
+  photos: number;
+  /** Years of the first and last photo */
+  first: string | null;
+  last: string | null;
+  owners: CameraOwner[];
+}
+
+export interface Town {
+  id: number;
+  name: string;
+  country: string;
+  /** A large town close by, if there are several with this name */
+  near: string | null;
+}
+
+export type PlaceRequest = { photos: string[]; town: number | null } | { undo: string };
+export type PhotographerRequest = { photos: string[]; name: string | null } | { undo: string };
+export type CameraRequest = { camera: string; owners: CameraOwner[] } | { undo: string };
+
+/** What may name the date of a photo */
+export type TakenSource = "exif" | "video" | "filename" | "container" | "folder" | "file";
+
+/** How to change dates. At most MOST_PHOTOS in one request. */
+export type DateRequest =
+  /** "2005-08-14T15:30:00" or less precise. "2005-00" is the year alone. */
+  | { photos: string[]; value: string }
+  | { photos: string[]; source: TakenSource }
+  | { photos: string[]; reset: true }
+  /** The number of an earlier request */
+  | { undo: string };
 
 /** For one request that changes many photos */
 export const MOST_PHOTOS = 500;
@@ -136,10 +218,30 @@ export interface Info {
   duration: number | null;
   place: string | null;
   country: string | null;
+  /** The place is a guess from other photos. */
+  estimated: boolean;
+  /** Somebody entered the place. */
+  placeByHand: boolean;
   /** Which of the claims about the time counts */
   takenSource: string | null;
   albums: { id: string; name: string }[];
+  tags: string[];
+  /** What the nightly run has recognized */
+  contents: string[];
+  /** From left to right */
+  faces: {
+    id: string;
+    name: string | null;
+    /** A name should count for all similar faces. */
+    whole: boolean;
+    /** Number of other photos with similar faces */
+    others: number;
+  }[];
+  /** Entered for this photo, for the camera, or named in the file */
+  photographer: { name: string; source: "hand" | "camera" | "exif" } | null;
   claims: Claim[];
+  /** Section, name and value of everything in the file. null if nobody has looked yet */
+  metadata: [section: string, name: string, value: string][] | null;
 }
 
 /** What one source says. Several sources may contradict each other. */
@@ -221,11 +323,21 @@ async function request(
   return response;
 }
 
+/** A square picture of a face */
+export function faceUrl(id: string): string {
+  return `/api/faces/${encodeURIComponent(id)}`;
+}
+
 export function previewUrl([id]: Photo): string {
   return `/api/photos/${encodeURIComponent(id)}/preview`;
 }
 
 /** All pixels of a photo, or a video */
+/** The video of a Live Photo */
+export function liveUrl([id]: Photo): string {
+  return `/api/photos/${encodeURIComponent(id)}/live`;
+}
+
 export function originalUrl([id]: Photo): string {
   return `/api/photos/${encodeURIComponent(id)}/original`;
 }
@@ -257,8 +369,8 @@ export const api = {
   /** The latest first */
   albums: async (): Promise<{ run: string; albums: Album[] }> =>
     (await request("GET", "albums")).json(),
-  /** Towns and cameras with photos, the most frequent ones first */
-  suggestions: async (): Promise<{ places: string[]; cameras: string[] }> =>
+  /** Towns and cameras with photos, the most frequent ones first, and all tags by name */
+  suggestions: async (): Promise<{ places: string[]; cameras: string[]; tags: string[]; people: string[]; photographers: string[]; contents: string[] }> =>
     (await request("GET", "suggestions")).json(),
   /** Only photos with changes and only values other than 0 */
   edits: async (): Promise<Record<string, Partial<Edit>>> =>
@@ -270,9 +382,39 @@ export const api = {
   changeMany: async (change: Omit<Change, "photo"> & { photos: string[] }): Promise<void> => {
     await request("POST", "changes/many", { body: change });
   },
+  people: async (): Promise<PeopleResult> => (await request("GET", "people")).json(),
+  changePeople: async (change: { id: string } & PeopleRequest): Promise<void> => {
+    await request("POST", "people", { body: change });
+  },
+  changePhotographer: async (change: { id: string } & PhotographerRequest): Promise<void> => {
+    await request("POST", "photographers", { body: change });
+  },
+  towns: async (query: string): Promise<Town[]> =>
+    (await request("GET", `towns?q=${encodeURIComponent(query)}`)).json(),
+  changePlace: async (change: { id: string } & PlaceRequest): Promise<void> => {
+    await request("POST", "places", { body: change });
+  },
+  cameras: async (): Promise<Camera[]> => (await request("GET", "cameras")).json(),
+  changeCamera: async (change: { id: string } & CameraRequest): Promise<void> => {
+    await request("POST", "cameras", { body: change });
+  },
+  /** Returns the photos that did not have the tag before, or did have it. */
+  changeTag: async (change: {
+    id: string;
+    photos: string[];
+    tag: string;
+    present: boolean;
+  }): Promise<string[]> =>
+    (await (await request("POST", "tags", { body: change })).json()).changed,
+  /** Returns the number of changed photos. */
+  changeDates: async (change: { id: string } & DateRequest): Promise<number> =>
+    (await (await request("POST", "dates", { body: change })).json()).changed,
   changeAlbum: async (album: string, change: AlbumChange): Promise<void> => {
     await request("POST", `albums/${album}`, { body: change });
   },
+  /** The untouched file, a version that browsers can show, or the smaller preview */
+  download: ([id]: Photo, kind: "file" | "original" | "preview", signal: AbortSignal): Promise<Response> =>
+    request("GET", `photos/${encodeURIComponent(id)}/${kind}`, { signal }),
   info: async ([id]: Photo): Promise<Info> =>
     (await request("GET", `photos/${encodeURIComponent(id)}/info`)).json(),
   stack: async (photo: string): Promise<StackResult> =>
@@ -283,10 +425,10 @@ export const api = {
     signal: AbortSignal,
   ): Promise<{ run: string; years: { year: number; photo: string }[] }> =>
     (await request("GET", `memories?today=${today}`, { signal })).json(),
-  /** Status 200 if the original can be shown. Asks for a single byte only. */
-  originalStatus: async (photo: Photo): Promise<number> => {
+  /** Status 200 if an original or the video of a Live Photo can be shown. Asks for a single byte only. */
+  originalStatus: async (url: string): Promise<number> => {
     try {
-      const answer = await fetch(originalUrl(photo), { headers: { Range: "bytes=0-0" } });
+      const answer = await fetch(url, { headers: { Range: "bytes=0-0" } });
       return answer.ok ? 200 : answer.status;
     } catch {
       return 0;

@@ -121,6 +121,37 @@ def _convert(source: Path, target: Path, timeout: float) -> None:
     )
 
 
+def tags(path: Path, timeout: float) -> list[tuple[str, str, str]]:
+    """Everything the file says about itself, except how it is stored"""
+    try:
+        found = _probe(path, timeout)
+        parts = [("Datei", found["format"])]
+        parts += [
+            (str(stream.get("codec_type", "")).capitalize(), stream) for stream in found["streams"]
+        ]
+        return [
+            (section, str(name), str(value))
+            for section, part in parts
+            for name, value in {
+                "codec": part.get("codec_long_name"),
+                "frame_rate": _frame_rate(part.get("avg_frame_rate")),
+                "bit_rate": part.get("bit_rate"),
+                **part.get("tags", {}),
+            }.items()
+            if value
+        ]
+    except (subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError):
+        return []
+
+
+def _frame_rate(value: Any) -> str | None:
+    top, _, bottom = str(value).partition("/")
+    try:
+        return f"{float(top) / float(bottom or 1):.4g}" if float(top) else None
+    except (ValueError, ZeroDivisionError):
+        return None
+
+
 def _input(path: Path) -> list[str]:
     return [*_SAFE_INPUT, "-i", f"file:{path}"]
 

@@ -87,6 +87,176 @@ MIGRATIONS = (
     ) WITHOUT ROWID;
     CREATE INDEX own_album_photo_photo ON own_album_photo (photo)
     """,
+    """
+    -- Dates by hand, see taken.py. This is the log, the other table follows from it.
+    CREATE TABLE taken_change (
+        number INTEGER PRIMARY KEY AUTOINCREMENT,
+        -- One request may change many photos.
+        id TEXT NOT NULL,
+        made_at TEXT NOT NULL,
+        user TEXT NOT NULL,
+        photo TEXT NOT NULL,
+        area TEXT NOT NULL,
+        path TEXT NOT NULL,
+        sha256 TEXT NOT NULL,
+        -- NULL: the file decides again.
+        value TEXT,
+        UNIQUE (id, photo)
+    );
+    CREATE INDEX taken_change_photo ON taken_change (photo, number);
+
+    CREATE TABLE taken (
+        photo TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+    ) WITHOUT ROWID
+    """,
+    """
+    -- Tags, see tags.py. This is the log, the other table follows from it.
+    CREATE TABLE tag_change (
+        number INTEGER PRIMARY KEY AUTOINCREMENT,
+        -- One request may change many photos.
+        id TEXT NOT NULL,
+        made_at TEXT NOT NULL,
+        user TEXT NOT NULL,
+        photo TEXT NOT NULL,
+        area TEXT NOT NULL,
+        path TEXT NOT NULL,
+        sha256 TEXT NOT NULL,
+        tag TEXT NOT NULL,
+        present INTEGER NOT NULL,
+        UNIQUE (id, photo)
+    );
+
+    CREATE TABLE photo_tag (
+        photo TEXT NOT NULL,
+        -- The tag without upper case, to compare
+        key TEXT NOT NULL,
+        tag TEXT NOT NULL,
+        -- Like place.search in the library
+        search TEXT NOT NULL,
+        PRIMARY KEY (photo, key)
+    ) WITHOUT ROWID;
+    CREATE INDEX photo_tag_key ON photo_tag (key)
+    """,
+    """
+    -- Who is in a photo, see people.py. This is the log, the other table follows from it.
+    -- A face is a place in a photo, in parts of 10000 of its width and height.
+    CREATE TABLE face_change (
+        number INTEGER PRIMARY KEY AUTOINCREMENT,
+        -- One request may change many faces.
+        id TEXT NOT NULL,
+        made_at TEXT NOT NULL,
+        user TEXT NOT NULL,
+        photo TEXT NOT NULL,
+        area TEXT NOT NULL,
+        path TEXT NOT NULL,
+        sha256 TEXT NOT NULL,
+        x INTEGER NOT NULL,
+        y INTEGER NOT NULL,
+        width INTEGER NOT NULL,
+        height INTEGER NOT NULL,
+        -- Whether this is about all similar faces or only about this one
+        whole INTEGER NOT NULL,
+        -- 0: the entry of this face is gone again.
+        present INTEGER NOT NULL,
+        -- NULL: nobody with a name
+        name TEXT
+    );
+    CREATE INDEX face_change_id ON face_change (id);
+
+    CREATE TABLE face_label (
+        photo TEXT NOT NULL,
+        x INTEGER NOT NULL,
+        y INTEGER NOT NULL,
+        width INTEGER NOT NULL,
+        height INTEGER NOT NULL,
+        whole INTEGER NOT NULL,
+        name TEXT,
+        -- Of the entry in the log. The latest one counts.
+        number INTEGER NOT NULL,
+        PRIMARY KEY (photo, x, y, whole)
+    ) WITHOUT ROWID
+    """,
+    """
+    -- Who took a photo, see photographers.py. The logs, and the tables that follow from them.
+    CREATE TABLE by_change (
+        number INTEGER PRIMARY KEY AUTOINCREMENT,
+        -- One request may change many photos.
+        id TEXT NOT NULL,
+        made_at TEXT NOT NULL,
+        user TEXT NOT NULL,
+        photo TEXT NOT NULL,
+        area TEXT NOT NULL,
+        path TEXT NOT NULL,
+        sha256 TEXT NOT NULL,
+        -- NULL: the camera decides again.
+        name TEXT,
+        UNIQUE (id, photo)
+    );
+    CREATE INDEX by_change_photo ON by_change (photo, number);
+
+    CREATE TABLE photo_by (
+        photo TEXT PRIMARY KEY,
+        name TEXT NOT NULL
+    ) WITHOUT ROWID;
+
+    CREATE TABLE owner_change (
+        number INTEGER PRIMARY KEY AUTOINCREMENT,
+        -- One request may change several areas.
+        id TEXT NOT NULL,
+        made_at TEXT NOT NULL,
+        user TEXT NOT NULL,
+        area TEXT NOT NULL,
+        camera TEXT NOT NULL,
+        -- All owners of the camera as JSON
+        owners TEXT NOT NULL,
+        UNIQUE (id, area)
+    );
+
+    CREATE TABLE camera_owner (
+        area TEXT NOT NULL,
+        camera TEXT NOT NULL,
+        position INTEGER NOT NULL,
+        name TEXT NOT NULL,
+        -- First and last day, NULL without a limit
+        since TEXT,
+        until TEXT,
+        PRIMARY KEY (area, camera, position)
+    ) WITHOUT ROWID
+    """,
+    """
+    -- Towns entered by hand, see locations.py. The log, and the tables that follow from it.
+    CREATE TABLE place_change (
+        number INTEGER PRIMARY KEY AUTOINCREMENT,
+        -- One request may change many photos.
+        id TEXT NOT NULL,
+        made_at TEXT NOT NULL,
+        user TEXT NOT NULL,
+        photo TEXT NOT NULL,
+        area TEXT NOT NULL,
+        path TEXT NOT NULL,
+        sha256 TEXT NOT NULL,
+        -- NULL: the position decides again.
+        town INTEGER,
+        UNIQUE (id, photo)
+    );
+    CREATE INDEX place_change_photo ON place_change (photo, number);
+
+    CREATE TABLE photo_place (
+        photo TEXT PRIMARY KEY,
+        town INTEGER NOT NULL
+    ) WITHOUT ROWID;
+
+    -- All towns that were ever entered. Like place in the library
+    CREATE TABLE town (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        country TEXT NOT NULL,
+        search TEXT NOT NULL,
+        latitude REAL NOT NULL,
+        longitude REAL NOT NULL
+    )
+    """,
 )
 
 
@@ -193,21 +363,43 @@ def find_photo(
 def attach(snapshot: sqlite3.Connection, folder: Path) -> None:
     """Make the current edits available to queries on a snapshot, read-only.
 
-    Queries about photos use the view `visible`, which leaves out the trash.
+    Queries about photos use the view `visible`, which leaves out the trash. The view
+    `dated` contains it. Both know the dates and towns entered by hand.
     """
     snapshot.execute("ATTACH ? AS log", (f"{(folder / DATABASE).as_uri()}?mode=ro",))
     snapshot.execute(
-        """CREATE TEMP VIEW visible AS SELECT * FROM main.timeline WHERE id NOT IN
+        """CREATE TEMP VIEW dated AS
+        SELECT area, coalesce(taken.value, taken_at) AS taken_at, id, sha256, media, color, width,
+            height, coalesce(photo_place.town, place) AS place, folders, camera,
+            CASE WHEN taken.value IS NULL THEN taken_source ELSE 'hand' END AS taken_source,
+            duration, path, album, live, conflict AND taken.value IS NULL AS conflict,
+            estimated AND photo_place.town IS NULL AS estimated, artist
+        FROM main.timeline LEFT JOIN log.taken ON taken.photo = timeline.id
+        LEFT JOIN log.photo_place ON photo_place.photo = timeline.id"""
+    )
+    # Hides the table of the library, which does not know the towns entered by hand.
+    snapshot.execute(
+        "CREATE TEMP TABLE place (id INTEGER PRIMARY KEY, name TEXT, country TEXT, search TEXT)"
+    )
+    snapshot.execute("INSERT INTO temp.place SELECT id, name, country, search FROM main.place")
+    snapshot.execute(
+        "INSERT OR IGNORE INTO temp.place SELECT id, name, country, search FROM log.town"
+    )
+    snapshot.commit()
+    snapshot.execute(
+        """CREATE TEMP VIEW visible AS SELECT * FROM dated WHERE id NOT IN
         (SELECT photo FROM log.edit WHERE field = 'trash' AND value = 1)"""
     )
 
 
 def view_version(snapshot: sqlite3.Connection) -> int:
-    """Grows whenever a change by hand changes which photos a page shows."""
+    """Grows whenever a change by hand changes which photos a page shows, or their order."""
     row = snapshot.execute(
-        "SELECT max(number) FROM log.change WHERE field IN ('trash', 'cover', 'split', 'distinct')"
+        """SELECT (SELECT coalesce(max(number), 0) FROM log.change
+                WHERE field IN ('trash', 'cover', 'split', 'distinct'))
+            + (SELECT coalesce(max(number), 0) FROM log.taken_change)"""
     ).fetchone()
-    return int(row[0] or 0)
+    return int(row[0])
 
 
 def edits(snapshot: sqlite3.Connection, areas: Sequence[str]) -> dict[str, dict[str, int]]:

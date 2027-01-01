@@ -3,13 +3,15 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preac
 import { ALBUMS, AlbumsPage } from "./albums-page";
 import { ApiError, api, type Device, type Overview } from "./api";
 import { CleanupPage } from "./cleanup";
-import { dateTime, deviceName, errorText, mediaSummary, runSummary } from "./format";
+import { copySummary, dateTime, deviceName, errorText, mediaSummary, runSummary } from "./format";
 import { Edits } from "./edits";
 import { EditsContext } from "./edits-hook";
 import { useLibrary } from "./library-hook";
 import { MapPage, isMap } from "./map-page";
 import { Memories, useMemories } from "./memories";
 import { Notices } from "./notify";
+import { CAMERAS, CamerasPage } from "./cameras-page";
+import { PEOPLE, PeoplePage } from "./people-page";
 import { ReviewPage, reviewOf } from "./review-page";
 import { criteriaOf, searchAddress } from "./search";
 import { Search } from "./search-page";
@@ -173,6 +175,10 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
         <CleanupPage state={run} onChanged={onRefresh} onError={onError} />
       ) : page === ALBUMS ? (
         <AlbumsPage overview={overview} onError={onError} />
+      ) : page === CAMERAS ? (
+        <CamerasPage state={run} onError={onError} />
+      ) : page === PEOPLE ? (
+        <PeoplePage state={run} onError={onError} />
       ) : review ? (
         <ReviewPage
           key={review}
@@ -193,7 +199,7 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
         />
       ) : criteriaOf(page) ? (
         <Search
-          key={criteriaOf(page)?.album}
+          key={`${criteriaOf(page)?.album}/${criteriaOf(page)?.person}`}
           overview={overview}
           onOutdated={onRefresh}
           onError={onError}
@@ -263,6 +269,9 @@ function Account({ overview, onError }: Pick<HomeProps, "overview" | "onError">)
         </a>
       </header>
       <p class={overview.run?.state === "failed" ? "warning" : "dim"}>{runSummary(overview.run)}</p>
+      {overview.logCopy && (
+        <p class={overview.logCopy.failed ? "warning" : "dim"}>{copySummary(overview.logCopy)}</p>
+      )}
       <section>
         <h2>Bereiche</h2>
         <ul>

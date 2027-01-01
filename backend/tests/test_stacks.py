@@ -109,6 +109,67 @@ def test_slow_changes_do_not_chain_forever(photos: Photos) -> None:
     assert photos.stacks() == ["abc", "def"]
 
 
+@pytest.mark.parametrize(
+    ("name", "original"),
+    [
+        ("img_e1234", "img_1234"),
+        ("img_1234", None),
+        ("zoo-bearbeitet", "zoo"),
+        ("zoo-bearbeitet(1)", "zoo"),
+        ("zoo-edited", "zoo"),
+        ("zoo-edit-2", "zoo"),
+        ("20270803_120000~2", "20270803_120000"),
+        ("img_edeka", None),
+        ("credit", None),
+        ("edited", None),
+    ],
+)
+def test_names_of_edited_photos(name: str, original: str | None) -> None:
+    assert stacks.original_name(name) == original
+
+
+def test_edited_photos_join_their_original(photos: Photos) -> None:
+    photos.add("IMG_1.JPG", "12:00:00")
+    photos.add("IMG_1-edited.jpg", "12:00:00", look="f" * 16)
+    photos.add("IMG_2.JPG", "12:00:03")
+    photos.add("b/IMG_1-bearbeitet.jpg", "15:00:00")  # another folder
+    photos.add("IMG_3.JPG", "16:00:00")
+    photos.add("IMG_3~2.JPG", "17:00:00", look="f" * 16)  # another moment
+    photos.add("IMG_4.HEIC", "18:00:00")
+    photos.add("IMG_4-edited.JPG", "19:00:00", taken_source="folder", look="f" * 16)
+    photos.add("IMG_5-edited.JPG", "20:00:00")
+    photos.add("IMG_6-edited.JPG", "21:00:00")
+    photos.add("IMG_6.JPG", "21:00:00")
+    photos.stacks()
+    rows = photos.connection.execute("SELECT stack, photo, rank FROM stack ORDER BY stack, photo")
+    assert [tuple(row) for row in rows] == [
+        ("IMG_1.JPG", "IMG_1-edited.jpg", 1),
+        ("IMG_1.JPG", "IMG_1.JPG", 0),
+        ("IMG_1.JPG", "IMG_2.JPG", 0),
+        ("IMG_4.HEIC", "IMG_4-edited.JPG", 1),
+        ("IMG_4.HEIC", "IMG_4.HEIC", 0),
+        ("IMG_6-edited.JPG", "IMG_6-edited.JPG", 1),
+        ("IMG_6-edited.JPG", "IMG_6.JPG", 0),
+    ]
+
+
+def test_the_edited_photo_is_the_cover(client: TestClient, library: Library) -> None:
+    folder = library.photos / "gemeinsam" / "2027"
+    Image.new("RGB", (40, 30), "red").save(folder / "IMG_20270805_100000.png")
+    Image.new("RGB", (30, 30), "blue").save(folder / "IMG_20270805_100000-edited.png")
+    nightly.run(library.config)
+    sign_in(client, "ben")
+    found = client.get("/api/search?q=05.08.2027").json()["photos"]
+    names = {client.get(f"/api/photos/{row[0]}/info").json()["name"]: row[0] for row in found}
+    edited = names["IMG_20270805_100000-edited.png"]
+    original = names["IMG_20270805_100000.png"]
+    timeline = shown(client)
+    assert timeline[edited] == 2
+    assert original not in timeline
+    assert change(client, original, "cover") == 204
+    assert shown(client)[original] == 2
+
+
 @pytest.fixture
 def series(client: TestClient, library: Library) -> list[str]:
     """The numbers of the four photos of a series, in order of time."""

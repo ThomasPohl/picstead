@@ -4,8 +4,9 @@ import { type Criteria, type Overview, type Photo, type SearchResult, api } from
 import { PACK_SIZE, type Source } from "./library";
 
 const PAGE = "#suche";
+const UNKNOWN = ["place", "guess", "date", "conflict"] as const;
 
-export const EMPTY: Criteria = { q: "", area: "", camera: "", media: "", unknown: "", box: "", album: "" };
+export const EMPTY: Criteria = { q: "", area: "", camera: "", media: "", unknown: "", box: "", album: "", tag: "", person: "", by: "" };
 
 /** Only what has a value, in a fixed order. Empty if there is nothing to search for. */
 export function parameters(criteria: Criteria): string {
@@ -34,7 +35,10 @@ export function criteriaOf(hash: string): Criteria | null {
     media: media === "image" || media === "video" ? media : "",
     box: found.get("box") ?? "",
     album: found.get("album") ?? "",
-    unknown: unknown === "place" || unknown === "date" ? unknown : "",
+    tag: found.get("tag") ?? "",
+    person: found.get("person") ?? "",
+    by: found.get("by") ?? "",
+    unknown: UNKNOWN.find((known) => known === unknown) ?? "",
   };
 }
 

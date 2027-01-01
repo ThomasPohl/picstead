@@ -3,13 +3,19 @@
 The app shows them as one stack. Looks alone are not enough: two views of the same beach
 look alike as well, so the photos must also come from one camera and follow each other
 within seconds.
+
+An edited version forms a stack with its original too. Phones and programs tell by the
+name: "IMG_E1234.JPG" belongs to "IMG_1234.HEIC", "Zoo-bearbeitet.jpg" to "Zoo.jpg".
 """
 
 import io
 import logging
+import re
 import sqlite3
+from collections import defaultdict
 from datetime import datetime
 from itertools import groupby
+from pathlib import PurePosixPath
 
 from PIL import Image
 
@@ -25,6 +31,11 @@ _MAX_GAP = 20  # seconds between two photos
 _NEAR_PREVIOUS = 14
 _NEAR_FIRST = 20
 _MAX_COLOR = 40  # difference of the average color per channel, of 255
+
+_EDITED_BY_PHONE = re.compile(r"(img_)e(\d{4,}.*)")
+_EDITED = re.compile(
+    r"(.+?)(?:[-_ ]\(?(?:bearbeitet|edited|edit|cropped|zugeschnitten)\)?(?:-?\(?\d+\)?)?|~\d+)"
+)
 
 
 def build(connection: sqlite3.Connection, previews: PreviewStore) -> None:
@@ -56,10 +67,65 @@ def build(connection: sqlite3.Connection, previews: PreviewStore) -> None:
                 recent.append([photo])
         for stack in recent:
             found += _members(stack)
+    ranks = _add_edited(connection, stack_of := dict(found))
     with transaction(connection):
         connection.execute("DELETE FROM stack")
-        connection.executemany("INSERT INTO stack (photo, stack) VALUES (?, ?)", found)
-    log.info("%s photos are part of a stack", len(found))
+        connection.executemany(
+            "INSERT INTO stack (photo, stack, rank) VALUES (?, ?, ?)",
+            [(photo, stack, ranks.get(photo, 0)) for photo, stack in stack_of.items()],
+        )
+    log.info("%s photos are part of a stack", len(stack_of))
+
+
+def _add_edited(connection: sqlite3.Connection, stack_of: dict[str, str]) -> dict[str, int]:
+    """Put edited versions on the stack of their original. Returns their ranks."""
+    rows = connection.execute(
+        """SELECT photo.id, area, path, taken_at, taken_source
+        FROM photo JOIN file USING (area, path)
+        WHERE missing_since IS NULL AND media = 'image' AND color IS NOT NULL
+        ORDER BY area, path"""
+    ).fetchall()
+    photos: defaultdict[tuple[str, str], list[sqlite3.Row]] = defaultdict(list)
+    for row in rows:
+        photos[row["area"], _name(row)].append(row)
+    ranks = {}
+    for row in rows:
+        name = original_name(PurePosixPath(_name(row)).name)
+        if not name:
+            continue
+        folder = PurePosixPath(_name(row)).parent
+        others = photos.get((row["area"], str(folder / name)), [])
+        original = next((other for other in others if _may_belong(other, row)), None)
+        if original is None:
+            continue
+        stack = stack_of.setdefault(original["id"], original["id"])
+        if (old := stack_of.get(row["id"])) not in (None, stack):
+            # A series of edited photos follows its first member.
+            for photo in [photo for photo, other in stack_of.items() if other == old]:
+                stack_of[photo] = stack
+        stack_of[row["id"]] = stack
+        # On top, but not if the photo would then move to another day.
+        same_day = (row["taken_at"] or "")[:10] == (original["taken_at"] or "")[:10]
+        ranks[row["id"]] = 1 if same_day else -1
+    return ranks
+
+
+def original_name(name: str) -> str | None:
+    """The name before editing, both without ending and in lower case"""
+    if match := _EDITED_BY_PHONE.fullmatch(name):
+        return match[1] + match[2]
+    match = _EDITED.fullmatch(name)
+    return match[1] if match else None
+
+
+def _name(row: sqlite3.Row) -> str:
+    return str(PurePosixPath(row["path"]).with_suffix("")).casefold()
+
+
+def _may_belong(first: sqlite3.Row, second: sqlite3.Row) -> bool:
+    if first["taken_source"] != "exif" or second["taken_source"] != "exif":
+        return True
+    return bool(first["taken_at"] == second["taken_at"])
 
 
 def look(tile: bytes) -> str:

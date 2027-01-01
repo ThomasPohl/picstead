@@ -25,8 +25,12 @@ sudo cp -a "$photos/test/fotos/." /mnt/fotos/
 sudo chown -R picstead-run:picstead /mnt/fotos
 sudo chmod -R ug=rX,o= /mnt/fotos
 sudo sed -i 's/^secure_cookies = true/secure_cookies = false/' /etc/picstead/config.toml
+sudo sed -i 's|^# log_copy = |log_copy = |' /etc/picstead/config.toml
+sudo sed -i '/^\[faces\]/,/^enabled/s/^enabled = false/enabled = true/' /etc/picstead/config.toml
 
+picstead models
 picstead run
+sudo journalctl -u picstead-run | grep -q ' faces in ' || fail "Der Lauf hat keine Gesichter gesucht."
 printf 'test-passwort\ntest-passwort\n' | picstead user add anna 2>/dev/null
 sudo systemctl start picstead.service
 server=http://127.0.0.1:8420
@@ -48,11 +52,30 @@ first() {
 photo=$(first hallstatt image)
 curl -sS --fail -b "$cookies" -o /dev/null "$server/api/photos/$photo/original" ||
 	fail "Der Dienst liefert das Original nicht."
+curl -sS --fail -b "$cookies" -o /dev/null "$server/api/photos/$photo/file" ||
+	fail "Der Dienst gibt die Originaldatei nicht heraus."
+curl -sS --fail -b "$cookies" "$server/api/photos/$photo/info" | grep -q '"metadata":\[\[' ||
+	fail "Der Dienst kann die Metadaten nicht lesen."
+curl -sS --fail -b "$cookies" "$server/api/towns?q=hallstatt" | grep -q '"id":' ||
+	fail "Der Dienst kann die Ortsliste nicht lesen."
 if command -v ffmpeg >/dev/null; then
 	video=$(first filmtest video)
 	curl -sS --fail -b "$cookies" -r 4-7 "$server/api/photos/$video/original" | grep -q ftyp ||
 		fail "Das alte Video wurde nicht umgewandelt."
 fi
+
+# Handangaben landen in der Kopie, auch wenn der Ordner erst nach dem Start verbunden wird.
+sudo mount -t tmpfs -o "uid=$(id -u picstead-service),mode=0700" tmpfs /mnt/handangaben
+curl -sS --fail -b "$cookies" -H 'X-Picstead: 1' -H 'Content-Type: application/json' \
+	-d "{\"id\":\"$(printf '%032d' 1)\",\"photo\":\"$photo\",\"field\":\"favorite\",\"value\":1}" \
+	"$server/api/changes"
+for _ in $(seq 90); do
+	copy=$(sudo find /mnt/handangaben -name 'changes-*.db')
+	[ -z "$copy" ] || break
+	sleep 1
+done
+[ -n "$copy" ] || fail "Die Handangaben wurden nicht kopiert."
+sudo umount /mnt/handangaben
 
 # Dieselben Grenzen wie der Lauf, aber mit einem Programm, das sie zu überschreiten versucht.
 probe=/opt/picstead/probe.py

@@ -1,4 +1,5 @@
 import { type ComponentChildren, createContext } from "preact";
+import { createPortal } from "preact/compat";
 import { useContext, useEffect, useState } from "preact/hooks";
 
 const DURATION = 10_000;
@@ -25,24 +26,28 @@ export function Notices({ children }: { children: ComponentChildren }) {
   return (
     <NotifyContext.Provider value={setNotice}>
       {children}
-      <div role="status">
-        {notice && (
-          <p class="message toast">
-            {notice.text}
-            {notice.undo && (
-              <button
-                type="button"
-                onClick={() => {
-                  setNotice(null);
-                  notice.undo?.();
-                }}
-              >
-                Rückgängig
-              </button>
-            )}
-          </p>
-        )}
-      </div>
+      {/* Outside of the app, which cannot be used while a photo is open */}
+      {createPortal(
+        <div role="status">
+          {notice && (
+            <p class="message toast">
+              {notice.text}
+              {notice.undo && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNotice(null);
+                    notice.undo?.();
+                  }}
+                >
+                  Rückgängig
+                </button>
+              )}
+            </p>
+          )}
+        </div>,
+        document.body,
+      )}
     </NotifyContext.Provider>
   );
 }

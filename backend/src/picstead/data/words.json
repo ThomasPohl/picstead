@@ -1,0 +1,2049 @@
+[
+{
+"name": "Strand",
+"others": [
+"Sandstrand",
+"Badestrand"
+]
+},
+{
+"name": "Meer",
+"others": [
+"Ozean",
+"Küste",
+"Nordsee",
+"Ostsee"
+]
+},
+{
+"name": "Welle",
+"others": [
+"Wellen",
+"Brandung"
+]
+},
+{
+"name": "Klippe",
+"others": [
+"Steilküste",
+"Felsküste"
+]
+},
+{
+"name": "Insel",
+"others": []
+},
+{
+"name": "Leuchtturm",
+"others": []
+},
+{
+"name": "Hafen",
+"others": [
+"Marina"
+]
+},
+{
+"name": "See",
+"others": [
+"Bergsee",
+"Seeufer"
+]
+},
+{
+"name": "Fluss",
+"others": [
+"Bach",
+"Ufer"
+]
+},
+{
+"name": "Wasserfall",
+"others": []
+},
+{
+"name": "Berg",
+"others": [
+"Berge",
+"Gebirge",
+"Alpen",
+"Gipfel"
+]
+},
+{
+"name": "Tal",
+"others": [
+"Schlucht"
+]
+},
+{
+"name": "Gletscher",
+"others": []
+},
+{
+"name": "Vulkan",
+"others": []
+},
+{
+"name": "Höhle",
+"others": [
+"Tropfsteinhöhle"
+]
+},
+{
+"name": "Wüste",
+"others": [
+"Düne"
+]
+},
+{
+"name": "Wald",
+"others": [
+"Bäume",
+"Forst"
+]
+},
+{
+"name": "Baum",
+"others": []
+},
+{
+"name": "Wiese",
+"others": [
+"Feld",
+"Weide"
+]
+},
+{
+"name": "Acker",
+"others": [
+"Getreide",
+"Kornfeld"
+]
+},
+{
+"name": "Weinberg",
+"others": [
+"Weinreben"
+]
+},
+{
+"name": "Garten",
+"others": [
+"Beet"
+]
+},
+{
+"name": "Park",
+"others": []
+},
+{
+"name": "Blume",
+"others": [
+"Blumen",
+"Blüte"
+]
+},
+{
+"name": "Rose",
+"others": [
+"Rosen"
+]
+},
+{
+"name": "Sonnenblume",
+"others": []
+},
+{
+"name": "Tulpe",
+"others": [
+"Tulpen"
+]
+},
+{
+"name": "Mohn",
+"others": [
+"Mohnblume"
+]
+},
+{
+"name": "Lavendel",
+"others": []
+},
+{
+"name": "Orchidee",
+"others": []
+},
+{
+"name": "Kaktus",
+"others": []
+},
+{
+"name": "Palme",
+"others": [
+"Palmen"
+]
+},
+{
+"name": "Pilz",
+"others": [
+"Pilze"
+]
+},
+{
+"name": "Laub",
+"others": [
+"Herbstlaub",
+"Herbstblätter"
+]
+},
+{
+"name": "Schnee",
+"others": [
+"Winterlandschaft"
+]
+},
+{
+"name": "Eiszapfen",
+"others": [
+"Eis",
+"Frost"
+]
+},
+{
+"name": "Nebel",
+"others": []
+},
+{
+"name": "Regen",
+"others": [
+"Regentropfen"
+]
+},
+{
+"name": "Pfütze",
+"others": []
+},
+{
+"name": "Regenbogen",
+"others": []
+},
+{
+"name": "Gewitter",
+"others": [
+"Blitz"
+]
+},
+{
+"name": "Wolken",
+"others": [
+"Himmel"
+]
+},
+{
+"name": "Sonnenuntergang",
+"others": [
+"Sonnenaufgang",
+"Abendrot"
+]
+},
+{
+"name": "Nacht",
+"others": [
+"Nachthimmel"
+]
+},
+{
+"name": "Sterne",
+"others": [
+"Sternenhimmel",
+"Milchstraße"
+]
+},
+{
+"name": "Mond",
+"others": [
+"Vollmond"
+]
+},
+{
+"name": "Polarlicht",
+"others": [
+"Nordlicht"
+]
+},
+{
+"name": "Finsternis",
+"others": [
+"Sonnenfinsternis"
+]
+},
+{
+"name": "Hund",
+"others": [
+"Hunde",
+"Welpe"
+]
+},
+{
+"name": "Katze",
+"others": [
+"Katzen",
+"Kater"
+]
+},
+{
+"name": "Pferd",
+"others": [
+"Pferde",
+"Pony"
+]
+},
+{
+"name": "Kuh",
+"others": [
+"Kühe",
+"Rind"
+]
+},
+{
+"name": "Kalb",
+"others": []
+},
+{
+"name": "Schaf",
+"others": [
+"Schafe",
+"Lamm"
+]
+},
+{
+"name": "Ziege",
+"others": [
+"Ziegen"
+]
+},
+{
+"name": "Schwein",
+"others": [
+"Ferkel"
+]
+},
+{
+"name": "Esel",
+"others": []
+},
+{
+"name": "Huhn",
+"others": [
+"Hühner",
+"Hahn",
+"Küken"
+]
+},
+{
+"name": "Ente",
+"others": [
+"Enten"
+]
+},
+{
+"name": "Gans",
+"others": [
+"Gänse"
+]
+},
+{
+"name": "Schwan",
+"others": [
+"Schwäne"
+]
+},
+{
+"name": "Hase",
+"others": [
+"Kaninchen"
+]
+},
+{
+"name": "Meerschweinchen",
+"others": [
+"Hamster"
+]
+},
+{
+"name": "Eichhörnchen",
+"others": []
+},
+{
+"name": "Igel",
+"others": []
+},
+{
+"name": "Fuchs",
+"others": []
+},
+{
+"name": "Reh",
+"others": [
+"Hirsch"
+]
+},
+{
+"name": "Wildschwein",
+"others": []
+},
+{
+"name": "Wolf",
+"others": []
+},
+{
+"name": "Bär",
+"others": []
+},
+{
+"name": "Elefant",
+"others": [
+"Elefanten"
+]
+},
+{
+"name": "Giraffe",
+"others": [
+"Giraffen"
+]
+},
+{
+"name": "Zebra",
+"others": [
+"Zebras"
+]
+},
+{
+"name": "Löwe",
+"others": [
+"Löwen",
+"Tiger"
+]
+},
+{
+"name": "Affe",
+"others": [
+"Affen"
+]
+},
+{
+"name": "Kamel",
+"others": [
+"Dromedar",
+"Lama",
+"Alpaka"
+]
+},
+{
+"name": "Känguru",
+"others": []
+},
+{
+"name": "Pinguin",
+"others": [
+"Pinguine"
+]
+},
+{
+"name": "Robbe",
+"others": [
+"Seehund",
+"Seelöwe"
+]
+},
+{
+"name": "Delfin",
+"others": [
+"Wal"
+]
+},
+{
+"name": "Hai",
+"others": []
+},
+{
+"name": "Fisch",
+"others": [
+"Fische",
+"Aquarium"
+]
+},
+{
+"name": "Koralle",
+"others": [
+"Korallen",
+"Unterwasser"
+]
+},
+{
+"name": "Qualle",
+"others": []
+},
+{
+"name": "Krebs",
+"others": [
+"Krabbe",
+"Hummer"
+]
+},
+{
+"name": "Muschel",
+"others": [
+"Muscheln"
+]
+},
+{
+"name": "Schildkröte",
+"others": []
+},
+{
+"name": "Schlange",
+"others": []
+},
+{
+"name": "Eidechse",
+"others": [
+"Echse",
+"Gecko"
+]
+},
+{
+"name": "Krokodil",
+"others": []
+},
+{
+"name": "Frosch",
+"others": [
+"Kröte"
+]
+},
+{
+"name": "Vogel",
+"others": [
+"Vögel"
+]
+},
+{
+"name": "Möwe",
+"others": [
+"Möwen"
+]
+},
+{
+"name": "Storch",
+"others": [
+"Reiher"
+]
+},
+{
+"name": "Eule",
+"others": []
+},
+{
+"name": "Adler",
+"others": [
+"Greifvogel",
+"Falke"
+]
+},
+{
+"name": "Papagei",
+"others": [
+"Wellensittich"
+]
+},
+{
+"name": "Pfau",
+"others": []
+},
+{
+"name": "Flamingo",
+"others": []
+},
+{
+"name": "Taube",
+"others": [
+"Tauben"
+]
+},
+{
+"name": "Schmetterling",
+"others": []
+},
+{
+"name": "Biene",
+"others": [
+"Hummel",
+"Wespe"
+]
+},
+{
+"name": "Marienkäfer",
+"others": [
+"Käfer"
+]
+},
+{
+"name": "Libelle",
+"others": []
+},
+{
+"name": "Spinne",
+"others": [
+"Spinnennetz"
+]
+},
+{
+"name": "Schnecke",
+"others": []
+},
+{
+"name": "Dinosaurier",
+"others": []
+},
+{
+"name": "Baby",
+"others": [
+"Säugling",
+"Neugeborenes"
+]
+},
+{
+"name": "Kind",
+"others": [
+"Kinder"
+]
+},
+{
+"name": "Gruppenfoto",
+"others": [
+"Gruppe",
+"Familienfoto"
+]
+},
+{
+"name": "Porträt",
+"others": [
+"Portrait"
+]
+},
+{
+"name": "Selfie",
+"others": []
+},
+{
+"name": "Passbild",
+"others": [
+"Passfoto"
+]
+},
+{
+"name": "Menschenmenge",
+"others": [
+"Publikum"
+]
+},
+{
+"name": "Hochzeit",
+"others": [
+"Brautpaar",
+"Braut"
+]
+},
+{
+"name": "Taufe",
+"others": []
+},
+{
+"name": "Geburtstag",
+"others": [
+"Geburtstagsfeier"
+]
+},
+{
+"name": "Einschulung",
+"others": [
+"Schultüte",
+"Zuckertüte"
+]
+},
+{
+"name": "Abschlussfeier",
+"others": [
+"Abitur"
+]
+},
+{
+"name": "Weihnachten",
+"others": [
+"Weihnachtsbaum",
+"Christbaum"
+]
+},
+{
+"name": "Weihnachtsmarkt",
+"others": []
+},
+{
+"name": "Nikolaus",
+"others": [
+"Weihnachtsmann"
+]
+},
+{
+"name": "Krippe",
+"others": []
+},
+{
+"name": "Adventskranz",
+"others": []
+},
+{
+"name": "Plätzchen",
+"others": [
+"Kekse"
+]
+},
+{
+"name": "Geschenk",
+"others": [
+"Geschenke"
+]
+},
+{
+"name": "Ostern",
+"others": [
+"Ostereier",
+"Osternest"
+]
+},
+{
+"name": "Halloween",
+"others": [
+"Kürbis"
+]
+},
+{
+"name": "Karneval",
+"others": [
+"Fasching",
+"Kostüm",
+"Verkleidung"
+]
+},
+{
+"name": "Silvester",
+"others": [
+"Feuerwerk"
+]
+},
+{
+"name": "Lagerfeuer",
+"others": [
+"Feuer"
+]
+},
+{
+"name": "Kerze",
+"others": [
+"Kerzen"
+]
+},
+{
+"name": "Laterne",
+"others": [
+"Laternenumzug"
+]
+},
+{
+"name": "Party",
+"others": [
+"Feier"
+]
+},
+{
+"name": "Tanz",
+"others": [
+"Tanzen"
+]
+},
+{
+"name": "Konzert",
+"others": [
+"Bühne"
+]
+},
+{
+"name": "Theater",
+"others": [
+"Aufführung"
+]
+},
+{
+"name": "Umzug",
+"others": [
+"Parade"
+]
+},
+{
+"name": "Jahrmarkt",
+"others": [
+"Kirmes",
+"Volksfest"
+]
+},
+{
+"name": "Riesenrad",
+"others": []
+},
+{
+"name": "Achterbahn",
+"others": [
+"Freizeitpark"
+]
+},
+{
+"name": "Karussell",
+"others": []
+},
+{
+"name": "Zirkus",
+"others": []
+},
+{
+"name": "Grillen",
+"others": [
+"Grill",
+"Grillfest"
+]
+},
+{
+"name": "Picknick",
+"others": []
+},
+{
+"name": "Friedhof",
+"others": [
+"Grab"
+]
+},
+{
+"name": "Essen",
+"others": [
+"Gericht",
+"Mahlzeit"
+]
+},
+{
+"name": "Frühstück",
+"others": []
+},
+{
+"name": "Pizza",
+"others": []
+},
+{
+"name": "Nudeln",
+"others": [
+"Pasta",
+"Spaghetti"
+]
+},
+{
+"name": "Burger",
+"others": [
+"Hamburger"
+]
+},
+{
+"name": "Pommes",
+"others": []
+},
+{
+"name": "Wurst",
+"others": [
+"Bratwurst"
+]
+},
+{
+"name": "Fleisch",
+"others": [
+"Steak",
+"Braten"
+]
+},
+{
+"name": "Suppe",
+"others": [
+"Eintopf"
+]
+},
+{
+"name": "Salat",
+"others": []
+},
+{
+"name": "Sushi",
+"others": []
+},
+{
+"name": "Käse",
+"others": []
+},
+{
+"name": "Brot",
+"others": [
+"Brötchen"
+]
+},
+{
+"name": "Ei",
+"others": [
+"Eier",
+"Spiegelei"
+]
+},
+{
+"name": "Kuchen",
+"others": [
+"Torte"
+]
+},
+{
+"name": "Muffin",
+"others": [
+"Cupcake"
+]
+},
+{
+"name": "Donut",
+"others": [
+"Donuts"
+]
+},
+{
+"name": "Waffel",
+"others": [
+"Waffeln",
+"Pfannkuchen"
+]
+},
+{
+"name": "Eisbecher",
+"others": [
+"Eis",
+"Speiseeis"
+]
+},
+{
+"name": "Schokolade",
+"others": [
+"Süßigkeiten"
+]
+},
+{
+"name": "Obst",
+"others": [
+"Früchte"
+]
+},
+{
+"name": "Apfel",
+"others": [
+"Äpfel"
+]
+},
+{
+"name": "Banane",
+"others": [
+"Bananen"
+]
+},
+{
+"name": "Orange",
+"others": [
+"Orangen",
+"Zitrone"
+]
+},
+{
+"name": "Erdbeere",
+"others": [
+"Erdbeeren"
+]
+},
+{
+"name": "Kirsche",
+"others": [
+"Kirschen"
+]
+},
+{
+"name": "Beeren",
+"others": [
+"Himbeeren",
+"Blaubeeren"
+]
+},
+{
+"name": "Weintrauben",
+"others": [
+"Trauben"
+]
+},
+{
+"name": "Gemüse",
+"others": []
+},
+{
+"name": "Tomate",
+"others": [
+"Tomaten"
+]
+},
+{
+"name": "Karotte",
+"others": [
+"Möhre",
+"Karotten"
+]
+},
+{
+"name": "Brokkoli",
+"others": []
+},
+{
+"name": "Kaffee",
+"others": [
+"Cappuccino"
+]
+},
+{
+"name": "Tee",
+"others": []
+},
+{
+"name": "Bier",
+"others": []
+},
+{
+"name": "Wein",
+"others": [
+"Weinglas"
+]
+},
+{
+"name": "Cocktail",
+"others": []
+},
+{
+"name": "Flasche",
+"others": [
+"Flaschen"
+]
+},
+{
+"name": "Auto",
+"others": [
+"Autos",
+"Pkw"
+]
+},
+{
+"name": "Oldtimer",
+"others": []
+},
+{
+"name": "Lastwagen",
+"others": [
+"Lkw",
+"Laster"
+]
+},
+{
+"name": "Bus",
+"others": []
+},
+{
+"name": "Wohnmobil",
+"others": [
+"Wohnwagen",
+"Camper"
+]
+},
+{
+"name": "Motorrad",
+"others": [
+"Roller",
+"Moped"
+]
+},
+{
+"name": "Fahrrad",
+"others": [
+"Fahrräder",
+"Rad"
+]
+},
+{
+"name": "Zug",
+"others": [
+"Bahn",
+"Eisenbahn",
+"Lokomotive"
+]
+},
+{
+"name": "Straßenbahn",
+"others": [
+"Tram"
+]
+},
+{
+"name": "Bahnhof",
+"others": [
+"Bahnsteig",
+"Gleise"
+]
+},
+{
+"name": "Flugzeug",
+"others": [
+"Flieger"
+]
+},
+{
+"name": "Flughafen",
+"others": []
+},
+{
+"name": "Flugzeugfenster",
+"others": [
+"Luftbild",
+"Luftaufnahme"
+]
+},
+{
+"name": "Hubschrauber",
+"others": []
+},
+{
+"name": "Heißluftballon",
+"others": [
+"Ballon"
+]
+},
+{
+"name": "Drohne",
+"others": []
+},
+{
+"name": "Boot",
+"others": [
+"Boote",
+"Ruderboot"
+]
+},
+{
+"name": "Schiff",
+"others": [
+"Kreuzfahrtschiff",
+"Fähre"
+]
+},
+{
+"name": "Segelboot",
+"others": [
+"Segeln"
+]
+},
+{
+"name": "Kanu",
+"others": [
+"Kajak",
+"Paddeln"
+]
+},
+{
+"name": "Traktor",
+"others": [
+"Trecker"
+]
+},
+{
+"name": "Bagger",
+"others": [
+"Baustelle",
+"Kran"
+]
+},
+{
+"name": "Feuerwehr",
+"others": [
+"Feuerwehrauto"
+]
+},
+{
+"name": "Polizei",
+"others": [
+"Polizeiauto"
+]
+},
+{
+"name": "Krankenwagen",
+"others": [
+"Rettungswagen"
+]
+},
+{
+"name": "Kutsche",
+"others": []
+},
+{
+"name": "Seilbahn",
+"others": [
+"Gondel",
+"Sessellift"
+]
+},
+{
+"name": "Kinderwagen",
+"others": []
+},
+{
+"name": "Straße",
+"others": [
+"Landstraße",
+"Autobahn"
+]
+},
+{
+"name": "Straßenschild",
+"others": [
+"Verkehrsschild"
+]
+},
+{
+"name": "Ampel",
+"others": []
+},
+{
+"name": "Parkplatz",
+"others": []
+},
+{
+"name": "Tankstelle",
+"others": []
+},
+{
+"name": "Tunnel",
+"others": []
+},
+{
+"name": "Unfall",
+"others": [
+"Unfallschaden"
+]
+},
+{
+"name": "Haus",
+"others": [
+"Einfamilienhaus"
+]
+},
+{
+"name": "Hochhaus",
+"others": [
+"Wolkenkratzer",
+"Skyline"
+]
+},
+{
+"name": "Stadt",
+"others": [
+"Innenstadt",
+"Altstadt"
+]
+},
+{
+"name": "Dorf",
+"others": []
+},
+{
+"name": "Marktplatz",
+"others": [
+"Markt",
+"Marktstand"
+]
+},
+{
+"name": "Kirche",
+"others": [
+"Dom",
+"Kathedrale",
+"Kapelle"
+]
+},
+{
+"name": "Kirchenfenster",
+"others": []
+},
+{
+"name": "Moschee",
+"others": []
+},
+{
+"name": "Tempel",
+"others": [
+"Pagode"
+]
+},
+{
+"name": "Burg",
+"others": [
+"Schloss",
+"Festung"
+]
+},
+{
+"name": "Ruine",
+"others": [
+"Ruinen"
+]
+},
+{
+"name": "Pyramide",
+"others": []
+},
+{
+"name": "Turm",
+"others": [
+"Aussichtsturm"
+]
+},
+{
+"name": "Uhrturm",
+"others": [
+"Uhr"
+]
+},
+{
+"name": "Brücke",
+"others": []
+},
+{
+"name": "Windmühle",
+"others": [
+"Mühle"
+]
+},
+{
+"name": "Windrad",
+"others": [
+"Windräder"
+]
+},
+{
+"name": "Fachwerkhaus",
+"others": [
+"Fachwerk"
+]
+},
+{
+"name": "Hütte",
+"others": [
+"Berghütte",
+"Almhütte"
+]
+},
+{
+"name": "Scheune",
+"others": [
+"Bauernhof"
+]
+},
+{
+"name": "Brunnen",
+"others": [
+"Springbrunnen"
+]
+},
+{
+"name": "Statue",
+"others": [
+"Denkmal",
+"Skulptur"
+]
+},
+{
+"name": "Museum",
+"others": [
+"Ausstellung"
+]
+},
+{
+"name": "Gemälde",
+"others": [
+"Kunst"
+]
+},
+{
+"name": "Graffiti",
+"others": []
+},
+{
+"name": "Zoo",
+"others": [
+"Gehege"
+]
+},
+{
+"name": "Spielplatz",
+"others": [
+"Rutsche",
+"Schaukel"
+]
+},
+{
+"name": "Schwimmbad",
+"others": [
+"Pool",
+"Freibad"
+]
+},
+{
+"name": "Zelt",
+"others": [
+"Zelten",
+"Campingplatz",
+"Camping"
+]
+},
+{
+"name": "Restaurant",
+"others": [
+"Café",
+"Biergarten"
+]
+},
+{
+"name": "Hotelzimmer",
+"others": [
+"Hotel"
+]
+},
+{
+"name": "Geschäft",
+"others": [
+"Laden",
+"Supermarkt"
+]
+},
+{
+"name": "Büro",
+"others": [
+"Schreibtisch"
+]
+},
+{
+"name": "Klassenzimmer",
+"others": [
+"Schule"
+]
+},
+{
+"name": "Krankenhaus",
+"others": []
+},
+{
+"name": "Bibliothek",
+"others": [
+"Bücherregal"
+]
+},
+{
+"name": "Treppe",
+"others": []
+},
+{
+"name": "Tür",
+"others": [
+"Tor"
+]
+},
+{
+"name": "Balkon",
+"others": [
+"Terrasse"
+]
+},
+{
+"name": "Zaun",
+"others": []
+},
+{
+"name": "Garage",
+"others": [
+"Werkstatt"
+]
+},
+{
+"name": "Gewächshaus",
+"others": []
+},
+{
+"name": "Stadion",
+"others": []
+},
+{
+"name": "Küche",
+"others": []
+},
+{
+"name": "Badezimmer",
+"others": [
+"Bad"
+]
+},
+{
+"name": "Schlafzimmer",
+"others": [
+"Bett"
+]
+},
+{
+"name": "Wohnzimmer",
+"others": [
+"Sofa"
+]
+},
+{
+"name": "Kinderzimmer",
+"others": []
+},
+{
+"name": "Dachboden",
+"others": [
+"Keller"
+]
+},
+{
+"name": "Kamin",
+"others": [
+"Ofen"
+]
+},
+{
+"name": "Umbau",
+"others": [
+"Renovierung",
+"Rohbau"
+]
+},
+{
+"name": "Möbel",
+"others": [
+"Stuhl",
+"Tisch"
+]
+},
+{
+"name": "Zimmerpflanze",
+"others": [
+"Topfpflanze"
+]
+},
+{
+"name": "Vase",
+"others": [
+"Blumenstrauß"
+]
+},
+{
+"name": "Fernseher",
+"others": []
+},
+{
+"name": "Computer",
+"others": [
+"Laptop",
+"Tastatur"
+]
+},
+{
+"name": "Handy",
+"others": [
+"Smartphone",
+"Telefon"
+]
+},
+{
+"name": "Kamera",
+"others": [
+"Fotoapparat"
+]
+},
+{
+"name": "Buch",
+"others": [
+"Bücher"
+]
+},
+{
+"name": "Spielzeug",
+"others": []
+},
+{
+"name": "Teddy",
+"others": [
+"Kuscheltier",
+"Stofftier"
+]
+},
+{
+"name": "Puppe",
+"others": []
+},
+{
+"name": "Lego",
+"others": [
+"Bausteine"
+]
+},
+{
+"name": "Modelleisenbahn",
+"others": []
+},
+{
+"name": "Brettspiel",
+"others": [
+"Kartenspiel",
+"Schach"
+]
+},
+{
+"name": "Puzzle",
+"others": []
+},
+{
+"name": "Luftballon",
+"others": [
+"Luftballons"
+]
+},
+{
+"name": "Schneemann",
+"others": []
+},
+{
+"name": "Sandburg",
+"others": []
+},
+{
+"name": "Drachen",
+"others": [
+"Lenkdrachen"
+]
+},
+{
+"name": "Gitarre",
+"others": []
+},
+{
+"name": "Klavier",
+"others": [
+"Flügel"
+]
+},
+{
+"name": "Trommel",
+"others": [
+"Schlagzeug"
+]
+},
+{
+"name": "Geige",
+"others": []
+},
+{
+"name": "Trompete",
+"others": [
+"Blaskapelle",
+"Blasmusik"
+]
+},
+{
+"name": "Schmuck",
+"others": [
+"Ring"
+]
+},
+{
+"name": "Armbanduhr",
+"others": [
+"Uhr"
+]
+},
+{
+"name": "Brille",
+"others": [
+"Sonnenbrille"
+]
+},
+{
+"name": "Hut",
+"others": [
+"Mütze"
+]
+},
+{
+"name": "Regenschirm",
+"others": []
+},
+{
+"name": "Rucksack",
+"others": []
+},
+{
+"name": "Koffer",
+"others": [
+"Gepäck"
+]
+},
+{
+"name": "Schuhe",
+"others": []
+},
+{
+"name": "Anzug",
+"others": [
+"Krawatte"
+]
+},
+{
+"name": "Tracht",
+"others": [
+"Dirndl",
+"Lederhose"
+]
+},
+{
+"name": "Uniform",
+"others": []
+},
+{
+"name": "Nähen",
+"others": [
+"Stricken",
+"Wolle"
+]
+},
+{
+"name": "Basteln",
+"others": [
+"Handarbeit"
+]
+},
+{
+"name": "Kinderzeichnung",
+"others": [
+"Zeichnung"
+]
+},
+{
+"name": "Werkzeug",
+"others": []
+},
+{
+"name": "Holz",
+"others": [
+"Brennholz"
+]
+},
+{
+"name": "Solaranlage",
+"others": [
+"Photovoltaik"
+]
+},
+{
+"name": "Fahne",
+"others": [
+"Flagge"
+]
+},
+{
+"name": "Sport",
+"others": []
+},
+{
+"name": "Fußball",
+"others": []
+},
+{
+"name": "Handball",
+"others": [
+"Volleyball",
+"Basketball"
+]
+},
+{
+"name": "Tennis",
+"others": [
+"Federball"
+]
+},
+{
+"name": "Tischtennis",
+"others": []
+},
+{
+"name": "Golf",
+"others": []
+},
+{
+"name": "Laufen",
+"others": [
+"Joggen",
+"Marathon"
+]
+},
+{
+"name": "Wandern",
+"others": [
+"Wanderung"
+]
+},
+{
+"name": "Klettern",
+"others": []
+},
+{
+"name": "Skifahren",
+"others": [
+"Ski",
+"Skipiste"
+]
+},
+{
+"name": "Snowboard",
+"others": []
+},
+{
+"name": "Schlitten",
+"others": [
+"Rodeln"
+]
+},
+{
+"name": "Schlittschuhlaufen",
+"others": [
+"Eislaufen"
+]
+},
+{
+"name": "Schwimmen",
+"others": [
+"Baden"
+]
+},
+{
+"name": "Tauchen",
+"others": [
+"Schnorcheln"
+]
+},
+{
+"name": "Surfen",
+"others": [
+"Surfer"
+]
+},
+{
+"name": "Skateboard",
+"others": [
+"Skaten"
+]
+},
+{
+"name": "Reiten",
+"others": []
+},
+{
+"name": "Angeln",
+"others": []
+},
+{
+"name": "Turnen",
+"others": [
+"Gymnastik"
+]
+},
+{
+"name": "Kampfsport",
+"others": [
+"Judo",
+"Karate"
+]
+},
+{
+"name": "Medaille",
+"others": [
+"Pokal",
+"Siegerehrung"
+]
+},
+{
+"name": "Rennen",
+"others": [
+"Autorennen",
+"Rennwagen"
+]
+},
+{
+"name": "Dokument",
+"others": [
+"Brief",
+"Schriftstück"
+]
+},
+{
+"name": "Quittung",
+"others": [
+"Kassenbon",
+"Rechnung"
+]
+},
+{
+"name": "Visitenkarte",
+"others": [
+"Ausweis"
+]
+},
+{
+"name": "Speisekarte",
+"others": []
+},
+{
+"name": "Eintrittskarte",
+"others": [
+"Ticket",
+"Fahrkarte"
+]
+},
+{
+"name": "Landkarte",
+"others": [
+"Stadtplan",
+"Karte"
+]
+},
+{
+"name": "Handschrift",
+"others": [
+"Notiz",
+"Zettel"
+]
+},
+{
+"name": "Zeitung",
+"others": [
+"Zeitschrift"
+]
+},
+{
+"name": "Tafel",
+"others": [
+"Whiteboard"
+]
+},
+{
+"name": "Schild",
+"others": [
+"Hinweisschild",
+"Infotafel"
+]
+},
+{
+"name": "Kennzeichen",
+"others": [
+"Nummernschild"
+]
+},
+{
+"name": "Strichcode",
+"others": [
+"QR-Code"
+]
+},
+{
+"name": "Bildschirmfoto",
+"others": [
+"Screenshot"
+]
+},
+{
+"name": "Diagramm",
+"others": [
+"Tabelle"
+]
+},
+{
+"name": "Zähler",
+"others": [
+"Stromzähler",
+"Gaszähler",
+"Wasserzähler"
+]
+},
+{
+"name": "Typenschild",
+"others": []
+},
+{
+"name": "Heizung",
+"others": [
+"Heizkessel",
+"Sicherungskasten"
+]
+},
+{
+"name": "Kabel",
+"others": [
+"Steckdose"
+]
+},
+{
+"name": "Röntgenbild",
+"others": [
+"Ultraschall",
+"Ultraschallbild"
+]
+},
+{
+"name": "Meme",
+"others": [
+"Zeichentrick",
+"Comic"
+]
+},
+{
+"name": "Weltraum",
+"others": [
+"Rakete",
+"Planet"
+]
+},
+{
+"name": "Altes Foto",
+"others": [
+"Schwarzweiß"
+]
+}
+]

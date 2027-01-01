@@ -3,10 +3,11 @@ import type { EditField } from "./api";
 import { useEdits } from "./edits-hook";
 import { photoDate, photoName } from "./format";
 import { Gestures } from "./gestures";
-import { Heart, Info, Rotate, Stack } from "./icons";
+import { Heart, Info, Play, Rotate, Share, Stack } from "./icons";
 import { InfoSheet } from "./info";
 import { type Layout, type Position, neighbor } from "./layout";
 import type { Library } from "./library";
+import { ShareDialog } from "./share-dialog";
 import { Slide, needsOriginal, screenSize, sizeOf } from "./slide";
 import { type StackTools, stackAddress } from "./stack-page";
 import { fit } from "./zoom";
@@ -52,6 +53,7 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem, 
   const [sharp, setSharp] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [details, setDetails] = useState(false);
+  const [sharing, setSharing] = useState(false);
   useLayoutEffect(() => {
     setNotice(null);
     setSharp(false);
@@ -226,6 +228,7 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem, 
                   setBars(true);
                   setPlaying(true);
                 }}
+                onEnd={() => setPlaying(false)}
                 onProblem={onProblem}
               />
             </div>
@@ -238,10 +241,17 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem, 
         </button>
         <p>
           {photo && photoDate(photo)}
-          {photo?.[6] && <small>{photo[6]}</small>}
+          {photo?.[6] && <small>{photo[10] ? `vermutlich ${photo[6]}` : photo[6]}</small>}
         </p>
       </div>
       <div class="bar tools">
+        {photo?.[9] === 1 && (
+          <div class="choices">
+            <button type="button" onClick={() => setPlaying(true)}>
+              <Play /> Live abspielen
+            </button>
+          </div>
+        )}
         {photo && photo[8] > 0 && (
           <div class="choices">
             {/* Replaces the entry of this view, so that "back" leads to the timeline. */}
@@ -266,6 +276,15 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem, 
             )}
           </div>
         )}
+        <button
+          type="button"
+          class="round"
+          aria-label="Teilen"
+          disabled={!photo}
+          onClick={() => setSharing(true)}
+        >
+          <Share />
+        </button>
         <button
           type="button"
           class="round"
@@ -318,8 +337,14 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem, 
             </button>
           ),
       )}
+      {sharing && photo && <ShareDialog photos={[photo]} onClose={() => setSharing(false)} />}
       {details && photo && (
-        <InfoSheet key={photo[0]} photo={photo} onClose={() => setDetails(false)} />
+        <InfoSheet
+          key={photo[0]}
+          photo={photo}
+          onClose={() => setDetails(false)}
+          onChanged={onProblem}
+        />
       )}
     </div>
   );

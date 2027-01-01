@@ -2,7 +2,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { type Criteria, type Photo, api } from "./api";
 import { EMPTY, arrange, criteriaOf, searchAddress } from "./search";
 
-const photo = (id: string, takenAt: string): Photo => [id, takenAt, "ffffff", 0, 4, 3, null, null, 0];
+const photo = (id: string, takenAt: string): Photo => [id, takenAt, "ffffff", 0, 4, 3, null, null, 0, 0, 0];
 const signal = new AbortController().signal;
 
 afterEach(() => vi.restoreAllMocks());
@@ -11,7 +11,7 @@ test("the search survives in the address", () => {
   const searches: Criteria[] = [
     EMPTY,
     { ...EMPTY, q: "Köln & 50% / #1?" },
-    { q: "2027", area: "gemeinsam", camera: "Apple iPhone 16", media: "video", unknown: "place", box: "9.5,53,10.5,54", album: "0a" },
+    { q: "2027", area: "gemeinsam", camera: "Apple iPhone 16", media: "video", unknown: "conflict", box: "9.5,53,10.5,54", album: "0a", tag: "Oma & Opa", person: "Käthe", by: "Opa" },
   ];
   for (const criteria of searches) {
     expect(criteriaOf(searchAddress(criteria))).toEqual(criteria);

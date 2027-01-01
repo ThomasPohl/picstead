@@ -11,6 +11,15 @@ dependencies = [
     # Decoder only. pillow-heif would bundle the GPL-licensed x265 encoder.
     "pi-heif>=1.4",
     "geonamescache>=3.0",
+    # Reads XMP. The parser of Python alone is not safe for files from others.
+    "defusedxml>=0.7.1",
+]
+
+[project.optional-dependencies]
+# To find people and contents, see docs/lizenzen.md
+models = [
+    "numpy>=2.0",
+    "onnxruntime>=1.32",
 ]
 
 [project.scripts]
@@ -20,6 +29,8 @@ picstead = "picstead.cli:main"
 dev = [
     "httpx2>=2.18",
     "mypy>=2.5",
+    "numpy>=2.0",
+    "onnxruntime>=1.32",
     "pytest>=9.2",
     "ruff>=0.17",
 ]
@@ -51,7 +62,7 @@ strict = true
 files = ["src", "tests"]
 
 [[tool.mypy.overrides]]
-module = ["geonamescache.*", "pi_heif.*", "pillow_heif.*"]
+module = ["geonamescache.*", "onnxruntime.*", "pi_heif.*", "pillow_heif.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

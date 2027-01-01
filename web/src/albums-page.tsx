@@ -23,7 +23,7 @@ export function AlbumsPage({ overview, onError }: Props) {
   const [problem, setProblem] = useState("");
   const [name, setName] = useState("");
   const run = overview.run?.id;
-  const { albumVersion } = edits;
+  const { collectionVersion } = edits;
 
   useEffect(() => {
     if (run === undefined) return;
@@ -39,7 +39,7 @@ export function AlbumsPage({ overview, onError }: Props) {
     return () => {
       current = false;
     };
-  }, [run, albumVersion, onError]);
+  }, [run, collectionVersion, onError]);
 
   const loaded = found !== null;
   useLayoutEffect(() => {

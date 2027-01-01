@@ -5,13 +5,14 @@ import threading
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
 from contextlib import asynccontextmanager
 from datetime import date
-from typing import Annotated, Any, Literal, Self, cast
+from typing import Annotated, Any, Literal, Self, TypeVar, cast
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, Field, field_validator, model_validator
 
+from picstead import metadata, towns
 from picstead.config import Config, normalize_user
 from picstead.library import open_snapshot
 from picstead.previews import PreviewStore
@@ -20,14 +21,20 @@ from picstead.service import (
     albums,
     changes,
     duplicates,
+    locations,
     memories,
     originals,
+    people,
+    photographers,
     review,
     search,
     stacks,
+    tags,
+    taken,
     timeline,
 )
 from picstead.service.accounts import Session
+from picstead.service.log_copy import LogCopy
 from picstead.service.throttle import Throttle
 
 COOKIE = "picstead_session"
@@ -57,6 +64,13 @@ _SECURITY_HEADERS = {
 }
 
 
+T = TypeVar("T")
+
+
+def clean_name(name: str) -> str:
+    return " ".join("".join(char for char in name if char.isprintable()).split())
+
+
 class Credentials(BaseModel):
     name: str = Field(max_length=100)
     password: str = Field(max_length=accounts.MAX_PASSWORD)
@@ -81,6 +95,153 @@ class Changes(BaseModel):
     value: int
 
 
+class TagChange(BaseModel):
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    photos: list[Annotated[str, Field(max_length=64)]] = Field(min_length=1, max_length=MAX_PHOTOS)
+    tag: str = Field(max_length=tags.MAX_LENGTH)
+    present: bool
+
+    @field_validator("tag")
+    @classmethod
+    def clean(cls, tag: str) -> str:
+        if not (text := clean_name(tag)):
+            raise ValueError("Empty")
+        return text
+
+
+FaceId = Annotated[str, Field(pattern=r"^[0-9A-Za-z-]{1,64}-\d{1,5}-\d{1,5}$")]
+PersonName = Annotated[str, Field(max_length=people.MAX_LENGTH)]
+
+
+def _full_name(name: str) -> str:
+    if not (name := clean_name(name)):
+        raise ValueError("Empty")
+    return name
+
+
+PhotographerName = Annotated[
+    str, Field(max_length=photographers.MAX_LENGTH), AfterValidator(_full_name)
+]
+
+
+class PeopleChange(BaseModel):
+    """Exactly one of: name faces, rename a person, take a person off photos, or undo."""
+
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    faces: list[FaceId] = Field([], max_length=people.MAX_FACES)
+    # All similar faces get the name too.
+    whole: bool = False
+    # None says that this is nobody to remember.
+    name: PersonName | None = None
+    # The current name of a person
+    person: PersonName | None = None
+    # These photos do not show the person.
+    photos: list[Annotated[str, Field(max_length=64)]] = Field([], max_length=MAX_PHOTOS)
+    undo: str | None = Field(None, pattern=r"^[0-9a-f]{32}$")
+
+    @field_validator("name", "person")
+    @classmethod
+    def clean(cls, name: str | None) -> str | None:
+        if name is not None and not (name := clean_name(name)):
+            raise ValueError("Empty")
+        return name
+
+    @model_validator(mode="after")
+    def complete(self) -> Self:
+        if sum((bool(self.faces), self.person is not None, self.undo is not None)) != 1:
+            raise ValueError("Exactly one way is needed")
+        if self.person is not None and bool(self.photos) == bool(self.name):
+            raise ValueError("A person needs either a new name or photos")
+        if self.photos and self.person is None:
+            raise ValueError("Photos need a person")
+        return self
+
+
+class PhotographerChange(BaseModel):
+    """Either a name for photos, or None to remove it, or the number of a change to undo"""
+
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    photos: list[Annotated[str, Field(max_length=64)]] = Field([], max_length=MAX_PHOTOS)
+    name: PhotographerName | None = None
+    undo: str | None = Field(None, pattern=r"^[0-9a-f]{32}$")
+
+    @model_validator(mode="after")
+    def complete(self) -> Self:
+        if bool(self.photos) == bool(self.undo) or (self.undo and self.name):
+            raise ValueError("Exactly one way is needed")
+        return self
+
+
+class PlaceChange(BaseModel):
+    """Either a town for photos, or None to remove it, or the number of a change to undo"""
+
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    photos: list[Annotated[str, Field(max_length=64)]] = Field([], max_length=MAX_PHOTOS)
+    town: int | None = Field(None, ge=1, lt=1 << 62)
+    undo: str | None = Field(None, pattern=r"^[0-9a-f]{32}$")
+
+    @model_validator(mode="after")
+    def complete(self) -> Self:
+        if bool(self.photos) == bool(self.undo) or (self.undo and self.town):
+            raise ValueError("Exactly one way is needed")
+        return self
+
+
+class CameraOwner(BaseModel):
+    name: PhotographerName
+    since: str | None = None
+    until: str | None = None
+
+    @model_validator(mode="after")
+    def complete(self) -> Self:
+        self.owner()
+        return self
+
+    def owner(self) -> photographers.Owner:
+        return photographers.Owner(self.name, self.since, self.until)
+
+
+class CameraChange(BaseModel):
+    """Either all owners of a camera or the number of a change to undo"""
+
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    camera: str | None = Field(None, max_length=300)
+    owners: list[CameraOwner] = Field([], max_length=photographers.MAX_OWNERS)
+    undo: str | None = Field(None, pattern=r"^[0-9a-f]{32}$")
+
+    @model_validator(mode="after")
+    def complete(self) -> Self:
+        if bool(self.camera) == bool(self.undo) or (self.undo and self.owners):
+            raise ValueError("Exactly one way is needed")
+        return self
+
+
+class DateChange(BaseModel):
+    """Exactly one of the four ways to change the date of photos."""
+
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    photos: list[Annotated[str, Field(max_length=64)]] = Field([], max_length=MAX_PHOTOS)
+    value: str | None = None
+    source: Literal["exif", "video", "filename", "container", "folder", "file"] | None = None
+    # The file decides again.
+    reset: Literal[True] | None = None
+    # Number of an earlier change. It names the photos.
+    undo: str | None = Field(None, pattern=r"^[0-9a-f]{32}$")
+
+    @field_validator("value")
+    @classmethod
+    def clean(cls, value: str | None) -> str | None:
+        return value and taken.clean(value)
+
+    @model_validator(mode="after")
+    def complete(self) -> Self:
+        if sum(way is not None for way in (self.value, self.source, self.reset, self.undo)) != 1:
+            raise ValueError("Exactly one way is needed")
+        if bool(self.photos) == bool(self.undo):
+            raise ValueError("Photos do not fit to this change")
+        return self
+
+
 class AlbumChange(BaseModel):
     id: str = Field(pattern=r"^[0-9a-f]{32}$")
     action: albums.Action
@@ -90,8 +251,7 @@ class AlbumChange(BaseModel):
     @field_validator("name")
     @classmethod
     def clean(cls, name: str | None) -> str | None:
-        text = "".join(char for char in name or "" if char.isprintable())
-        return " ".join(text.split()) or None
+        return clean_name(name or "") or None
 
     @model_validator(mode="after")
     def complete(self) -> Self:
@@ -103,11 +263,17 @@ class AlbumChange(BaseModel):
 
 
 def create_app(config: Config) -> FastAPI:
+    log_copy = LogCopy(config.service_dir, config.log_copy_dir) if config.log_copy_dir else None
+
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         accounts.open_accounts(config.service_dir).close()  # upgrade the schema once
         changes.open_changes(config.service_dir).close()
+        if log_copy:
+            log_copy.start()
         yield
+        if log_copy:
+            log_copy.stop()
 
     app = FastAPI(title="Picstead", lifespan=lifespan, openapi_url=None)
     throttle = Throttle()
@@ -222,6 +388,7 @@ def create_app(config: Config) -> FastAPI:
         run = snapshot.execute("SELECT max(id) FROM run").fetchone()[0]
         return f"{run}-{changes.view_version(snapshot)}"
 
+    faces = people.Cache()
     newest_stacks: tuple[str, stacks.Stacks] = ("", stacks.Stacks())
 
     def current_stacks(snapshot: sqlite3.Connection) -> stacks.Stacks:
@@ -264,6 +431,8 @@ def create_app(config: Config) -> FastAPI:
             ],
             "months": timeline.months(snapshot, current_stacks(snapshot), ids) if snapshot else [],
             "run": run,
+            "faces": config.faces is not None,
+            "logCopy": log_copy and {"at": log_copy.finished_at, "failed": log_copy.failed},
         }
 
     @app.get("/api/years/{year}")
@@ -315,6 +484,10 @@ def create_app(config: Config) -> FastAPI:
         return {
             "places": search.places(snapshot, ids) if snapshot else [],
             "cameras": search.cameras(snapshot, ids) if snapshot else [],
+            "tags": tags.names(snapshot, ids) if snapshot else [],
+            "contents": search.contents(snapshot, ids) if snapshot else [],
+            "people": people.names(snapshot, faces.get(snapshot), ids) if snapshot else [],
+            "photographers": photographers.names(snapshot, ids) if snapshot else [],
         }
 
     @app.get("/api/search")
@@ -325,17 +498,32 @@ def create_app(config: Config) -> FastAPI:
         area: Annotated[str | None, Query(max_length=50)] = None,
         camera: Annotated[str | None, Query(max_length=300)] = None,
         media: Literal["image", "video"] | None = None,
-        unknown: Literal["place", "date"] | None = None,
+        unknown: Literal["place", "guess", "date", "conflict"] | None = None,
         box: Annotated[str | None, Query(pattern=_BOX)] = None,
         album: Annotated[str | None, Query(max_length=50)] = None,
+        tag: Annotated[str | None, Query(max_length=tags.MAX_LENGTH)] = None,
+        person: Annotated[str | None, Query(max_length=people.MAX_LENGTH)] = None,
+        by: Annotated[str | None, Query(max_length=300)] = None,
     ) -> dict[str, Any]:
         if snapshot is None:
             raise HTTPException(404, "Nothing indexed yet")
         corners = tuple(float(part) for part in box.split(",")) if box else None
+        known, ids = faces.get(snapshot), area_ids(current)
+        showing = people.photos_of(known, ids, person) if person else None
         filters = search.Filters(
-            area, camera, media, unknown, cast(search.Box | None, corners), album
+            area=area,
+            camera=camera,
+            media=media,
+            unknown=unknown,
+            box=cast(search.Box | None, corners),
+            album=album,
+            tag=tag,
+            photos=showing,
+            by=photographers.spellings(snapshot, ids, by) if by else None,
         )
-        total, photos = search.find(snapshot, area_ids(current), q, filters)
+        total, photos = search.find(
+            snapshot, ids, q, filters, lambda word: people.photos_like(known, ids, word)
+        )
         return {
             "run": current_state(snapshot),
             "total": total,
@@ -435,6 +623,176 @@ def create_app(config: Config) -> FastAPI:
                 value=body.value,
             )
 
+    @app.get("/api/people")
+    def all_people(current: SignedIn, snapshot: Library) -> dict[str, Any]:
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        return {
+            "enabled": config.faces is not None,
+            **people.overview(snapshot, faces.get(snapshot), area_ids(current)),
+        }
+
+    @app.post("/api/people", status_code=204)
+    def change_people(
+        body: PeopleChange,
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> None:
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        ids = area_ids(current)
+        if body.undo:
+            people.undo(log, ids, id=body.id, user=current.user, change=body.undo)
+            return
+        known = faces.get(snapshot)
+        if body.person is None:
+            wanted = [known.faces.get(face) for face in dict.fromkeys(body.faces)]
+            chosen = [face for face in wanted if face and face.area in ids]
+            if len(chosen) != len(wanted):
+                raise HTTPException(404, "Unknown face")
+            entries = people.name_faces(known, chosen, body.name, body.whole)
+        elif body.name:
+            entries = people.rename(known, ids, body.person, body.name)
+        else:
+            entries = people.not_this(known, ids, set(body.photos), body.person)
+        people.save(log, snapshot, id=body.id, user=current.user, entries=entries)
+
+    @app.get("/api/faces/{face}")
+    def face_tile(face: FaceId, current: SignedIn, snapshot: Library) -> Response:
+        found = snapshot and faces.get(snapshot).faces.get(face)
+        if not snapshot or not found or found.area not in area_ids(current):
+            raise HTTPException(404, "Unknown face")
+        sha256 = timeline.content_of(snapshot, [found.area], found.photo)
+        content = sha256 and previews.preview(sha256)
+        if not content:
+            raise HTTPException(404, "No preview")
+        # A face keeps its address only as long as it stays at the same place.
+        headers = {"Cache-Control": "private, max-age=86400", "Vary": "Cookie"}
+        return Response(people.tile(content, found), media_type="image/jpeg", headers=headers)
+
+    @app.post("/api/tags")
+    def change_tag(
+        body: TagChange,
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> dict[str, list[str]]:
+        """Answers with the photos that did not have the tag before, or did have it."""
+        photos = known_photos(snapshot, current, body.photos)
+        changed = tags.change(
+            log, id=body.id, user=current.user, photos=photos, tag=body.tag, present=body.present
+        )
+        return {"changed": changed}
+
+    @app.post("/api/photographers", status_code=204)
+    def change_photographer(
+        body: PhotographerChange,
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> None:
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        if body.undo:
+            # A run may have removed some of them meanwhile.
+            photos = changes.find_photos(
+                snapshot, area_ids(current), photographers.changed_by(log, body.undo)
+            )
+            photographers.undo_photos(
+                log, id=body.id, user=current.user, photos=photos, change=body.undo
+            )
+            return
+        photos = known_photos(snapshot, current, body.photos)
+        photographers.set_photos(log, id=body.id, user=current.user, photos=photos, name=body.name)
+
+    @app.get("/api/towns")
+    def find_towns(
+        current: SignedIn, q: Annotated[str, Query(max_length=100)] = ""
+    ) -> list[dict[str, Any]]:
+        return towns.find(config.library_dir, q)
+
+    @app.post("/api/places", status_code=204)
+    def change_place(
+        body: PlaceChange,
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> None:
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        if body.undo:
+            # A run may have removed some of them meanwhile.
+            photos = changes.find_photos(
+                snapshot, area_ids(current), locations.changed_by(log, body.undo)
+            )
+            locations.undo(log, id=body.id, user=current.user, photos=photos, change=body.undo)
+            return
+        photos = known_photos(snapshot, current, body.photos)
+        town = towns.get(config.library_dir, body.town) if body.town else None
+        if body.town and town is None:
+            raise HTTPException(404, "Unknown town")
+        locations.set_all(log, id=body.id, user=current.user, photos=photos, town=town)
+
+    @app.get("/api/cameras")
+    def cameras(current: SignedIn, snapshot: Library) -> list[dict[str, Any]]:
+        return photographers.cameras(snapshot, area_ids(current)) if snapshot else []
+
+    @app.post("/api/cameras", status_code=204)
+    def change_camera(
+        body: CameraChange,
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> None:
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        areas = area_ids(current)
+        if body.undo:
+            photographers.undo_owners(
+                log, id=body.id, user=current.user, areas=areas, change=body.undo
+            )
+        elif body.camera:
+            photographers.set_owners(
+                log,
+                snapshot,
+                id=body.id,
+                user=current.user,
+                areas=areas,
+                camera=body.camera,
+                owners=[owner.owner() for owner in body.owners],
+            )
+
+    @app.post("/api/dates")
+    def change_dates(
+        body: DateChange,
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> dict[str, int]:
+        """Answers with the number of changed photos."""
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        if body.undo:
+            # A run may have removed some of them meanwhile.
+            photos = changes.find_photos(
+                snapshot, area_ids(current), taken.changed_by(log, body.undo)
+            )
+            changed = taken.undo(
+                log, id=body.id, user=current.user, photos=photos, change=body.undo
+            )
+            return {"changed": changed}
+        photos = known_photos(snapshot, current, body.photos)
+        if body.source:
+            changed = taken.use_source(
+                log, snapshot, id=body.id, user=current.user, photos=photos, source=body.source
+            )
+        else:
+            changed = taken.set_all(
+                log, id=body.id, user=current.user, photos=photos, value=body.value
+            )
+        return {"changed": changed}
+
     @app.post("/api/albums/{album}", status_code=204)
     def change_album(
         album: Annotated[str, Path(pattern=r"^[0-9a-f]{32}$")],
@@ -493,17 +851,48 @@ def create_app(config: Config) -> FastAPI:
         photo: Annotated[str, Path(max_length=64)], current: SignedIn, snapshot: Library
     ) -> FileResponse:
         """All pixels of a photo, or a video. Supports requests for parts of the file."""
+        return original_file(photo, current, snapshot)
+
+    @app.get("/api/photos/{photo}/live")
+    def live_video(
+        photo: Annotated[str, Path(max_length=64)], current: SignedIn, snapshot: Library
+    ) -> FileResponse:
+        """The video of a Live Photo."""
+        return original_file(photo, current, snapshot, live=True)
+
+    @app.get("/api/photos/{photo}/file")
+    def untouched_file(
+        photo: Annotated[str, Path(max_length=64)], current: SignedIn, snapshot: Library
+    ) -> FileResponse:
+        """The file itself with its name and everything it contains, to be saved elsewhere."""
         areas = config.areas_for(current.user)
+        path = reach(lambda: snapshot and originals.untouched(snapshot, areas, photo))
+        if not path:
+            raise HTTPException(404, "Unknown photo")
+        headers = {"Cache-Control": "private, no-store"}
+        return FileResponse(
+            path, media_type="application/octet-stream", filename=path.name, headers=headers
+        )
+
+    def reach(look: Callable[[], T]) -> T:
         try:
             # A storage that hangs must not occupy all threads, or the whole app would hang.
             if not reaching.acquire(blocking=False):
                 raise originals.Unreachable
             try:
-                source = snapshot and originals.find(snapshot, previews, areas, photo)
+                return look()
             finally:
                 reaching.release()
         except originals.Unreachable as error:
             raise HTTPException(503, "The original cannot be reached") from error
+
+    def original_file(
+        photo: str, current: Session, snapshot: sqlite3.Connection | None, live: bool = False
+    ) -> FileResponse:
+        areas = config.areas_for(current.user)
+        source = reach(
+            lambda: snapshot and originals.find(snapshot, previews, areas, photo, live=live)
+        )
         if not source:
             raise HTTPException(404, "Nothing a browser could show")
         headers = {"Cache-Control": "private, max-age=3600", "Vary": "Cookie"}
@@ -531,9 +920,15 @@ def create_app(config: Config) -> FastAPI:
         photo: Annotated[str, Path(max_length=64)], current: SignedIn, snapshot: Library
     ) -> dict[str, Any]:
         found = snapshot and originals.describe(snapshot, config.areas_for(current.user), photo)
-        if not found:
+        if not found or snapshot is None:
             raise HTTPException(404, "Unknown photo")
-        return found
+        sha256 = found.pop("sha256")
+        return {
+            **found,
+            "faces": people.in_photo(faces.get(snapshot), photo),
+            "photographer": photographers.of_photo(snapshot, photo),
+            "metadata": metadata.find(config.library_dir, sha256),
+        }
 
     if config.web_dir is not None:
         app.mount("/", StaticFiles(directory=config.web_dir, html=True))

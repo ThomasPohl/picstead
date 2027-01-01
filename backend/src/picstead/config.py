@@ -33,6 +33,27 @@ class Area:
 
 
 @dataclass(frozen=True)
+class Contents:
+    """Search for what photos show"""
+
+    minutes: int = 60  # per run
+
+
+@dataclass(frozen=True)
+class Faces:
+    """Search for people. Without a recognizer of its own, the standard model is used."""
+
+    minutes: int = 60  # per run
+    recognizer: Path | None = None
+    # Least similarity of two faces of the same person, 0 for the default
+    same: float = 0.0
+    # Pixels go into the own model as (value - mean) / scale.
+    mean: float = 0.0
+    scale: float = 1.0
+    bgr: bool = False
+
+
+@dataclass(frozen=True)
 class Config:
     library_dir: Path
     service_dir: Path
@@ -41,8 +62,11 @@ class Config:
     port: int = 8420
     secure_cookies: bool = True
     web_dir: Path | None = None
+    log_copy_dir: Path | None = None
     settle_seconds: int = 120
     image_timeout_seconds: int = 60
+    faces: Faces | None = None
+    contents: Contents | None = None
 
     def areas_for(self, user: str) -> tuple[Area, ...]:
         return tuple(area for area in self.areas if normalize_user(user) in area.members)
@@ -92,6 +116,8 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
     storage = _Table("storage", root.take("storage", dict))
     server = _Table("server", root.take("server", dict, {}))
     run = _Table("run", root.take("run", dict, {}))
+    faces = _Table("faces", root.take("faces", dict, {}))
+    contents = _Table("contents", root.take("contents", dict, {}))
     area_tables = root.take("areas", list)
     root.done()
 
@@ -100,6 +126,7 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
         return Path(os.path.abspath(base / Path(value).expanduser()))  # noqa: PTH100
 
     web = server.take("web", str, "")
+    log_copy = storage.take("log_copy", str, "")
     config = Config(
         library_dir=path(storage.take("library", str)),
         service_dir=path(storage.take("service", str)),
@@ -107,14 +134,41 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
         port=server.take("port", int, 8420),
         secure_cookies=server.take("secure_cookies", bool, True),
         web_dir=path(web) if web else None,
+        log_copy_dir=path(log_copy) if log_copy else None,
         settle_seconds=run.take("settle_seconds", int, 120),
         image_timeout_seconds=run.take("image_timeout_seconds", int, 60),
+        faces=_parse_faces(faces, path),
+        contents=_parse_contents(contents),
         areas=tuple(_parse_area(_Table("areas", item), path) for item in area_tables),
     )
-    for table in (storage, server, run):
+    for table in (storage, server, run, faces, contents):
         table.done()
     _check(config)
     return config
+
+
+def _parse_faces(table: _Table, path: Any) -> Faces | None:
+    enabled = table.take("enabled", bool, False)
+    recognizer = table.take("recognizer", str, "")
+    faces = Faces(
+        minutes=table.take("minutes", int, 60),
+        recognizer=path(recognizer) if recognizer else None,
+        same=table.take("same", float, 0.0),
+        mean=table.take("mean", float, 0.0),
+        scale=table.take("scale", float, 1.0),
+        bgr=table.take("bgr", bool, False),
+    )
+    if faces.minutes < 1 or not 0 <= faces.same < 1 or faces.scale <= 0:
+        raise ConfigError("Numbers in [faces] are out of range")
+    return faces if enabled else None
+
+
+def _parse_contents(table: _Table) -> Contents | None:
+    enabled = table.take("enabled", bool, False)
+    contents = Contents(minutes=table.take("minutes", int, 60))
+    if contents.minutes < 1:
+        raise ConfigError("contents.minutes must be positive")
+    return contents if enabled else None
 
 
 def _parse_area(table: _Table, path: Any) -> Area:
@@ -144,6 +198,8 @@ def _check(config: Config) -> None:
     folders = [(f"area {area.id}", area.path.resolve()) for area in config.areas]
     folders.append(("storage.library", config.library_dir.resolve()))
     folders.append(("storage.service", config.service_dir.resolve()))
+    if config.log_copy_dir:
+        folders.append(("storage.log_copy", config.log_copy_dir.resolve()))
     for index, (name, folder) in enumerate(folders):
         for other_name, other in folders[index + 1 :]:
             if folder.is_relative_to(other) or other.is_relative_to(folder):

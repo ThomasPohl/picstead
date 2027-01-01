@@ -700,6 +700,14 @@ input[type="radio"] {
   color: #a9b4b6;
 }
 
+.sheet dd.choices {
+  margin-top: 6px;
+}
+
+.sheet .choices button {
+  color: #f3f6f6;
+}
+
 .sheet dd.other {
   color: #a9b4b6;
 }
@@ -985,6 +993,7 @@ main.map > header {
 
 .selection {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 8px 8px 8px 18px;
@@ -1011,11 +1020,27 @@ main.map > header {
 /* Above the bar, which stays if something went wrong */
 .toast {
   top: auto;
-  z-index: 4;
+  /* Above an open photo as well */
+  z-index: 11;
 }
 
 body:has(.selection) .toast {
   bottom: calc(84px + env(safe-area-inset-bottom));
+}
+
+/* With one more button, the bar needs a second row on phones. */
+@media (max-width: 540px) {
+  .selection > p > span {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+
+  body:has(.selection > button:not(.round)) .toast {
+    bottom: calc(136px + env(safe-area-inset-bottom));
+  }
 }
 
 dialog {
@@ -1067,5 +1092,189 @@ main.photos > .choices {
 
 .sheet .link {
   display: block;
+  color: #f3f6f6;
   margin-top: 6px;
+}
+
+.date {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 12px;
+}
+
+.date label {
+  min-width: 0;
+}
+
+.date select {
+  margin-top: 4px;
+}
+
+dialog form + .choices {
+  margin-top: 12px;
+}
+
+.date p {
+  grid-column: 1 / -1;
+  margin: 12px 0 0;
+}
+
+.date .primary {
+  justify-self: start;
+}
+
+dialog h3 {
+  margin: 20px 0 0;
+  font-size: 16px;
+}
+
+.people ul {
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+}
+
+.people li {
+  text-align: center;
+}
+
+.people li button {
+  width: 100%;
+  padding: 0;
+  border-radius: 14px;
+  background: none;
+  font-weight: 600;
+}
+
+.people section > p {
+  margin-top: 0;
+}
+
+span.face,
+.albums li span.face {
+  display: block;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--soft);
+}
+
+.face img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.faces {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.sheet .persons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.sheet .persons button {
+  width: 92px;
+  padding: 0;
+  border-radius: 14px;
+  background: none;
+  color: #f3f6f6;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.sheet .persons .face {
+  margin-bottom: 4px;
+}
+
+.cameras ul {
+  padding-inline: 16px;
+}
+
+.cameras li {
+  padding: 10px 0;
+}
+
+.cameras li a {
+  color: inherit;
+  font-weight: 600;
+}
+
+.cameras li > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.owners fieldset {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 12px;
+  margin: 0 0 14px;
+  padding: 0;
+  border: 0;
+}
+
+.owners fieldset label:first-child {
+  grid-column: 1 / -1;
+}
+
+.owners fieldset label {
+  display: block;
+  min-width: 0;
+}
+
+/* Date fields are wider than their column on some phones. */
+.owners fieldset input {
+  width: 100%;
+  min-width: 0;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.check input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+}
+
+.sheet summary {
+  padding: 10px 0;
+  cursor: pointer;
+}
+
+.sheet table {
+  width: 100%;
+  margin-bottom: 16px;
+  border-collapse: collapse;
+  font-size: 14px;
+  table-layout: fixed;
+}
+
+.sheet caption {
+  padding: 6px 0;
+  font-weight: 600;
+  text-align: left;
+}
+
+.sheet :is(th, td) {
+  padding: 5px 8px 5px 0;
+  border-top: 1px solid rgb(255 255 255 / 15%);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+  text-align: left;
+  vertical-align: top;
+}
+
+.sheet th {
+  color: #a9b4b4;
 }

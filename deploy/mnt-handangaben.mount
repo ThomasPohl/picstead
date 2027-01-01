@@ -1,0 +1,13 @@
+# Beispiel für den Ordner, in den Picstead Favoriten, Alben und andere Handangaben kopiert.
+# Anpassen und als /etc/systemd/system/mnt-handangaben.mount ablegen.
+[Unit]
+Description=Picstead: Ordner für die Kopie der Handangaben
+
+[Mount]
+# Ein eigener Ordner, nicht der mit den Fotos.
+What=//nas.example.org/picstead
+Where=/mnt/handangaben
+Type=cifs
+# Nur der Dienst darf hier lesen und schreiben. Am besten ein eigenes Konto verwenden.
+Options=rw,soft,echo_interval=10,nosuid,nodev,noexec,credentials=/etc/picstead/smb-credentials-kopie,uid=picstead-service,gid=picstead,file_mode=0600,dir_mode=0700
+TimeoutSec=60

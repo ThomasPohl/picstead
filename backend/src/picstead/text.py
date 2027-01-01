@@ -21,15 +21,19 @@ def fold(text: str) -> str:
     return " ".join("".join(char if char.isalnum() else " " for char in letters).split())
 
 
-def search_text(names: Iterable[str]) -> str:
+def spellings(names: Iterable[str]) -> list[str]:
     """All names in every spelling people type: "Köln" as "koln" and as "koeln"."""
-    spellings: dict[str, None] = {}
+    found: dict[str, None] = {}
     for name in names:
         composed = unicodedata.normalize("NFC", name.casefold())
         for spelling in (fold(composed), fold(composed.translate(_UMLAUTS))):
             if spelling:
-                spellings[spelling] = None
-    return "".join(f" {spelling}" for spelling in spellings)
+                found[spelling] = None
+    return list(found)
+
+
+def search_text(names: Iterable[str]) -> str:
+    return "".join(f" {spelling}" for spelling in spellings(names))
 
 
 def folder_text(path: str) -> str:

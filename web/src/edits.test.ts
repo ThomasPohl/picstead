@@ -71,6 +71,18 @@ test("many photos are changed in as few requests as possible", async () => {
   expect(calls).toEqual([500, 1]);
 });
 
+test("dates are changed in parts and taken back in reverse order", async () => {
+  const change = vi.spyOn(api, "changeDates").mockResolvedValueOnce(500).mockResolvedValue(1);
+  const edits = new Edits();
+  const photos = Array.from({ length: 501 }, (_, index) => `p${index}`);
+  const { changed, undo } = await edits.changeDates(photos, { value: "2005-08" });
+  expect(changed).toBe(501);
+  const [first, second] = change.mock.calls.map(([body]) => body.id);
+  await undo();
+  const undone = change.mock.calls.slice(2).map(([body]) => "undo" in body && body.undo);
+  expect(undone).toEqual([second, first]);
+});
+
 test("a large album is created with the first photos and filled with the others", async () => {
   vi.spyOn(api, "changeAlbum").mockResolvedValue();
   const edits = new Edits();
@@ -81,5 +93,5 @@ test("a large album is created with the first photos and filled with the others"
     ["create", "Zoo"],
     ["add", undefined],
   ]);
-  expect(edits.albumVersion).toBe(1);
+  expect(edits.collectionVersion).toBe(1);
 });

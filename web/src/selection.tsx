@@ -1,27 +1,45 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { type Album, ApiError, type Photo, api } from "./api";
+import { DateDialog, useDateChange, withStacks } from "./date-dialog";
 import { randomId } from "./edits";
 import { useEdits } from "./edits-hook";
 import { count, errorText, number } from "./format";
-import { Album as AlbumIcon, Heart, Trash } from "./icons";
+import { Album as AlbumIcon, Heart, Pencil, Share, Trash } from "./icons";
 import { useNotify } from "./notify";
+import { PhotographerDialog, usePhotographerChange } from "./photographer-dialog";
+import { PlaceDialog, usePlaceChange } from "./place-dialog";
+import { ShareDialog } from "./share-dialog";
+import { TagDialog, changeTags } from "./tag-dialog";
 
 interface Props {
   photos: Photo[];
   /** The album whose page this is */
   album: Album | null | undefined;
+  /** The tag that all photos on this page have */
+  tag: string | undefined;
+  /** The person that all photos on this page show */
+  person: string | undefined;
   onDone: () => void;
   /** The timeline now has other photos. */
   onChanged: () => void;
 }
 
 /** What can be done with the selected photos */
-export function SelectionBar({ photos, album, onDone, onChanged }: Props) {
+export function SelectionBar({ photos, album, tag, person, onDone, onChanged }: Props) {
   const edits = useEdits();
   const notify = useNotify();
   const [busy, setBusy] = useState(false);
   const [choosing, setChoosing] = useState(false);
+  const [dating, setDating] = useState(false);
+  const [tagging, setTagging] = useState(false);
+  const [crediting, setCrediting] = useState(false);
+  const [changing, setChanging] = useState(false);
+  const [placing, setPlacing] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const changePlace = usePlaceChange();
+  const changePhotographer = usePhotographerChange();
+  const changeDates = useDateChange(onChanged);
   const ids = photos.map(([id]) => id);
   const favorites = ids.length > 0 && ids.every((id) => edits.get(id).favorite);
   const unusable = busy || !ids.length;
@@ -74,6 +92,33 @@ export function SelectionBar({ photos, album, onDone, onChanged }: Props) {
       };
     });
 
+  const setTags = (tags: string[], present: boolean) =>
+    save(async () => {
+      const { all, undo } = await changeTags(edits, photos, tags, present);
+      edits.collectionsChanged();
+      const names = tags.map((name) => `„${name}“`).join(", ");
+      return {
+        text: `${pictures(all.length)} ${present ? "mit" : "ohne"} ${names}.`,
+        undo: async () => {
+          await undo();
+          edits.collectionsChanged();
+        },
+      };
+    });
+
+  const notThis = (name: string) =>
+    save(async () => {
+      const undo = await edits.changePeople({ person: name, photos: ids });
+      edits.collectionsChanged();
+      return {
+        text: `${pictures(ids.length)} ohne ${name}.`,
+        undo: async () => {
+          await undo();
+          edits.collectionsChanged();
+        },
+      };
+    });
+
   const add = (to: Album) =>
     save(async () => {
       const all = await withStacks(photos);
@@ -101,7 +146,10 @@ export function SelectionBar({ photos, album, onDone, onChanged }: Props) {
 
   return (
     <div class="selection" role="toolbar" aria-label="Auswahl">
-      <p role="status">{ids.length ? `${number.format(ids.length)} ausgewählt` : "Bilder antippen"}</p>
+      <p role="status">
+        {ids.length ? number.format(ids.length) : "Bilder antippen"}
+        {ids.length > 0 && <span> ausgewählt</span>}
+      </p>
       <button
         type="button"
         class="round"
@@ -123,6 +171,24 @@ export function SelectionBar({ photos, album, onDone, onChanged }: Props) {
       <button
         type="button"
         class="round"
+        aria-label="Teilen"
+        disabled={unusable}
+        onClick={() => setSharing(true)}
+      >
+        <Share />
+      </button>
+      <button
+        type="button"
+        class="round"
+        aria-label="Angaben ändern"
+        disabled={unusable}
+        onClick={() => setChanging(true)}
+      >
+        <Pencil />
+      </button>
+      <button
+        type="button"
+        class="round"
         aria-label="In den Papierkorb"
         disabled={unusable}
         onClick={trash}
@@ -133,6 +199,77 @@ export function SelectionBar({ photos, album, onDone, onChanged }: Props) {
         <button type="button" disabled={unusable} onClick={() => remove(album)}>
           Aus Album
         </button>
+      )}
+      {tag && (
+        <button type="button" disabled={unusable} onClick={() => setTags([tag], false)}>
+          Schlagwort entfernen
+        </button>
+      )}
+      {person && (
+        <button type="button" disabled={unusable} onClick={() => notThis(person)}>
+          Nicht {person}
+        </button>
+      )}
+      {tagging && (
+        <TagDialog
+          busy={busy}
+          without={tag ? [tag] : []}
+          onAdd={(tags) => setTags(tags, true)}
+          onClose={() => setTagging(false)}
+        />
+      )}
+      {sharing && <ShareDialog photos={photos} onClose={() => setSharing(false)} />}
+      {changing && (
+        <Dialog title="Angaben ändern" onClose={() => setChanging(false)}>
+          <ul>
+            {(
+              [
+                ["Datum festlegen", setDating],
+                ["Ort festlegen", setPlacing],
+                ["Schlagwörter", setTagging],
+                ["Fotografiert von", setCrediting],
+              ] as const
+            ).map(([name, open]) => (
+              <li key={name}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChanging(false);
+                    open(true);
+                  }}
+                >
+                  {name}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Dialog>
+      )}
+      {placing && (
+        <PlaceDialog
+          onTown={async (town) => {
+            if (await changePlace(photos, town, () => edits.collectionsChanged())) onDone();
+          }}
+          onClose={() => setPlacing(false)}
+        />
+      )}
+      {crediting && (
+        <PhotographerDialog
+          onName={async (name) => {
+            if (await changePhotographer(photos, name, () => edits.collectionsChanged())) onDone();
+          }}
+          onClose={() => setCrediting(false)}
+        />
+      )}
+      {dating && (
+        <DateDialog
+          photos={photos}
+          sources
+          onChange={async (change) => {
+            if (await changeDates(photos, change)) onDone();
+          }}
+          onClose={() => setDating(false)}
+        />
       )}
       {choosing && (
         <AlbumDialog
@@ -192,11 +329,12 @@ interface NameFormProps {
   label: string;
   action: string;
   name?: string;
+  longest?: number;
   busy: boolean;
   onSubmit: (name: string) => void;
 }
 
-export function NameForm({ label, action, name = "", busy, onSubmit }: NameFormProps) {
+export function NameForm({ label, action, name = "", longest = 100, busy, onSubmit }: NameFormProps) {
   const [text, setText] = useState(name);
   const clean = text.trim();
   return (
@@ -211,7 +349,7 @@ export function NameForm({ label, action, name = "", busy, onSubmit }: NameFormP
         <input
           autocomplete="off"
           enterkeyhint="done"
-          maxLength={100}
+          maxLength={longest}
           value={text}
           onInput={(event) => setText(event.currentTarget.value)}
         />
@@ -317,13 +455,4 @@ function problem(error: unknown): string {
     return "Ein Album kann nur Bilder aus einem Bereich enthalten.";
   }
   return errorText(error);
-}
-
-/** In the timeline, a photo with a number stands for its whole stack. */
-async function withStacks(photos: Photo[]): Promise<string[]> {
-  const ids = new Set(photos.map(([id]) => id));
-  for (const [id, , , , , , , , stack] of photos) {
-    if (stack) for (const [member] of (await api.stack(id)).photos) ids.add(member);
-  }
-  return [...ids];
 }
