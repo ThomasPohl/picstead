@@ -233,6 +233,7 @@ function Details({ photo, info, onChanged }: DetailsProps) {
   ];
   const rows: [string, string | null | undefined][] = [
     ["Ort", place && info.estimated ? `Vermutlich ${place}, geschätzt nach anderen Bildern` : place],
+    ["Zu sehen, automatisch erkannt", info.contents.join(", ")],
     ["Koordinaten", claim("position")?.replace(",", ", ")],
     ["Kamera", claim("camera")],
     ["Datei", info.name],

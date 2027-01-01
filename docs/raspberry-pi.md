@@ -172,18 +172,21 @@ sudo systemctl start picstead
 
 Das klappt auch nach einer Neuinstallation, sobald ein Lauf alle Fotos eingelesen hat: Picstead findet die Fotos über Pfad und Inhalt wieder. Der bisherige Stand bleibt als `changes-replaced-….db` im Ordner des Dienstes. Die Konten müssen nach einer Neuinstallation neu angelegt werden.
 
-## Personen finden
+## Personen und Bildinhalte finden
 
-Ausgeschaltet, bis man es selbst einschaltet. Der Lauf sucht dann in den Vorschaubildern nach Gesichtern und legt ähnliche zusammen. Namen vergibt man in der App unter „Suche“, „Alle Personen“. Bilder und Merkmale verlassen den Pi nicht.
+Beides ist ausgeschaltet, bis man es selbst einschaltet. Bilder und Ergebnisse verlassen den Pi nicht.
+
+- **Personen:** Der Lauf sucht in den Vorschaubildern nach Gesichtern und legt ähnliche zusammen. Namen vergibt man in der App unter „Suche“, „Alle Personen“.
+- **Bildinhalte:** Der Lauf erkennt rund 350 Dinge wie „Strand“, „Hund“ oder „Weihnachtsbaum“. Die Suche findet sie wie Orte.
 
 ```sh
-picstead faces                       # lädt einmal die Modelle, etwa 40 MB
-sudoedit /etc/picstead/config.toml   # enabled = true im Abschnitt [faces]
+sudoedit /etc/picstead/config.toml   # enabled = true in [faces], [contents] oder beiden
+picstead models                      # lädt einmal die Modelle, 40 MB für Personen, 350 MB für Inhalte
 sudo systemctl restart picstead
 picstead run
 ```
 
-Fehlt der Abschnitt `[faces]` noch, ihn aus `config.example.toml` übernehmen. Ein Lauf sucht höchstens eine Stunde, große Sammlungen brauchen mehrere Nächte. Mit `enabled = false` löscht der nächste Lauf alle Merkmale. Die vergebenen Namen bleiben und gelten wieder, wenn man die Suche erneut einschaltet.
+Fehlen die Abschnitte noch, sie aus `config.example.toml` übernehmen. Jede Suche dauert höchstens eine Stunde je Lauf, große Sammlungen brauchen mehrere Nächte. Mit `enabled = false` löscht der nächste Lauf alle Merkmale. Die vergebenen Namen bleiben und gelten wieder, wenn man die Suche erneut einschaltet.
 
 ## Sichern
 

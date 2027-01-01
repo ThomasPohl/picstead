@@ -1,0 +1,378 @@
+# Was die Suche nach Bildinhalten kennt.
+# Deutscher Name, weitere Wörter | englische Beschreibung; weitere Beschreibung
+# Nach einer Änderung tools/build_words.py ausführen.
+
+# Natur und Landschaft
+Strand, Sandstrand, Badestrand | a beach; people on a sandy beach
+Meer, Ozean, Küste, Nordsee, Ostsee | the ocean; the sea with waves
+Welle, Wellen, Brandung | big ocean waves
+Klippe, Steilküste, Felsküste | cliffs by the sea
+Insel | an island in the sea
+Leuchtturm | a lighthouse
+Hafen, Marina | a harbor with boats
+See, Bergsee, Seeufer | a lake; a mountain lake
+Fluss, Bach, Ufer | a river; a small stream
+Wasserfall | a waterfall
+Berg, Berge, Gebirge, Alpen, Gipfel | mountains; a mountain peak
+Tal, Schlucht | a valley between mountains; a canyon
+Gletscher | a glacier
+Vulkan | a volcano
+Höhle, Tropfsteinhöhle | the inside of a cave
+Wüste, Düne | a desert with sand dunes
+Wald, Bäume, Forst | a forest; trees in the woods
+Baum | a single tree
+Wiese, Feld, Weide | a green meadow; a grass field
+Acker, Getreide, Kornfeld | a wheat field; farmland
+Weinberg, Weinreben | a vineyard
+Garten, Beet | a garden with plants
+Park | a city park
+Blume, Blumen, Blüte | flowers; a close-up of a flower
+Rose, Rosen | a rose
+Sonnenblume | sunflowers
+Tulpe, Tulpen | tulips
+Mohn, Mohnblume | red poppies
+Lavendel | a lavender field
+Orchidee | an orchid
+Kaktus | a cactus
+Palme, Palmen | palm trees
+Pilz, Pilze | mushrooms growing in the forest
+Laub, Herbstlaub, Herbstblätter | autumn leaves; trees in fall colors
+Schnee, Winterlandschaft | a snowy landscape; snow
+Eiszapfen, Eis, Frost | icicles; frost and ice
+Nebel | fog; a foggy landscape
+Regen, Regentropfen | rain; a rainy day
+Pfütze | a puddle
+Regenbogen | a rainbow
+Gewitter, Blitz | lightning in the sky; a thunderstorm
+Wolken, Himmel | clouds in the sky
+Sonnenuntergang, Sonnenaufgang, Abendrot | a sunset; a sunrise
+Nacht, Nachthimmel | a photo taken at night
+Sterne, Sternenhimmel, Milchstraße | a starry night sky; the milky way
+Mond, Vollmond | the moon
+Polarlicht, Nordlicht | the northern lights
+Finsternis, Sonnenfinsternis | a solar eclipse
+
+# Tiere
+Hund, Hunde, Welpe | a dog; a puppy
+Katze, Katzen, Kater | a cat; a kitten
+Pferd, Pferde, Pony | a horse; a pony
+Kuh, Kühe, Rind | cows; a cow
+Kalb | a calf
+Schaf, Schafe, Lamm | sheep; a lamb
+Ziege, Ziegen | goats
+Schwein, Ferkel | pigs
+Esel | a donkey
+Huhn, Hühner, Hahn, Küken | chickens; a rooster
+Ente, Enten | ducks
+Gans, Gänse | geese
+Schwan, Schwäne | a swan
+Hase, Kaninchen | a rabbit
+Meerschweinchen, Hamster | a guinea pig; a hamster
+Eichhörnchen | a squirrel
+Igel | a hedgehog
+Fuchs | a fox
+Reh, Hirsch | a deer; a stag
+Wildschwein | wild boars
+Wolf | a wolf
+Bär | a bear
+Elefant, Elefanten | elephants; an elephant
+Giraffe, Giraffen | giraffes; a giraffe
+Zebra, Zebras | zebras; a zebra
+Löwe, Löwen, Tiger | a lion; a tiger
+Affe, Affen | a monkey; an ape
+Kamel, Dromedar, Lama, Alpaka | a camel; an alpaca
+Känguru | a kangaroo
+Pinguin, Pinguine | penguins
+Robbe, Seehund, Seelöwe | a seal; a sea lion
+Delfin, Wal | a dolphin; a whale
+Hai | a shark
+Fisch, Fische, Aquarium | fish in an aquarium; a fish
+Koralle, Korallen, Unterwasser | an underwater photo; a coral reef
+Qualle | a jellyfish
+Krebs, Krabbe, Hummer | a crab; a lobster
+Muschel, Muscheln | sea shells
+Schildkröte | a turtle
+Schlange | a snake
+Eidechse, Echse, Gecko | a lizard
+Krokodil | a crocodile
+Frosch, Kröte | a frog
+Vogel, Vögel | a bird; birds
+Möwe, Möwen | a seagull
+Storch, Reiher | a stork; a heron
+Eule | an owl
+Adler, Greifvogel, Falke | an eagle; a bird of prey
+Papagei, Wellensittich | a parrot
+Pfau | a peacock
+Flamingo | flamingos
+Taube, Tauben | pigeons
+Schmetterling | a butterfly
+Biene, Hummel, Wespe | a bee on a flower
+Marienkäfer, Käfer | a ladybug; a beetle
+Libelle | a dragonfly
+Spinne, Spinnennetz | a spider; a spider web
+Schnecke | a snail
+Dinosaurier | a dinosaur; a dinosaur skeleton
+
+# Menschen und Anlässe
+Baby, Säugling, Neugeborenes | a baby; a newborn baby
+Kind, Kinder | children; a child playing
+Gruppenfoto, Gruppe, Familienfoto | a group photo of people posing
+Porträt, Portrait | a portrait photo of a person
+Selfie | a selfie
+Passbild, Passfoto | a passport photo
+Menschenmenge, Publikum | a large crowd of people
+Hochzeit, Brautpaar, Braut | a wedding; a bride and groom
+Taufe | a baptism in a church
+Geburtstag, Geburtstagsfeier | a birthday party; a birthday cake with candles
+Einschulung, Schultüte, Zuckertüte | a child with a school cone on the first day of school
+Abschlussfeier, Abitur | a graduation ceremony
+Weihnachten, Weihnachtsbaum, Christbaum | a christmas tree; christmas decorations
+Weihnachtsmarkt | a christmas market at night
+Nikolaus, Weihnachtsmann | santa claus
+Krippe | a nativity scene
+Adventskranz | an advent wreath with four candles
+Plätzchen, Kekse | christmas cookies; cookies
+Geschenk, Geschenke | wrapped gifts; opening presents
+Ostern, Ostereier, Osternest | easter eggs
+Halloween, Kürbis | halloween pumpkins; a carved pumpkin
+Karneval, Fasching, Kostüm, Verkleidung | people in carnival costumes; a costume
+Silvester, Feuerwerk | fireworks
+Lagerfeuer, Feuer | a campfire; a bonfire
+Kerze, Kerzen | burning candles
+Laterne, Laternenumzug | a paper lantern parade at night
+Party, Feier | people celebrating at a party
+Tanz, Tanzen | people dancing
+Konzert, Bühne | a concert; a band on a stage
+Theater, Aufführung | a theater performance on stage
+Umzug, Parade | a parade in the street
+Jahrmarkt, Kirmes, Volksfest | a fairground at night; carnival rides
+Riesenrad | a ferris wheel
+Achterbahn, Freizeitpark | a roller coaster; an amusement park
+Karussell | a merry-go-round
+Zirkus | a circus
+Grillen, Grill, Grillfest | a barbecue; meat on a grill
+Picknick | a picnic on a blanket
+Friedhof, Grab | a cemetery; a grave
+
+# Essen und Trinken
+Essen, Gericht, Mahlzeit | a plate of food; a meal
+Frühstück | breakfast on a table
+Pizza | a pizza
+Nudeln, Pasta, Spaghetti | pasta; spaghetti
+Burger, Hamburger | a hamburger
+Pommes | french fries
+Wurst, Bratwurst | sausages
+Fleisch, Steak, Braten | a steak; roasted meat
+Suppe, Eintopf | a bowl of soup
+Salat | a salad
+Sushi | sushi
+Käse | a cheese platter
+Brot, Brötchen | bread; bread rolls
+Ei, Eier, Spiegelei | eggs; a fried egg
+Kuchen, Torte | a cake; a slice of cake
+Muffin, Cupcake | cupcakes; muffins
+Donut, Donuts | donuts
+Waffel, Waffeln, Pfannkuchen | waffles; pancakes
+Eisbecher, Eis, Speiseeis | ice cream
+Schokolade, Süßigkeiten | chocolate; candy
+Obst, Früchte | fruit; a bowl of fruit
+Apfel, Äpfel | apples
+Banane, Bananen | bananas
+Orange, Orangen, Zitrone | oranges; lemons
+Erdbeere, Erdbeeren | strawberries
+Kirsche, Kirschen | cherries
+Beeren, Himbeeren, Blaubeeren | berries
+Weintrauben, Trauben | grapes
+Gemüse | vegetables
+Tomate, Tomaten | tomatoes
+Karotte, Möhre, Karotten | carrots
+Brokkoli | broccoli
+Kaffee, Cappuccino | a cup of coffee
+Tee | a cup of tea
+Bier | a glass of beer
+Wein, Weinglas | a glass of wine
+Cocktail | a cocktail
+Flasche, Flaschen | bottles
+
+# Fahrzeuge und Verkehr
+Auto, Autos, Pkw | a car
+Oldtimer | a vintage car
+Lastwagen, Lkw, Laster | a truck
+Bus | a bus
+Wohnmobil, Wohnwagen, Camper | a camper van; a caravan
+Motorrad, Roller, Moped | a motorcycle; a scooter
+Fahrrad, Fahrräder, Rad | a bicycle; people riding bikes
+Zug, Bahn, Eisenbahn, Lokomotive | a train; a locomotive
+Straßenbahn, Tram | a tram
+Bahnhof, Bahnsteig, Gleise | a train station platform; railroad tracks
+Flugzeug, Flieger | an airplane
+Flughafen | an airport terminal
+Flugzeugfenster, Luftbild, Luftaufnahme | an aerial view; the view from an airplane window
+Hubschrauber | a helicopter
+Heißluftballon, Ballon | a hot air balloon
+Drohne | a drone
+Boot, Boote, Ruderboot | a boat; a rowing boat
+Schiff, Kreuzfahrtschiff, Fähre | a large ship; a cruise ship
+Segelboot, Segeln | a sailboat
+Kanu, Kajak, Paddeln | people in a canoe; a kayak
+Traktor, Trecker | a tractor
+Bagger, Baustelle, Kran | an excavator; a construction site
+Feuerwehr, Feuerwehrauto | a fire truck
+Polizei, Polizeiauto | a police car
+Krankenwagen, Rettungswagen | an ambulance
+Kutsche | a horse-drawn carriage
+Seilbahn, Gondel, Sessellift | a cable car; a chairlift
+Kinderwagen | a baby stroller
+Straße, Landstraße, Autobahn | a road; a highway
+Straßenschild, Verkehrsschild | a road sign
+Ampel | a traffic light
+Parkplatz | a parking lot
+Tankstelle | a gas station
+Tunnel | a tunnel
+Unfall, Unfallschaden | a damaged car after an accident
+
+# Gebäude und Orte
+Haus, Einfamilienhaus | a house
+Hochhaus, Wolkenkratzer, Skyline | skyscrapers; a city skyline
+Stadt, Innenstadt, Altstadt | a city street with buildings; an old town
+Dorf | a small village
+Marktplatz, Markt, Marktstand | a market with stalls
+Kirche, Dom, Kathedrale, Kapelle | a church; a cathedral
+Kirchenfenster | a stained glass window
+Moschee | a mosque
+Tempel, Pagode | a temple; a pagoda
+Burg, Schloss, Festung | a castle; a palace
+Ruine, Ruinen | ancient ruins
+Pyramide | the pyramids
+Turm, Aussichtsturm | a tower
+Uhrturm, Uhr | a clock; a clock tower
+Brücke | a bridge
+Windmühle, Mühle | a windmill
+Windrad, Windräder | wind turbines
+Fachwerkhaus, Fachwerk | half-timbered houses
+Hütte, Berghütte, Almhütte | a mountain hut; a wooden cabin
+Scheune, Bauernhof | a barn; a farm
+Brunnen, Springbrunnen | a fountain
+Statue, Denkmal, Skulptur | a statue; a monument
+Museum, Ausstellung | an exhibition in a museum
+Gemälde, Kunst | a painting on a wall
+Graffiti | graffiti on a wall
+Zoo, Gehege | animals in a zoo enclosure
+Spielplatz, Rutsche, Schaukel | a playground; a child on a swing
+Schwimmbad, Pool, Freibad | a swimming pool
+Zelt, Zelten, Campingplatz, Camping | a tent; a campsite
+Restaurant, Café, Biergarten | the inside of a restaurant; people sitting at a cafe
+Hotelzimmer, Hotel | a hotel room
+Geschäft, Laden, Supermarkt | the inside of a store; a supermarket
+Büro, Schreibtisch | an office desk
+Klassenzimmer, Schule | a classroom
+Krankenhaus | a hospital room
+Bibliothek, Bücherregal | a bookshelf; a library
+Treppe | a staircase
+Tür, Tor | a door; a gate
+Balkon, Terrasse | a balcony; a terrace with chairs
+Zaun | a fence
+Garage, Werkstatt | a workshop with tools; a garage
+Gewächshaus | a greenhouse
+Stadion | a sports stadium
+
+# Wohnen und Gegenstände
+Küche | a kitchen
+Badezimmer, Bad | a bathroom
+Schlafzimmer, Bett | a bedroom; a bed
+Wohnzimmer, Sofa | a living room with a sofa
+Kinderzimmer | a child's room with toys
+Dachboden, Keller | an attic; a basement
+Kamin, Ofen | a fireplace; a wood stove
+Umbau, Renovierung, Rohbau | a room under renovation; a house under construction
+Möbel, Stuhl, Tisch | furniture; a table with chairs
+Zimmerpflanze, Topfpflanze | a potted plant
+Vase, Blumenstrauß | a bouquet of flowers; a vase
+Fernseher | a television
+Computer, Laptop, Tastatur | a laptop computer; a computer keyboard
+Handy, Smartphone, Telefon | a smartphone
+Kamera, Fotoapparat | a camera
+Buch, Bücher | a book
+Spielzeug | toys
+Teddy, Kuscheltier, Stofftier | a teddy bear; stuffed animals
+Puppe | a doll
+Lego, Bausteine | lego bricks
+Modelleisenbahn | a model railway
+Brettspiel, Kartenspiel, Schach | a board game; playing cards; a chess board
+Puzzle | a jigsaw puzzle
+Luftballon, Luftballons | colorful balloons
+Schneemann | a snowman
+Sandburg | a sandcastle
+Drachen, Lenkdrachen | a kite in the sky
+Gitarre | a guitar
+Klavier, Flügel | a piano
+Trommel, Schlagzeug | drums
+Geige | a violin
+Trompete, Blaskapelle, Blasmusik | a brass band; a trumpet
+Schmuck, Ring | jewelry; a ring
+Armbanduhr, Uhr | a wristwatch
+Brille, Sonnenbrille | sunglasses
+Hut, Mütze | a person wearing a hat
+Regenschirm | an umbrella
+Rucksack | a backpack
+Koffer, Gepäck | suitcases
+Schuhe | shoes
+Anzug, Krawatte | a man in a suit and tie
+Tracht, Dirndl, Lederhose | people in traditional bavarian clothing
+Uniform | a person in uniform
+Nähen, Stricken, Wolle | knitting; sewing
+Basteln, Handarbeit | arts and crafts
+Kinderzeichnung, Zeichnung | a child's drawing
+Werkzeug | tools
+Holz, Brennholz | a stack of firewood
+Solaranlage, Photovoltaik | solar panels on a roof
+Fahne, Flagge | a flag
+
+# Sport und Freizeit
+Sport | people playing sports
+Fußball | people playing soccer; a soccer ball
+Handball, Volleyball, Basketball | a basketball game; a volleyball game
+Tennis, Federball | people playing tennis
+Tischtennis | table tennis
+Golf | people playing golf
+Laufen, Joggen, Marathon | people running a race
+Wandern, Wanderung | people hiking; a hiking trail
+Klettern | rock climbing
+Skifahren, Ski, Skipiste | people skiing; a ski slope
+Snowboard | a person snowboarding
+Schlitten, Rodeln | children sledding in the snow
+Schlittschuhlaufen, Eislaufen | people ice skating
+Schwimmen, Baden | people swimming
+Tauchen, Schnorcheln | a scuba diver
+Surfen, Surfer | a person surfing
+Skateboard, Skaten | a person riding a skateboard
+Reiten | a person riding a horse
+Angeln | a person fishing
+Turnen, Gymnastik | gymnastics
+Kampfsport, Judo, Karate | martial arts
+Medaille, Pokal, Siegerehrung | a medal; a trophy
+Rennen, Autorennen, Rennwagen | a race car on a track
+
+# Schriftstücke und Technik
+Dokument, Brief, Schriftstück | a photo of a document; a letter with text
+Quittung, Kassenbon, Rechnung | a receipt
+Visitenkarte, Ausweis | a business card; an id card
+Speisekarte | a restaurant menu
+Eintrittskarte, Ticket, Fahrkarte | a ticket
+Landkarte, Stadtplan, Karte | a map
+Handschrift, Notiz, Zettel | a handwritten note
+Zeitung, Zeitschrift | a newspaper
+Tafel, Whiteboard | a whiteboard with writing
+Schild, Hinweisschild, Infotafel | a sign with text
+Kennzeichen, Nummernschild | a license plate
+Strichcode, QR-Code | a qr code; a barcode
+Bildschirmfoto, Screenshot | a screenshot of a phone
+Diagramm, Tabelle | a chart; a table of numbers
+Zähler, Stromzähler, Gaszähler, Wasserzähler | an electricity meter; a gas meter; a water meter
+Typenschild | a nameplate label with a serial number
+Heizung, Heizkessel, Sicherungskasten | a heating boiler; a fuse box
+Kabel, Steckdose | electrical cables; a power outlet
+Röntgenbild, Ultraschall, Ultraschallbild | an x-ray image; an ultrasound image
+Meme, Zeichentrick, Comic | a meme with text; a cartoon
+Weltraum, Rakete, Planet | a rocket launch; a planet in space
+Altes Foto, Schwarzweiß | an old black and white photograph

@@ -222,6 +222,20 @@ MIGRATIONS = (
     -- The photo with the highest number is the cover, unless somebody chose another.
     ALTER TABLE stack ADD COLUMN rank INTEGER NOT NULL DEFAULT 0
     """,
+    """
+    -- What photos show, see nightly/contents.py.
+    CREATE TABLE content (
+        photo TEXT NOT NULL,
+        word TEXT NOT NULL,
+        PRIMARY KEY (photo, word)
+    ) WITHOUT ROWID;
+    CREATE INDEX content_word_photo ON content (word);
+    -- All known words, with others for the same thing. Like place.search
+    CREATE TABLE content_word (
+        name TEXT PRIMARY KEY,
+        search TEXT NOT NULL
+    ) WITHOUT ROWID
+    """,
 )
 
 

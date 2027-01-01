@@ -14,8 +14,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# To find people, see docs/lizenzen.md
-faces = [
+# To find people and contents, see docs/lizenzen.md
+models = [
     "numpy>=2.0",
     "onnxruntime>=1.32",
 ]

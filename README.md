@@ -2,7 +2,7 @@
 
 Picstead zeigt die eigene Fotosammlung im Browser und auf dem Handy, ohne sie aus der Hand zu geben. Die Originale bleiben auf dem eigenen Datenspeicher. Ein nächtlicher Lauf liest sie ein, ein kleiner Dienst liefert die Web-App aus. Beides ist für sparsame Geräte wie einen Raspberry Pi gedacht und läuft auch unter Windows.
 
-**Stand:** Früher Prototyp. Anmeldung, nächtlicher Lauf, Zeitachse, Großansicht, Videos, Live Photos, die Suche nach Datum, Ort und Ordnername, Filter, Favoriten, Schlagwörter, die Suche nach Personen, die Zuordnung von Kameras zu Personen, Drehen, Alben aus Ordnernamen und von Hand, das Festlegen des Aufnahmedatums, eine Weltkarte, Stapel ähnlicher Bilder, Rückblicke auf frühere Jahre, das Ausblenden exakter Duplikate und kleinerer Fassungen und Vorschläge zum Aussortieren von Screenshots und unscharfen Bildern funktionieren. Picstead liest die Originale nur und verändert sie nicht.
+**Stand:** Früher Prototyp. Anmeldung, nächtlicher Lauf, Zeitachse, Großansicht, Videos, Live Photos, die Suche nach Datum, Ort und Ordnername, Filter, Favoriten, Schlagwörter, die Suche nach Personen und Bildinhalten, die Zuordnung von Kameras zu Personen, Drehen, Alben aus Ordnernamen und von Hand, das Festlegen des Aufnahmedatums, eine Weltkarte, Stapel ähnlicher Bilder, Rückblicke auf frühere Jahre, das Ausblenden exakter Duplikate und kleinerer Fassungen und Vorschläge zum Aussortieren von Screenshots und unscharfen Bildern funktionieren. Picstead liest die Originale nur und verändert sie nicht.
 
 ## Ausprobieren
 
@@ -22,7 +22,7 @@ uv run picstead --config ../data/test/config.toml serve
 
 Danach läuft die App unter <http://127.0.0.1:8420>. `anna` sieht beide Bereiche des Testordners, `ben` nur den gemeinsamen.
 
-Die Suche nach Personen braucht zusätzlich `uv sync --extra faces`, einmal `picstead faces` und `enabled = true` im Abschnitt `[faces]` der Konfiguration.
+Die Suche nach Personen braucht zusätzlich `uv sync --extra models`, `enabled = true` im Abschnitt `[faces]` der Konfiguration und einmal `picstead models`. Für die Suche nach Bildinhalten gilt dasselbe mit dem Abschnitt `[contents]`.
 
 Für Tempomessungen lassen sich mehr und größere Bilder erzeugen, zum Beispiel mit `--count 1000 --size 4032`.
 
@@ -38,7 +38,7 @@ Der Dienst ist nur auf dem eigenen Gerät erreichbar. Für andere Geräte im Hei
 | --- | --- |
 | `picstead run` | Alle Bereiche einmal einlesen. Mit `--max-minutes 120` hört der Lauf rechtzeitig auf und macht beim nächsten Mal weiter. |
 | `picstead serve` | Den Dienst starten |
-| `picstead faces` | Die Modelle für die Suche nach Personen laden, siehe [Anleitung](docs/raspberry-pi.md#personen-finden) |
+| `picstead models` | Die Modelle für die Suche nach Personen und Bildinhalten laden, siehe [Anleitung](docs/raspberry-pi.md#personen-und-bildinhalte-finden) |
 | `picstead user add NAME` | Konto anlegen, ebenso `list`, `password` und `remove` |
 | `picstead testdata ORDNER` | Künstliche Testbilder erzeugen |
 

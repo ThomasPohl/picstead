@@ -11,8 +11,8 @@ Picstead steht unter Apache-2.0. Das Repository enthält keinen fremden Code, di
 | Pillow | MIT-CMU | Ja |
 | pi-heif | BSD-3-Clause, enthält libheif und libde265 unter LGPL-3.0 | Ja, als austauschbare, getrennt installierte Bibliothek |
 | geonamescache | MIT, enthält Daten von GeoNames unter CC BY 4.0 | Ja, mit Namensnennung |
-| ONNX Runtime, nur für Personen | MIT | Ja |
-| NumPy, nur für Personen | BSD-3-Clause, enthält OpenBLAS (BSD) und Laufzeitbibliotheken von GCC mit deren Ausnahme für fertige Programme | Ja |
+| ONNX Runtime, nur für Personen und Bildinhalte | MIT | Ja |
+| NumPy, nur für Personen und Bildinhalte | BSD-3-Clause, enthält OpenBLAS (BSD) und Laufzeitbibliotheken von GCC mit deren Ausnahme für fertige Programme | Ja |
 | Preact | MIT | Ja |
 
 Wer Picstead später als fertiges Paket mit allen Bibliotheken weitergibt, muss die Bedingungen der LGPL erfüllen und die Lizenztexte beilegen.
@@ -27,7 +27,7 @@ Grenzen, Seen und Orte in `web/src/data/map.json` stammen ebenfalls aus Natural 
 
 ## Modelle für Gesichter
 
-`picstead faces` lädt zwei Modelle aus [OpenCV Zoo](https://github.com/opencv/opencv_zoo) und prüft ihre Prüfsummen. Sie liegen nicht im Repository.
+`picstead models` lädt zwei Modelle aus [OpenCV Zoo](https://github.com/opencv/opencv_zoo) und prüft ihre Prüfsummen. Sie liegen nicht im Repository.
 
 | Modell | Aufgabe | Lizenz |
 | --- | --- | --- |
@@ -35,6 +35,12 @@ Grenzen, Seen und Orte in `web/src/data/map.json` stammen ebenfalls aus Natural 
 | SFace | Gesichter vergleichen | Apache-2.0 |
 
 Beide Lizenzen gelten für die Modelldateien selbst. Die Bilder, mit denen sie trainiert wurden, haben eigene Bedingungen. Die bekannten Modelle von InsightFace sind nur für nicht kommerzielle Forschung freigegeben, Picstead liefert und lädt sie deshalb nicht. Wer ein eigenes Modell einträgt, prüft dessen Lizenz selbst.
+
+## Modell für Bildinhalte
+
+`picstead models` lädt OpenCLIP ViT-B/32, trainiert mit LAION-2B, in der ONNX-Fassung des Projekts [CLIP-as-service](https://github.com/jina-ai/clip-as-service). [OpenCLIP](https://github.com/mlfoundations/open_clip) steht samt diesem Modell unter MIT, CLIP-as-service unter Apache-2.0. Die Autoren haben das Modell für die Forschung veröffentlicht und raten, es vor jedem Einsatz für den eigenen Zweck zu prüfen.
+
+`words.npy` enthält Zahlen, die Picstead mit diesem Modell aus der eigenen Wortliste `backend/tools/words.txt` berechnet hat. Vergleichswerte stammen aus 4.000 Fotos des Datensatzes [COCO](https://cocodataset.org/). Die Fotos selbst gehören nicht zu Picstead.
 
 ## HEIC
 

@@ -33,6 +33,13 @@ class Area:
 
 
 @dataclass(frozen=True)
+class Contents:
+    """Search for what photos show"""
+
+    minutes: int = 60  # per run
+
+
+@dataclass(frozen=True)
 class Faces:
     """Search for people. Without a recognizer of its own, the standard model is used."""
 
@@ -59,6 +66,7 @@ class Config:
     settle_seconds: int = 120
     image_timeout_seconds: int = 60
     faces: Faces | None = None
+    contents: Contents | None = None
 
     def areas_for(self, user: str) -> tuple[Area, ...]:
         return tuple(area for area in self.areas if normalize_user(user) in area.members)
@@ -109,6 +117,7 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
     server = _Table("server", root.take("server", dict, {}))
     run = _Table("run", root.take("run", dict, {}))
     faces = _Table("faces", root.take("faces", dict, {}))
+    contents = _Table("contents", root.take("contents", dict, {}))
     area_tables = root.take("areas", list)
     root.done()
 
@@ -129,9 +138,10 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
         settle_seconds=run.take("settle_seconds", int, 120),
         image_timeout_seconds=run.take("image_timeout_seconds", int, 60),
         faces=_parse_faces(faces, path),
+        contents=_parse_contents(contents),
         areas=tuple(_parse_area(_Table("areas", item), path) for item in area_tables),
     )
-    for table in (storage, server, run, faces):
+    for table in (storage, server, run, faces, contents):
         table.done()
     _check(config)
     return config
@@ -151,6 +161,14 @@ def _parse_faces(table: _Table, path: Any) -> Faces | None:
     if faces.minutes < 1 or not 0 <= faces.same < 1 or faces.scale <= 0:
         raise ConfigError("Numbers in [faces] are out of range")
     return faces if enabled else None
+
+
+def _parse_contents(table: _Table) -> Contents | None:
+    enabled = table.take("enabled", bool, False)
+    contents = Contents(minutes=table.take("minutes", int, 60))
+    if contents.minutes < 1:
+        raise ConfigError("contents.minutes must be positive")
+    return contents if enabled else None
 
 
 def _parse_area(table: _Table, path: Any) -> Area:

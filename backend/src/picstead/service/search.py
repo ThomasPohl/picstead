@@ -110,6 +110,7 @@ def find(
     conditions = parse(query, people) + filters.conditions()
     if not conditions:
         return 0, []
+    snapshot.create_function("known_word", 2, known_word, deterministic=True)
     marks = ", ".join("?" * len(areas))
     where = " AND ".join([f"area IN ({marks})", *(sql for sql, _ in conditions)])
     values = [*areas, *(value for _, values in conditions for value in values)]
@@ -222,6 +223,28 @@ def _months(word: str) -> tuple[int, ...]:
     return tuple(number for number, name in enumerate(_MONTHS, 1) if name.startswith(word))
 
 
+def known_word(search: str, word: str) -> bool:
+    """Whether a word for contents is meant. "Hund" also finds "Hunde", but "Ei" no "Eis".
+
+    Endings of more than two letters make another word, such as "Bahn" and "Bahnhof".
+    """
+    ending = 2 if len(word) > 2 else 0
+    return any(
+        known.startswith(word) and len(known) <= len(word) + ending for known in search.split()
+    )
+
+
+def contents(snapshot: sqlite3.Connection, areas: Sequence[str]) -> list[str]:
+    """What photos show, the most frequent first"""
+    marks = ", ".join("?" * len(areas))
+    rows = snapshot.execute(
+        f"""SELECT word FROM content JOIN visible ON visible.id = photo
+        WHERE visible.area IN ({marks}) GROUP BY word ORDER BY count(*) DESC, word LIMIT 40""",  # noqa: S608
+        areas,
+    )
+    return [row["word"] for row in rows]
+
+
 def _among(photos: Sequence[str]) -> Condition:
     return "timeline.id IN (SELECT value FROM json_each(?))", [json.dumps(list(photos))]
 
@@ -229,8 +252,10 @@ def _among(photos: Sequence[str]) -> Condition:
 def _word(word: str, photos: Sequence[str]) -> Condition:
     sql = """instr(folders, ?) > 0
         OR timeline.place IN (SELECT id FROM place WHERE instr(search, ?) > 0)
-        OR timeline.id IN (SELECT photo FROM log.photo_tag WHERE instr(search, ?) > 0)"""
-    values: list[Any] = [f" {word}"] * 3
+        OR timeline.id IN (SELECT photo FROM log.photo_tag WHERE instr(search, ?) > 0)
+        OR timeline.id IN (SELECT photo FROM content WHERE word IN
+            (SELECT name FROM content_word WHERE known_word(search, ?)))"""
+    values: list[Any] = [*[f" {word}"] * 3, word]
     if re.fullmatch(r"(19|20)\d{0,2}", word):
         sql += f" OR substr(taken_at, 1, {len(word)}) = ?"
         values.append(word)

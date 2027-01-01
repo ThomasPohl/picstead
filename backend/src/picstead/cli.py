@@ -1,4 +1,4 @@
-"""Command line: `picstead serve`, `run`, `faces`, `user`, `restore` and `testdata`."""
+"""Command line: `picstead serve`, `run`, `models`, `user`, `restore` and `testdata`."""
 
 import argparse
 import getpass
@@ -24,7 +24,7 @@ def _parser() -> argparse.ArgumentParser:
         "--accept-missing", action="store_true", help="continue although many photos are gone"
     )
 
-    commands.add_parser("faces", help="download the models that find people")
+    commands.add_parser("models", help="download the models for people and contents")
 
     user = commands.add_parser("user", help="manage accounts")
     actions = user.add_subparsers(dest="action", required=True)
@@ -54,8 +54,8 @@ def main(arguments: list[str] | None = None) -> int:
                 return _serve(options)
             case "run":
                 return _run(options)
-            case "faces":
-                return _faces(options)
+            case "models":
+                return _models(options)
             case "user":
                 return _user(options)
             case "restore":
@@ -96,17 +96,23 @@ def _run(options: argparse.Namespace) -> int:
     return 1 if state == "failed" else 0
 
 
-def _faces(options: argparse.Namespace) -> int:
-    from picstead.nightly.faces import ModelError, download
+def _models(options: argparse.Namespace) -> int:
+    from picstead.nightly import contents, faces
+    from picstead.nightly.models import ModelError, download
 
     config = load_config(options.config)
+    needed = [
+        *(faces.MODELS if config.faces else ()),
+        *([contents.MODEL] if config.contents else ()),
+    ]
+    if not needed:
+        return _fail("First set enabled = true in [faces] or [contents] of the configuration")
+    print("Downloading the models. This may take some minutes.")
     try:
-        new = download(config.library_dir)
+        new = download(config.library_dir, needed)
     except (ModelError, OSError) as error:
         return _fail(error)
     print("The models are ready." if new else "The models were already there.")
-    if not config.faces:
-        print("Note: Set enabled = true in the section [faces] of the configuration.")
     return 0
 
 

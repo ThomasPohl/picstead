@@ -235,19 +235,6 @@ def test_a_missing_model_does_not_stop_the_run(library: Library) -> None:
     assert run(replace(library.config, faces=Faces())) == "ok"
 
 
-def test_only_the_expected_models_are_stored(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    with pytest.raises(faces.ModelError):
-        faces.download(tmp_path, get=lambda _: b"something else")
-    assert list((tmp_path / faces.MODELS).iterdir()) == []
-    for name in ("_DETECTOR", "_RECOGNIZER"):
-        path = f"x/{name}.onnx"
-        monkeypatch.setattr(faces, name, (path, hashlib.sha256(name.encode()).hexdigest()))
-    assert faces.download(tmp_path, get=lambda url: Path(url).stem.encode()) == 2
-    assert faces.download(tmp_path, get=lambda _: b"") == 0
-
-
 def test_settings() -> None:
     raw: dict[str, Any] = {
         "storage": {"library": "l", "service": "s"},

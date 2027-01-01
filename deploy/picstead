@@ -12,10 +12,10 @@ user | restore)
 	exec sudo -u picstead-service /opt/picstead/venv/bin/picstead \
 		--config /etc/picstead/config.toml "$@"
 	;;
-faces)
+models)
 	# Lädt die Modelle. Der Lauf selbst hat kein Netz.
 	exec sudo -u picstead-run sh -c 'umask 027; exec "$@"' sh /opt/picstead/venv/bin/picstead \
-		--config /etc/picstead/config.toml faces
+		--config /etc/picstead/config.toml models
 	;;
 run)
 	shift
@@ -34,7 +34,7 @@ run)
 *)
 	echo "Aufruf: picstead user list|add|password|remove [NAME]" >&2
 	echo "        picstead restore DATEI" >&2
-	echo "        picstead faces" >&2
+	echo "        picstead models" >&2
 	echo "        picstead run [--max-minutes N] [--accept-missing]" >&2
 	exit 2
 	;;

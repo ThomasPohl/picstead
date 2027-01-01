@@ -28,7 +28,7 @@ sudo sed -i 's/^secure_cookies = true/secure_cookies = false/' /etc/picstead/con
 sudo sed -i 's|^# log_copy = |log_copy = |' /etc/picstead/config.toml
 sudo sed -i '/^\[faces\]/,/^enabled/s/^enabled = false/enabled = true/' /etc/picstead/config.toml
 
-picstead faces
+picstead models
 picstead run
 sudo journalctl -u picstead-run | grep -q ' faces in ' || fail "Der Lauf hat keine Gesichter gesucht."
 printf 'test-passwort\ntest-passwort\n' | picstead user add anna 2>/dev/null

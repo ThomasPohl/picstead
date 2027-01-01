@@ -139,6 +139,7 @@ export function Search({ overview, onOutdated, onError }: Props) {
         <Suggestions
           overview={overview}
           cameras={suggestions.cameras}
+          contents={suggestions.contents}
           places={suggestions.places}
           tags={suggestions.tags}
           onTag={(tag) => change({ tag })}
@@ -299,6 +300,7 @@ interface SuggestionLists {
   tags: string[];
   people: string[];
   photographers: string[];
+  contents: string[];
 }
 
 /** null while loading, so that nothing moves when the towns arrive */
@@ -308,7 +310,7 @@ function useSuggestions(state: string, onError: (error: unknown) => void) {
     api.suggestions().then(setLists, (error) => {
       if (error instanceof ApiError && error.status === 401) onError(error);
       // The page also works without them.
-      else setLists({ places: [], cameras: [], tags: [], people: [], photographers: [] });
+      else setLists({ places: [], cameras: [], tags: [], people: [], photographers: [], contents: [] });
     });
   }, [state, onError]);
   return lists;
@@ -317,6 +319,7 @@ function useSuggestions(state: string, onError: (error: unknown) => void) {
 interface SuggestionsProps {
   overview: Overview;
   cameras: string[];
+  contents: string[];
   places: string[];
   tags: string[];
   people: string[];
@@ -326,7 +329,7 @@ interface SuggestionsProps {
   onUnknown: (unknown: Criteria["unknown"]) => void;
 }
 
-function Suggestions({ overview, cameras, places, tags, people, onTag, onPerson, onPick, onUnknown }: SuggestionsProps) {
+function Suggestions({ overview, cameras, contents, places, tags, people, onTag, onPerson, onPick, onUnknown }: SuggestionsProps) {
   const months = overview.months.map(([month]) => month);
   const dated = months.filter((month) => month !== UNDATED);
   const years = [...new Set(dated.map((month) => month.slice(0, 4)))];
@@ -355,6 +358,7 @@ function Suggestions({ overview, cameras, places, tags, people, onTag, onPerson,
         </section>
       )}
       <Chips title="Schlagwörter" names={tags} onPick={onTag} />
+      <Chips title="Zu sehen" names={contents} onPick={onPick} />
       {places.length > 0 && (
         <section class="chips">
           <h2>Karte</h2>

@@ -19,6 +19,7 @@ from picstead.database import transaction
 from picstead.library import open_library, publish
 from picstead.nightly import (
     analyzer,
+    contents,
     dates,
     faces,
     live,
@@ -114,6 +115,7 @@ def _run(
     versions.find_all(connection, previews, deadline)
     sharpness.measure_all(connection, previews, deadline)
     faces.update(connection, config, previews, deadline)
+    contents.update(connection, config, previews, deadline)
     connection.execute(
         "UPDATE run SET finished_at = ?, state = ?, report = ? WHERE id = ?",
         (_now(), state, json.dumps(report), run_id),

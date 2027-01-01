@@ -103,6 +103,12 @@ def describe(
         "takenSource": row["taken_source"],
         "albums": albums.of_photo(snapshot, [area.id for area in areas], photo),
         "tags": tags.of_photo(snapshot, photo),
+        "contents": [
+            row["word"]
+            for row in snapshot.execute(
+                "SELECT word FROM content WHERE photo = ? ORDER BY word", (photo,)
+            )
+        ],
         "claims": [*by_hand, *(dict(claim) for claim in claims)],
     }
 

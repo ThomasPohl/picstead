@@ -215,6 +215,8 @@ export interface Info {
   takenSource: string | null;
   albums: { id: string; name: string }[];
   tags: string[];
+  /** What the nightly run has recognized */
+  contents: string[];
   /** From left to right */
   faces: {
     id: string;
@@ -355,7 +357,7 @@ export const api = {
   albums: async (): Promise<{ run: string; albums: Album[] }> =>
     (await request("GET", "albums")).json(),
   /** Towns and cameras with photos, the most frequent ones first, and all tags by name */
-  suggestions: async (): Promise<{ places: string[]; cameras: string[]; tags: string[]; people: string[]; photographers: string[] }> =>
+  suggestions: async (): Promise<{ places: string[]; cameras: string[]; tags: string[]; people: string[]; photographers: string[]; contents: string[] }> =>
     (await request("GET", "suggestions")).json(),
   /** Only photos with changes and only values other than 0 */
   edits: async (): Promise<Record<string, Partial<Edit>>> =>

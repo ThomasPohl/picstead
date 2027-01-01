@@ -465,6 +465,7 @@ def create_app(config: Config) -> FastAPI:
             "places": search.places(snapshot, ids) if snapshot else [],
             "cameras": search.cameras(snapshot, ids) if snapshot else [],
             "tags": tags.names(snapshot, ids) if snapshot else [],
+            "contents": search.contents(snapshot, ids) if snapshot else [],
             "people": people.names(snapshot, faces.get(snapshot), ids) if snapshot else [],
             "photographers": photographers.names(snapshot, ids) if snapshot else [],
         }
