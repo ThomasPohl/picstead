@@ -31,6 +31,8 @@ const TYPES: Record<string, string> = {
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
   png: "image/png",
+  gif: "image/gif",
+  webp: "image/webp",
   heic: "image/heic",
   heif: "image/heif",
   mp4: "video/mp4",

@@ -214,7 +214,7 @@ def test_different_photos_with_the_same_name(trial: ImportTrial) -> None:
 
 def test_files_that_cannot_be_read(trial: ImportTrial, monkeypatch: pytest.MonkeyPatch) -> None:
     save(trial.export / "bad.jpg", (320, 240))
-    (trial.export / "fun.gif").write_bytes(b"GIF")
+    (trial.export / "scan.tif").write_bytes(b"II*")
 
     def fail(path: Path) -> str:
         if path.name == "bad.jpg":
@@ -226,7 +226,7 @@ def test_files_that_cannot_be_read(trial: ImportTrial, monkeypatch: pytest.Monke
         trial.run()
     [export] = trial.found()["exports"]
     assert export["results"]["unreadable"]["files"] == 2 and export["digest"]
-    assert export["unknown"] == {".gif": 1}
+    assert export["unknown"] == {".tif": 1}
     trial.run()
     assert trial.results()["version"] == 2
 

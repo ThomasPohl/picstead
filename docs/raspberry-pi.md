@@ -373,7 +373,7 @@ Der Lauf vergleicht einen Export mit dem Bestand, und die App zeigt, was neu, do
 
 - **Ziel** ist der Ordner `Import/<Name des Exports>` im Bereich. Alben behalten darin ihren Ordner. Alles andere lässt sich danach [einsortieren](#bilder-einsortieren).
 - **Nicht übernommen** werden gleiche Dateien, gleich große oder kleinere Fassungen vorhandener Bilder und alles, was in der App gelöscht ist oder im Papierkorb liegt. Ist die Fassung im Export größer, kommt sie dazu, und unter „Doppelte Bilder“ entscheidet jemand, welche bleibt.
-- **Andere Formate** wie GIF und WebP kennt Picstead nicht. Sie bleiben im Export, und die App nennt ihre Zahl.
+- **Andere Formate** wie TIFF kennt Picstead nicht. Sie bleiben im Export, und die App nennt ihre Zahl.
 - **Rückgängig machen** geht über den Papierkorb. Das Album mit dem Namen des Exports oder die einzelnen Alben zeigen, was dazukam.
 - **Abbrechen** geht jederzeit. Was schon kopiert ist, bleibt. Ein unterbrochener Import geht beim nächsten Lauf weiter.
 - **Datum und Ort aus Google Fotos** zählen nur, wenn das Bild selbst, sein Name und das Video nichts sagen. Das gilt auch für Bilder, die schon da waren.
