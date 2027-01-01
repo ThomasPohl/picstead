@@ -20,7 +20,7 @@ type Kind = "page" | "file" | "data";
 export function kindOf(method: string, mode: string, path: string): Kind | null {
   if (method !== "GET") return null;
   if (mode === "navigate") return path === PAGE ? "page" : null;
-  if (/^\/assets\/|^\/(icon\.svg|apple-touch-icon\.png|manifest\.webmanifest)$/.test(path)) return "file";
+  if (/^\/assets\/|^\/((?:fav)?icon\.svg|apple-touch-icon\.png|manifest\.webmanifest)$/.test(path)) return "file";
   return /^\/api\/(overview|edits|years\/\d{4})$/.test(path) ? "data" : null;
 }
 

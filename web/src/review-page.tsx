@@ -6,6 +6,7 @@ import { useEdits } from "./edits-hook";
 import { count, errorText, number, photoDate, photoName } from "./format";
 import { Slide, screenSize } from "./slide";
 import { useTiles } from "./tiles-hook";
+import { PageHeader } from "./page-header";
 
 const PAGE = "#durchsehen?";
 
@@ -115,12 +116,7 @@ export function ReviewPage({ kind, state, onChanged, onError }: Props) {
   const shown = all.find(([id]) => id === open);
   return (
     <main class="photos" aria-busy={!found}>
-      <header>
-        <h1>{title}</h1>
-        <a class="button" href="#aufraeumen">
-          Aufräumen
-        </a>
-      </header>
+      <PageHeader title={title} back={["#aufgaben", "Aufgaben"]} />
       <p class="dim">
         Tippe ein Bild an und entscheide. Der Papierkorb blendet Bilder nur aus, die Dateien bleiben
         auf dem Datenspeicher. „Behalten“ heißt, dass ein Bild hier nicht mehr erscheint.

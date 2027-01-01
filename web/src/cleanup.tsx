@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { type Cleanup, type Copy, type EditField, api } from "./api";
 import { Compare } from "./compare";
@@ -7,18 +7,25 @@ import { type Edits } from "./edits";
 import { useEdits } from "./edits-hook";
 import { PACK_SIZE, unpack } from "./library";
 import { REVIEWS, reviewAddress } from "./review-page";
+import { PageHeader } from "./page-header";
+
+export const CLEANUP = "#aufraeumen";
+/** The same page, at its last part */
+export const TRASH = `${CLEANUP}?papierkorb`;
 
 type Version = Cleanup["versions"]["groups"][number][number];
 
 interface Props {
   /** Changes with every new index and every change of the trash */
   state: string | undefined;
+  /** Whether to start at the trash */
+  atTrash: boolean;
   onChanged: () => Promise<void>;
   onError: (error: unknown) => void;
 }
 
 /** Duplicates, other versions, suggestions and the trash. */
-export function CleanupPage({ state, onChanged, onError }: Props) {
+export function CleanupPage({ state, atTrash, onChanged, onError }: Props) {
   const edits = useEdits();
   const [data, setData] = useState<Cleanup | null>(null);
   /** The chosen copy by group, if it is not the suggested one */
@@ -36,6 +43,12 @@ export function CleanupPage({ state, onChanged, onError }: Props) {
       current = false;
     };
   }, [state, onError]);
+
+  const trash = useRef<HTMLHeadingElement>(null);
+  const loaded = data !== null;
+  useLayoutEffect(() => {
+    if (loaded && atTrash) trash.current?.scrollIntoView();
+  }, [loaded, atTrash]);
 
   const tiles = useTiles(data);
 
@@ -88,12 +101,7 @@ export function CleanupPage({ state, onChanged, onError }: Props) {
 
   return (
     <main class="cleanup" aria-busy={busy || !data}>
-      <header>
-        <h1>Aufräumen</h1>
-        <a class="button" href="#">
-          Fotos
-        </a>
-      </header>
+      <PageHeader title="Aufräumen" back={["#aufgaben", "Aufgaben"]} />
       <p class="dim">
         Der Papierkorb blendet Bilder nur aus. Die Dateien bleiben auf dem Datenspeicher, wo sie
         sind.
@@ -174,7 +182,7 @@ export function CleanupPage({ state, onChanged, onError }: Props) {
         ))}
       </p>
 
-      <h2>Papierkorb</h2>
+      <h2 ref={trash}>Papierkorb</h2>
       {data && data.trash.total === 0 && <p class="dim">Der Papierkorb ist leer.</p>}
       {data && data.trash.total > data.trash.photos.length && (
         <p class="dim">

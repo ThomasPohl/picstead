@@ -195,7 +195,7 @@ Das klappt auch nach einer Neuinstallation, sobald ein Lauf alle Fotos eingelese
 
 Beides ist ausgeschaltet, bis man es selbst einschaltet. Bilder und Ergebnisse verlassen den Pi nicht.
 
-- **Personen:** Der Lauf sucht in den Vorschaubildern nach Gesichtern und legt ähnliche zusammen. Namen vergibt man in der App unter „Suche“, „Alle Personen“.
+- **Personen:** Der Lauf sucht in den Vorschaubildern nach Gesichtern und legt ähnliche zusammen. Namen vergibt man in der App unter „Sammlungen“, „Personen“.
 - **Bildinhalte:** Der Lauf erkennt rund 350 Dinge wie „Strand“, „Hund“ oder „Weihnachtsbaum“. Die Suche findet sie wie Orte.
 
 ```sh
@@ -209,7 +209,7 @@ Fehlen die Abschnitte noch, sie aus `config.example.toml` übernehmen. Jede Such
 
 ## Zählerstände ablesen
 
-Der Lauf erkennt Fotos von Strom- und Gaszählern und liest Stand und Zählernummer. In der App stehen sie unter „Suche“, „Zählerstände“, mit Verlauf und Verbrauch pro Tag. Falsche Werte lassen sich dort ändern, nicht lesbare eintragen.
+Der Lauf erkennt Fotos von Strom- und Gaszählern und liest Stand und Zählernummer. In der App stehen sie unter „Sammlungen“, „Zähler“, mit Verlauf und Verbrauch pro Tag. Falsche Werte lassen sich dort ändern, nicht lesbare eintragen.
 
 ```sh
 sudoedit /etc/picstead/config.toml   # enabled = true in [contents] und [meters]

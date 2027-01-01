@@ -7,30 +7,32 @@ import { AreasContext } from "./area-dialog";
 import { ApiError, api, type Device, type Overview } from "./api";
 import { themeOf } from "./collage";
 import { CollagePage, HiddenThemes } from "./collage-page";
-import { CleanupPage } from "./cleanup";
+import { CLEANUP, CleanupPage, TRASH } from "./cleanup";
+import { CollectionsPage } from "./collections-page";
 import { backupSummary, copySummary, dateTime, deviceName, errorText, mediaSummary, runSummary, warnings } from "./format";
-import { GapsList } from "./gaps";
 import { Edits } from "./edits";
 import { EditsContext } from "./edits-hook";
 import { useLibrary } from "./library-hook";
 import { MapPage, isMap } from "./map-page";
 import { Memories, useMemories } from "./memories";
 import { METERS, MetersPage } from "./meters-page";
+import { COLLECTIONS, Navigation, TASKS } from "./navigation";
 import { Notices } from "./notify";
+import { ACCOUNT, AccountLink, PageHeader } from "./page-header";
 import { CAMERAS, CamerasPage } from "./cameras-page";
 import { PEOPLE, PeoplePage } from "./people-page";
 import { ReviewPage, reviewOf } from "./review-page";
-import { criteriaOf, searchAddress } from "./search";
+import { criteriaOf } from "./search";
 import { Search } from "./search-page";
 import { StackPage, stackOf } from "./stack-page";
+import { tasksIn } from "./tasks";
+import { TasksPage, useCleanup } from "./tasks-page";
 import { Timeline } from "./timeline";
 
 /** After this time in the background, the app looks for new photos. */
 const REFRESH_AFTER = 5 * 60 * 1000;
 /** Without a connection, it tries again after this time. */
 const RETRY_AFTER = 20 * 1000;
-const ACCOUNT = "#konto";
-const CLEANUP = "#aufraeumen";
 
 type State =
   | { view: "loading" }
@@ -112,7 +114,7 @@ function SignIn({ onDone }: { onDone: () => Promise<void> }) {
 
   return (
     <main class="narrow">
-      <img src="/icon.svg" alt="" width="72" height="72" />
+      <img src="/icon.svg" alt="" width="72" height="72" style={{ borderRadius: 16 }} />
       <h1>Picstead</h1>
       <form onSubmit={submit}>
         <label>
@@ -189,19 +191,25 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
   }, [offline, onRefresh]);
 
   const memories = useMemories(run, onError);
+  const cleanup = useCleanup(run, page === TASKS, onError);
   const stack = stackOf(page);
   const review = reviewOf(page);
   const theme = themeOf(page);
-  if (page === ACCOUNT) return <Account overview={overview} onError={onError} />;
-  if (page === ADMIN && overview.admin) {
-    return <AdminPage user={overview.user} onChanged={onRefresh} onError={onError} />;
-  }
   return (
     <EditsContext.Provider value={edits}>
       <AreasContext.Provider value={overview.areas}>
+      <Navigation page={page || "#"} overview={overview} waiting={cleanup.found ? tasksIn(cleanup.found).length : 0} />
       <Notices>
-      {page === CLEANUP ? (
-        <CleanupPage state={run} onChanged={onRefresh} onError={onError} />
+      {page === ACCOUNT ? (
+        <Account overview={overview} onError={onError} />
+      ) : page === ADMIN && overview.admin ? (
+        <AdminPage user={overview.user} onChanged={onRefresh} onError={onError} />
+      ) : page === COLLECTIONS ? (
+        <CollectionsPage overview={overview} onError={onError} />
+      ) : page === TASKS ? (
+        <TasksPage overview={overview} cleanup={cleanup} />
+      ) : page === CLEANUP || page === TRASH ? (
+        <CleanupPage state={run} atTrash={page === TRASH} onChanged={onRefresh} onError={onError} />
       ) : page === ALBUMS ? (
         <AlbumsPage overview={overview} onError={onError} />
       ) : page === CAMERAS ? (
@@ -266,20 +274,9 @@ function Photos({ overview, position, memories, onOutdated, onError }: PhotosPro
 
   return (
     <main class="photos">
-      <header>
-        <h1>Fotos</h1>
-        <nav>
-          <a class="button" href={ALBUMS}>
-            Alben
-          </a>
-          <a class="button" href={searchAddress()}>
-            Suche
-          </a>
-          <a class="button" href={ACCOUNT}>
-            Konto
-          </a>
-        </nav>
-      </header>
+      <PageHeader title="Fotos">
+        <AccountLink user={overview.user} />
+      </PageHeader>
       {overview.stored && (
         <p role="status" class="warning">
           Keine Verbindung. Du siehst den Stand vom {dateTime(overview.stored)}. Änderungen gehen erst wieder mit Verbindung.
@@ -307,12 +304,7 @@ function Account({ overview, onError }: Pick<HomeProps, "overview" | "onError">)
   useLayoutEffect(() => window.scrollTo(0, 0), []);
   return (
     <main>
-      <header>
-        <h1>Konto</h1>
-        <a class="button" href="#">
-          Fotos
-        </a>
-      </header>
+      <PageHeader title="Konto" back={["#", "Fotos"]} />
       <p class={overview.run?.state === "failed" ? "warning" : "dim"}>{runSummary(overview.run)}</p>
       {overview.backup && (
         <p class={overview.backup.late ? "warning" : "dim"}>{backupSummary(overview.backup)}</p>
@@ -330,15 +322,6 @@ function Account({ overview, onError }: Pick<HomeProps, "overview" | "onError">)
             </li>
           ))}
         </ul>
-      </section>
-      <GapsList areas={overview.areas} state={overview.run?.id} cleanup={CLEANUP} />
-      <section>
-        <h2>Aufräumen</h2>
-        <p>
-          <a class="button" href={CLEANUP}>
-            Duplikate und Papierkorb
-          </a>
-        </p>
       </section>
       {overview.admin && (
         <section>

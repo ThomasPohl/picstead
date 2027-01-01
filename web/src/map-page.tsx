@@ -18,6 +18,7 @@ import { type World, drawWorld, prepare } from "./map-drawing";
 import { EMPTY, searchAddress } from "./search";
 import { useTiles } from "./tiles-hook";
 import type { Size } from "./zoom";
+import { PageHeader } from "./page-header";
 
 const PAGE = "#karte";
 const MARKER = 60;
@@ -166,17 +167,7 @@ export function MapPage({ state, onError }: Props) {
 
   return (
     <main class="map">
-      <header>
-        <h1>Karte</h1>
-        <nav>
-          <a class="button" href={searchAddress()}>
-            Suche
-          </a>
-          <a class="button" href="#">
-            Fotos
-          </a>
-        </nav>
-      </header>
+      <PageHeader title="Karte" back={["#sammlungen", "Sammlungen"]} />
       <div ref={area} class="world" {...touch}>
         <canvas ref={canvas} aria-hidden="true" />
         {visible.map(({ photo, left, top, count: size, box }) => {

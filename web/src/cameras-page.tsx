@@ -6,6 +6,7 @@ import { useNotify } from "./notify";
 import { usePhotographers } from "./photographer-dialog";
 import { EMPTY, searchAddress } from "./search";
 import { Dialog } from "./selection";
+import { PageHeader } from "./page-header";
 
 export const CAMERAS = "#kameras";
 
@@ -53,12 +54,7 @@ export function CamerasPage({ state, onError }: Props) {
 
   return (
     <main class="photos cameras" aria-busy={state !== undefined && !cameras && !problem}>
-      <header>
-        <h1>Kameras</h1>
-        <a class="button" href="#suche">
-          Suche
-        </a>
-      </header>
+      <PageHeader title="Kameras" back={["#sammlungen", "Sammlungen"]} />
       <p role="status" class={problem ? "warning" : "dim"}>
         {problem ||
           (cameras &&

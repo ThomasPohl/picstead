@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useState } from "preact/hooks"
 import { type Admin, type AreaSettings, type Folders, type RunState, ApiError, api } from "./api";
 import { CHANGES, problemText, progressText, runText } from "./admin";
 import { dateTime } from "./format";
+import { PageHeader } from "./page-header";
 
 export const ADMIN = "#verwaltung";
 const POLL = 4000;
@@ -39,12 +40,7 @@ export function AdminPage({ user, onChanged, onError }: Props) {
   const open = left > 0;
   return (
     <main>
-      <header>
-        <h1>Verwaltung</h1>
-        <a class="button" href="#konto">
-          Konto
-        </a>
-      </header>
+      <PageHeader title="Verwaltung" back={["#konto", "Konto"]} />
       {admin && (
         <>
           {!open && <Unlock onDone={load} onError={onError} />}

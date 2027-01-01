@@ -11,7 +11,7 @@ const UNKNOWN = [
 ] as const satisfies [keyof Gaps, string, Criteria["unknown"]][];
 
 /** What is missing in the photos of each area, with links to these photos */
-export function GapsList({ areas, state, cleanup }: { areas: Overview["areas"]; state: string | undefined; cleanup: string }) {
+export function GapsList({ areas, state }: { areas: Overview["areas"]; state: string | undefined }) {
   const [gaps, setGaps] = useState<Gaps[]>([]);
   useEffect(() => {
     let current = true;
@@ -39,18 +39,12 @@ export function GapsList({ areas, state, cleanup }: { areas: Overview["areas"]; 
                   <span class="dim">{share(gap[field], gap.total)}</span>
                 </li>
               ))}
-              {gap.copies > 0 && (
-                <li>
-                  <a href={cleanup}>{count(gap.copies, "doppelte Datei", "doppelte Dateien")}</a>
-                  <span class="dim">{share(gap.copies, gap.total)}</span>
-                </li>
-              )}
               {gap.unreadable > 0 && (
                 <li>
                   <span>{count(gap.unreadable, "Datei ist", "Dateien sind")} nicht lesbar</span>
                 </li>
               )}
-              {!known.length && !gap.copies && !gap.unreadable && <li>Alle Angaben sind vollständig.</li>}
+              {!known.length && !gap.unreadable && <li>Alle Angaben sind vollständig.</li>}
             </ul>
           </div>
         );

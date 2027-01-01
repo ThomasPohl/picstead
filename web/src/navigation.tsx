@@ -1,0 +1,110 @@
+import type { JSX } from "preact";
+import { ADMIN } from "./admin-page";
+import { ALBUMS } from "./albums-page";
+import type { Overview } from "./api";
+import { CAMERAS } from "./cameras-page";
+import { CLEANUP } from "./cleanup";
+import { Album, Camera, Chart, Collections, Heart, Lock, Person, Photos, Pin, Search, Tasks, Video } from "./icons";
+import { isMap, mapAddress } from "./map-page";
+import { METERS } from "./meters-page";
+import { ACCOUNT } from "./page-header";
+import { PEOPLE } from "./people-page";
+import { reviewOf } from "./review-page";
+import { EMPTY, criteriaOf, searchAddress } from "./search";
+
+export const COLLECTIONS = "#sammlungen";
+export const TASKS = "#aufgaben";
+
+export type Section = "photos" | "collections" | "search" | "tasks" | "account";
+
+/** Which part of the navigation an address belongs to */
+export function sectionOf(page: string): Section {
+  const criteria = criteriaOf(page);
+  if (criteria) return criteria.album || criteria.person ? "collections" : "search";
+  if ([COLLECTIONS, ALBUMS, PEOPLE, CAMERAS, METERS].includes(page) || isMap(page)) return "collections";
+  if (page === TASKS || page.split("?")[0] === CLEANUP || reviewOf(page)) return "tasks";
+  if (page === ACCOUNT || page === ADMIN) return "account";
+  return "photos";
+}
+
+export interface Collection {
+  name: string;
+  address: string;
+  icon: JSX.Element;
+}
+
+/** Everything that groups photos. A new kind of collection only needs an entry here. */
+export function collections({ areas, faces, meters }: Overview): Collection[] {
+  const own = areas.length > 1 ? areas.filter(({ others }) => !others.length) : [];
+  return [
+    { name: "Alben", address: ALBUMS, icon: <Album /> },
+    ...(faces ? [{ name: "Personen", address: PEOPLE, icon: <Person /> }] : []),
+    { name: "Karte", address: mapAddress(), icon: <Pin /> },
+    {
+      name: "Favoriten",
+      address: searchAddress({ ...EMPTY, q: "Favoriten" }),
+      icon: <Heart filled={false} />,
+    },
+    { name: "Videos", address: searchAddress({ ...EMPTY, media: "video" }), icon: <Video /> },
+    ...own.map(({ id, name }) => ({
+      name,
+      address: searchAddress({ ...EMPTY, area: id }),
+      icon: <Lock />,
+    })),
+    ...(meters ? [{ name: "Zähler", address: METERS, icon: <Chart /> }] : []),
+    { name: "Kameras", address: CAMERAS, icon: <Camera /> },
+  ];
+}
+
+interface Props {
+  page: string;
+  overview: Overview;
+  /** Number of kinds of tasks that wait */
+  waiting: number;
+}
+
+/** Tabs at the bottom of phones, a column at the left of wide screens */
+export function Navigation({ page, overview, waiting }: Props) {
+  const section = sectionOf(page);
+  const link = (name: string, address: string, icon: JSX.Element, own: Section, count = 0) => (
+    <a
+      href={address}
+      class={own === "account" ? "wide" : undefined}
+      aria-current={own !== section ? undefined : page === address ? "page" : "true"}
+    >
+      <span>
+        {icon}
+        {count > 0 && (
+          <b>
+            {count}
+            <span class="hidden"> offen</span>
+          </b>
+        )}
+      </span>
+      {name}
+    </a>
+  );
+  return (
+    <nav class="sections" aria-label="Bereiche der App">
+      <p class="wide">
+        <img src="/icon.svg" alt="" width="32" height="32" />
+        Picstead
+      </p>
+      {link("Fotos", "#", <Photos />, "photos")}
+      {link("Sammlungen", COLLECTIONS, <Collections />, "collections")}
+      <ul class="wide">
+        {collections(overview).map(({ name, address, icon }) => (
+          <li key={address}>
+            <a href={address} aria-current={page === address ? "page" : undefined}>
+              <span>{icon}</span>
+              {name}
+            </a>
+          </li>
+        ))}
+      </ul>
+      {link("Suche", searchAddress(), <Search />, "search")}
+      {link("Aufgaben", TASKS, <Tasks />, "tasks", waiting)}
+      {link("Konto", ACCOUNT, <Person />, "account")}
+    </nav>
+  );
+}
