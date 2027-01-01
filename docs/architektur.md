@@ -56,6 +56,15 @@ Der Dienst stellt die Pakete beim Abruf zusammen. Die Version ergibt sich aus de
 
 Die App zeichnet nur die sichtbaren Bilder und bricht Abrufe ab, die nach einem Sprung nicht mehr gebraucht werden.
 
+## Ohne Verbindung
+
+Ein Service Worker hält die App und den letzten Stand auf dem Gerät, siehe `web/src/offline.ts`. Ohne VPN oder bei ausgeschaltetem Pi öffnet sich so die Zeitachse mit allem, was das Gerät schon geladen hatte.
+
+- **Der Dienst geht vor.** Der gespeicherte Stand erscheint nur, wenn der Dienst nicht oder erst nach vier Sekunden antwortet. Die App sagt das und versucht es alle 20 Sekunden erneut.
+- **Gespeichert sind** die App selbst, die Übersicht, geöffnete Jahre und Favoriten. Kacheln und Vorschauen kommen aus dem Zwischenspeicher des Browsers. Suche, Alben und Änderungen brauchen eine Verbindung.
+- **Beim Abmelden verschwindet der Stand vom Gerät,** ebenso, sobald der Dienst eine Anmeldung ablehnt. Ein verlorenes Gerät, das nie wieder eine Verbindung bekommt, behält ihn. Davor schützt nur die Gerätesperre.
+- **Nach einem Update** lädt die App sich und den Stand neu, damit beides zusammenpasst.
+
 ## Großansicht
 
 `/api/photos/{nummer}/preview` liefert die große Vorschau. Der Browser fragt jedes Mal nach, ob sie noch gilt, und lädt sie nur bei einer Änderung neu.
@@ -193,6 +202,12 @@ Ist `storage.log_copy` gesetzt, kopiert der Dienst die Datei höchstens einmal j
 - **Alben** gehören zu einem Bereich. Ein Bild fehlt dort, solange es anderswo ist.
 - Jede Person kann nur zwischen ihren eigenen Bereichen wechseln und nur eigene Wechsel rückgängig machen.
 - **Grenze:** Im Ordner auf dem Datenspeicher ist die Datei weiter zu sehen, ebenso ihr Name in Meldungen des Laufs.
+
+## Beschreibungen
+
+- **Aus der Datei:** `nightly/captions.py` wählt aus den Metadaten Titel, Beschreibung und Stichwörter. Texte, die nur die Kamera nennen, etwa „SONY DSC“, zählen nicht.
+- **Von Hand:** `/api/captions` schreibt einen eigenen Text, siehe `service/captions.py`. Er ersetzt den aus der Datei in der Anzeige und gilt auch für Kopien im selben Bereich. Die Suche kennt beide.
+- **Dateinamen:** Die Suche findet „IMG_1234“ oder „IMG_1234.jpg“, auch nur die Nummer, sofern sie kein Jahr ist.
 
 ## Schlagwörter
 

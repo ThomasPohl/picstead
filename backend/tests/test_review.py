@@ -1,5 +1,6 @@
 import io
 import random
+import shutil
 
 from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw, ImageFilter
@@ -76,3 +77,24 @@ def test_suggestions(client: TestClient, library: Library) -> None:
     assert names("screenshots") == []
     trash = client.get("/api/cleanup").json()["trash"]
     assert [photo["id"] for photo in trash["photos"]] == [away]
+
+
+def test_gaps_are_the_same_as_in_the_search(library: Library, client: TestClient) -> None:
+    shared = library.photos / "gemeinsam"
+    Image.new("RGB", (40, 30), "red").save(shared / "ohne-datum.png")
+    shutil.copy(shared / "ohne-datum.png", shared / "kopie.png")
+    run(library.config)
+    sign_in(client, "ben")
+    [gaps] = client.get("/api/gaps").json()
+    assert gaps["id"] == "gemeinsam"
+    assert gaps["undated"] >= 2
+    assert gaps["copies"] >= 1
+    for field, unknown in (
+        ("undated", "date"),
+        ("placeless", "place"),
+        ("guessed", "guess"),
+        ("conflicts", "conflict"),
+    ):
+        assert gaps[field] == client.get(f"/api/search?unknown={unknown}").json()["total"], field
+    sign_in(client, "anna")
+    assert [area["id"] for area in client.get("/api/gaps").json()] == ["gemeinsam", "privat-anna"]

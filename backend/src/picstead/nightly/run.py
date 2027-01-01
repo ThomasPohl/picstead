@@ -21,6 +21,7 @@ from picstead.library import open_library, publish
 from picstead.nightly import (
     analyzer,
     apart,
+    captions,
     contents,
     dates,
     faces,
@@ -178,7 +179,8 @@ def _run(
     # After publishing, because this may take long and new photos should not wait for it.
     with ImageWorker(config.image_timeout_seconds) as worker:
         metadata.read_all(connection, config, worker, handed, deadline)
-    if config.faces or config.contents:
+    more_texts = captions.update(connection, config.library_dir)
+    if config.faces or config.contents or more_texts:
         _use_models(connection, config, run_id, deadline)
     videos.take_over(connection, previews, handed)
     if videos.available() and not (config.helper and config.helper.only):

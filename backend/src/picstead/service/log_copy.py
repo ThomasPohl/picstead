@@ -37,6 +37,7 @@ _LOGS = (
     "theme_change",
     "area_change",
     "reading_change",
+    "caption_change",
 )
 
 

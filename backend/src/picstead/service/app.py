@@ -24,6 +24,7 @@ from picstead.service import (
     ai_access,
     albums,
     area_changes,
+    captions,
     changes,
     duplicates,
     highlights,
@@ -264,6 +265,26 @@ class ThemeChange(BaseModel):
     id: str = Field(pattern=r"^[0-9a-f]{32}$")
     theme: str = Field(min_length=1, max_length=highlights.MAX_THEME)
     hidden: bool
+
+
+class CaptionChange(BaseModel):
+    """Either a caption for a photo, or None to remove it, or the number of a change to undo"""
+
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    photo: str | None = Field(None, max_length=64)
+    text: str | None = Field(None, max_length=captions.MAX_LENGTH)
+    undo: str | None = Field(None, pattern=r"^[0-9a-f]{32}$")
+
+    @field_validator("text")
+    @classmethod
+    def clean(cls, text: str | None) -> str | None:
+        return captions.clean(text or "") or None
+
+    @model_validator(mode="after")
+    def complete(self) -> Self:
+        if bool(self.photo) == bool(self.undo) or (self.undo and self.text):
+            raise ValueError("Exactly one way is needed")
+        return self
 
 
 class MeterEntry(BaseModel):
@@ -685,6 +706,25 @@ def create_app(config: Config) -> FastAPI:
             **highlights.describe(source, theme),
         }
 
+    @app.post("/api/captions", status_code=204)
+    def change_caption(
+        body: CaptionChange,
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> None:
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        ids = area_ids(current)
+        if body.undo:
+            # A run may have removed some of them meanwhile.
+            photos = changes.find_photos(snapshot, ids, captions.changed_by(log, body.undo))
+            captions.undo(log, id=body.id, user=current.user, photos=photos, change=body.undo)
+            return
+        chosen = known_photos(snapshot, current, [body.photo or ""])
+        photos = changes.find_photos(snapshot, ids, area_changes.with_copies(snapshot, chosen))
+        captions.write(log, id=body.id, user=current.user, photos=photos, text=body.text)
+
     @app.get("/api/meters")
     def meter_readings(current: SignedIn, snapshot: Library) -> dict[str, Any]:
         if snapshot is None:
@@ -903,6 +943,10 @@ def create_app(config: Config) -> FastAPI:
             "trash": duplicates.trash(snapshot, ids),
             "review": review.counts(snapshot, ids),
         }
+
+    @app.get("/api/gaps")
+    def gaps(current: SignedIn, snapshot: Library) -> list[dict[str, Any]]:
+        return review.gaps(snapshot, area_ids(current)) if snapshot else []
 
     @app.get("/api/review/{kind}")
     def suggested(kind: review.Kind, current: SignedIn, snapshot: Library) -> dict[str, Any]:

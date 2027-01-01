@@ -8,6 +8,7 @@ import sqlite3
 from collections.abc import Sequence
 from typing import Any, Literal
 
+from picstead.library import UNDATED
 from picstead.service import timeline
 
 Kind = Literal["screenshots", "blurry"]
@@ -44,6 +45,20 @@ def find(snapshot: sqlite3.Connection, areas: Sequence[str], kind: Kind) -> dict
         f"ORDER BY visible.taken_at DESC, photo.path LIMIT {MAX_PHOTOS}",
     )
     return {"total": counts(snapshot, areas)[kind], "photos": timeline.compact(rows)}
+
+
+def gaps(snapshot: sqlite3.Connection, areas: Sequence[str]) -> list[dict[str, Any]]:
+    """How complete the photos of each area are. The numbers are the same as in the search."""
+    rows = snapshot.execute(
+        f"""SELECT area AS id, count(*) AS total, sum(taken_at = ?) AS undated,
+            sum(coalesce(place, 0) = 0) AS placeless, sum(estimated) AS guessed,
+            sum(conflict) AS conflicts, count(*) - count(DISTINCT sha256) AS copies,
+            sum(color IS NULL) AS unreadable
+        FROM visible WHERE area IN ({", ".join("?" * len(areas))}) GROUP BY area""",  # noqa: S608
+        (UNDATED, *areas),
+    )
+    found = {row["id"]: dict(row) for row in rows}
+    return [found[area] for area in areas if area in found]
 
 
 def _select(

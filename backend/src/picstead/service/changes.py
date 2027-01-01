@@ -347,6 +347,31 @@ MIGRATIONS = (
         meter TEXT
     ) WITHOUT ROWID
     """,
+    """
+    -- Captions written by hand, see captions.py. The log, and what follows from it.
+    CREATE TABLE caption_change (
+        number INTEGER PRIMARY KEY AUTOINCREMENT,
+        -- One request may change several copies of a photo.
+        id TEXT NOT NULL,
+        made_at TEXT NOT NULL,
+        user TEXT NOT NULL,
+        photo TEXT NOT NULL,
+        area TEXT NOT NULL,
+        path TEXT NOT NULL,
+        sha256 TEXT NOT NULL,
+        -- NULL: the one in the file counts again.
+        text TEXT,
+        UNIQUE (id, photo)
+    );
+    CREATE INDEX caption_change_photo ON caption_change (photo, number);
+
+    CREATE TABLE photo_caption (
+        photo TEXT PRIMARY KEY,
+        text TEXT NOT NULL,
+        -- Like place.search in the library
+        search TEXT NOT NULL
+    ) WITHOUT ROWID
+    """,
 )
 
 
