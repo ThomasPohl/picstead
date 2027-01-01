@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from picstead.cli import main
 from picstead.nightly import restore_test
-from picstead.nightly.restore_test import CheckError, check, summary
+from picstead.nightly.restore_test import CheckError, Report, check, summary
 from picstead.nightly.run import run
 from picstead.service import accounts
 
@@ -50,7 +50,7 @@ def test_problems(library: Library, backup: Path, tmp_path: Path) -> None:
     shutil.copytree(backup / "2001", folder / "2001")
     (folder / "2001" / "0.jpg").write_bytes(b"damaged")
     (folder / "2001" / "1.jpg").unlink()
-    (folder / "2001" / "new\n.jpg").write_bytes(b"new")
+    (folder / "2001" / "new.jpg").write_bytes(b"new")
     (folder / "2001" / "2.jpg").rename(folder / "2001" / "renamed.jpg")
     save(folder / "2001" / "other.jpg", (77, 55))
     # Nothing has kept its name, so nobody knows where the folder belongs.
@@ -61,9 +61,13 @@ def test_problems(library: Library, backup: Path, tmp_path: Path) -> None:
     assert not report.passed
     assert report.different == ["2001/0.jpg"]
     assert report.missing == ["gemeinsam/2001/1.jpg"]
-    assert report.unknown == ["2001/new\n.jpg", "2001/other.jpg"]
+    assert report.unknown == ["2001/new.jpg", "2001/other.jpg"]
     assert report.same == 2
-    assert "new?.jpg" in summary(report)
+    assert "2001/new.jpg" in summary(report)
+
+
+def test_names_cannot_control_the_terminal() -> None:
+    assert "a??b.jpg" in summary(Report(files=1, unknown=["a\n\x1bb.jpg"]))
 
 
 def test_unreadable(library: Library, backup: Path, monkeypatch: pytest.MonkeyPatch) -> None:
