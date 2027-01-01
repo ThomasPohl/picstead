@@ -15,6 +15,8 @@ FILE = "progress.json"
 LOG = "run-log.jsonl"
 LOCK = "run-lock.db"
 RESTORE_TEST = "restore-test.json"
+# In the folder for settings. The service writes it and the run reads it.
+SORT_REQUESTS = "sorting.json"
 _LOG_BYTES = 1_000_000
 
 
@@ -89,7 +91,9 @@ def restore_test(folder: Path) -> dict[str, Any] | None:
         found: dict[str, Any] = json.loads((folder / RESTORE_TEST).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
-    return found
+    # Decided here, so that it also applies to results of earlier versions.
+    problems = ("different", "unreadable", "unknown", "missing")
+    return {**found, "passed": found["same"] > 0 and not any(found[key] for key in problems)}
 
 
 def is_running(folder: Path) -> bool:

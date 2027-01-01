@@ -26,11 +26,11 @@ export function problemText(error: unknown): string {
 
 /** What the latest trial with files from the backup has shown, one sentence each */
 export function restoreText(test: RestoreTest): string[] {
-  const { at, areas, same, different, unreadable, unknown, missing } = test;
+  const { at, passed, areas, same, different, unreadable, unknown, missing } = test;
   const where = areas.length ? ` aus ${areas.join(" und ")}` : "";
   const files = (value: number) => count(value, "Datei", "Dateien");
   return [
-    `Probe-Rücksicherung vom ${dateTime(at)}: ${files(same)}${where} ${same === 1 ? "stimmt" : "stimmen"} mit dem Bestand überein.`,
+    `Probe-Rücksicherung vom ${dateTime(at)} ${passed ? "bestanden" : "nicht bestanden"}: ${files(same)}${where} ${same === 1 ? "stimmt" : "stimmen"} mit dem Bestand überein.`,
     different && `${files(different)} ${different === 1 ? "hat" : "haben"} einen anderen Inhalt.`,
     unreadable && `${files(unreadable)} ${unreadable === 1 ? "lässt" : "lassen"} sich nicht lesen.`,
     missing && `${files(missing)} aus denselben Ordnern ${missing === 1 ? "fehlt" : "fehlen"} in der Rücksicherung.`,
@@ -52,6 +52,7 @@ export const CHANGES: Record<string, string> = {
 
 const STEPS: Record<string, string> = {
   list: "Sucht neue Dateien",
+  move: "Sortiert Dateien ein",
   read: "Liest Dateien ein",
   sort: "Ordnet Orte und Daten zu",
   compare: "Vergleicht ähnliche Bilder",

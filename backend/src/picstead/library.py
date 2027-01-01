@@ -259,6 +259,35 @@ MIGRATIONS = (
         search TEXT NOT NULL
     ) WITHOUT ROWID
     """,
+    """
+    -- Requests to sort photos into folders, and every single file. See nightly/moving.py.
+    CREATE TABLE sort_request (
+        number INTEGER PRIMARY KEY,
+        id TEXT NOT NULL UNIQUE,
+        area TEXT NOT NULL,
+        -- Why the rest has to wait
+        blocked TEXT,
+        finished_at TEXT
+    );
+    CREATE TABLE sort_move (
+        request TEXT NOT NULL,
+        number INTEGER NOT NULL,
+        -- Files with the same photo move together.
+        photo TEXT NOT NULL,
+        path TEXT NOT NULL,
+        new_path TEXT NOT NULL,
+        sha256 TEXT NOT NULL,
+        state TEXT NOT NULL CHECK (state IN ('planned', 'done', 'failed')),
+        problem TEXT,
+        PRIMARY KEY (request, number)
+    ) WITHOUT ROWID;
+    -- Folders that sorting has made. Empty ones go away again.
+    CREATE TABLE made_folder (
+        area TEXT NOT NULL,
+        path TEXT NOT NULL,
+        PRIMARY KEY (area, path)
+    ) WITHOUT ROWID
+    """,
 )
 
 

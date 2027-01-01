@@ -56,6 +56,7 @@ def _parser() -> argparse.ArgumentParser:
         "check-backup", help="compare files brought back from a backup with the library"
     )
     check.add_argument("folder", type=Path, help="where the files were restored to")
+    check.add_argument("--all", action="store_true", help="print the names of all files")
 
     testdata = commands.add_parser("testdata", help="create a folder with artificial photos")
     testdata.add_argument("folder", type=Path, help="new or empty folder")
@@ -137,7 +138,7 @@ def _assist(options: argparse.Namespace) -> int:
         return _fail(f"{config.helper.folder} is not available")
     try:
         # Photos may come and go here. Only the other device needs to be careful about that.
-        alone = replace(config, helper=None)
+        alone = replace(config, helper=None, sorting=frozenset())
         run(alone, max_minutes=options.max_minutes, accept_missing=True)
         new = hand_over(config, again=options.again)
     except (RunError, OSError) as error:
@@ -254,7 +255,7 @@ def _check_backup(options: argparse.Namespace) -> int:
         report = check(config, options.folder)
     except (CheckError, OSError) as error:
         return _fail(error)
-    print(summary(report))
+    print(summary(report, None) if options.all else summary(report))
     return 0 if report.passed else 1
 
 

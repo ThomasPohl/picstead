@@ -9,6 +9,7 @@ from picstead.cli import main
 from picstead.nightly import restore_test
 from picstead.nightly.restore_test import CheckError, Report, check, summary
 from picstead.nightly.run import run
+from picstead.run_status import restore_test as restore_test_result
 from picstead.service import accounts
 
 from .conftest import Library, sign_in
@@ -63,7 +64,34 @@ def test_problems(library: Library, backup: Path, tmp_path: Path) -> None:
     assert report.missing == ["gemeinsam/2001/1.jpg"]
     assert report.unknown == ["2001/new.jpg", "2001/other.jpg"]
     assert report.same == 2
-    assert "2001/new.jpg" in summary(report)
+    text = summary(report)
+    assert "Compared with gemeinsam/2001" in text
+    assert "2001/new.jpg" in text and "Not passed" in text
+
+
+def test_only_a_complete_folder_passes(library: Library, backup: Path, tmp_path: Path) -> None:
+    folder = tmp_path / "out"
+    shutil.copytree(backup / "2001", folder)
+    (folder / "1.jpg").unlink()
+    report = check(library.config, folder)
+    assert report.missing and not report.passed
+    stored = restore_test_result(library.config.library_dir)
+    assert stored and not stored["passed"]
+
+    shutil.copy(backup / "2001" / "1.jpg", folder)
+    save(folder / "other.jpg", (77, 55))
+    report = check(library.config, folder)
+    assert report.unknown and not report.missing and not report.passed
+    report.incomplete = True
+    assert "has not read all files" in summary(report)
+    (folder / "other.jpg").unlink()
+    assert check(library.config, folder).passed
+
+
+def test_all_names() -> None:
+    report = Report(files=30, missing=[f"{number}.jpg" for number in range(30)])
+    assert "29.jpg" not in summary(report)
+    assert "29.jpg" in summary(report, None)
 
 
 def test_names_cannot_control_the_terminal() -> None:
@@ -110,7 +138,7 @@ def test_command_and_app(
     assert main([*command, str(empty)]) == 1
     assert client.get("/api/admin").json()["restoreTest"] is None
     assert main([*command, str(backup)]) == 0
-    assert "are fine" in capsys.readouterr().out
+    assert "Passed" in capsys.readouterr().out
     answer = client.get("/api/admin").json()["restoreTest"]
     assert answer["passed"] and answer["same"] == answer["files"]
     assert answer["areas"] == ["Gemeinsam"]

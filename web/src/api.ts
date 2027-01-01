@@ -332,6 +332,26 @@ export interface Sorting {
   renamed: number;
   /** Event folders that are not in the folder of their year */
   outside: number;
+  /** Areas whose files may be moved. The digest stands for exactly this preview. */
+  open: Record<string, { photos: number; digest: string }>;
+  /** The latest first */
+  requests: SortRequest[];
+}
+
+export interface SortRequest {
+  id: string;
+  at: string;
+  user: string;
+  area: string;
+  action: "sort" | "undo";
+  files: number;
+  /** null while the run has not done it yet */
+  finished: string | null;
+  blocked: "read-only" | "unreachable" | "locked" | null;
+  moved: number;
+  /** Files that stay, by reason */
+  problems: Record<string, number>;
+  canUndo: boolean;
 }
 
 export interface Gaps {
@@ -676,6 +696,14 @@ export const api = {
   changePlace: async (change: { id: string } & PlaceRequest): Promise<void> => {
     await request("POST", "places", { body: change });
   },
+  /** Asks the run to move files as in the preview. Nothing moves before that. */
+  sort: async (sort: { id: string; area: string; years: boolean; digest: string; skip: string[] }): Promise<void> =>
+    void (await request("POST", "sorting", { body: sort })),
+  undoSorting: async (id: string, undo: { id: string }): Promise<void> =>
+    void (await request("POST", `sorting/${encodeURIComponent(id)}/undo`, { body: undo })),
+  /** Only while the request still waits */
+  withdrawSorting: async (id: string): Promise<void> =>
+    void (await request("DELETE", `sorting/${encodeURIComponent(id)}`)),
   sorting: async (years: boolean): Promise<Sorting> =>
     (await request("GET", `sorting?years=${years}`)).json(),
   gaps: async (): Promise<Gaps[]> => (await request("GET", "gaps")).json(),

@@ -70,6 +70,12 @@ minutes = 30
 # file = "/mnt/handangaben/backup-ok"
 # days = 8
 
+# In diesen Bereichen darf der Lauf Dateien in andere Ordner verschieben, aber nur, was jemand in
+# der App unter "Einsortieren" bestätigt hat. Ab Werk nirgends. Vorher ein Backup anlegen und mit
+# einem Testbereich beginnen, siehe docs/raspberry-pi.md.
+# [sorting]
+# areas = ["test"]
+
 # Zugang für KI-Programme wie Claude (MCP). Sie lesen nur Angaben zu den Bildern, und jede Person
 # legt ihre Zugänge selbst auf der Seite "Konto" an. Nur Geräte aus dem Heimnetz kommen heran.
 [mcp]

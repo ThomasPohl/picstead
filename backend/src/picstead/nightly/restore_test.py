@@ -44,10 +44,16 @@ class Report:
     # In the library next to the restored files, but not restored
     missing: list[str] = field(default_factory=list)
     areas: list[str] = field(default_factory=list)
+    # Folders of the library that the restored files belong to
+    folders: list[str] = field(default_factory=list)
+    # The latest run has not read all files of the library.
+    incomplete: bool = False
 
     @property
     def passed(self) -> bool:
-        return bool(self.same) and not (self.different or self.unreadable)
+        """Only without any open question, because moving originals will rely on it"""
+        open_questions = self.different or self.unreadable or self.unknown or self.missing
+        return bool(self.same) and not open_questions
 
 
 def check(config: Config, folder: Path) -> Report:
@@ -71,6 +77,7 @@ def check(config: Config, folder: Path) -> Report:
             )
             if row["area"] in areas
         }
+        state = snapshot.execute("SELECT state FROM run ORDER BY id DESC LIMIT 1").fetchone()
     try:
         listing = list_area(folder)
     except OSError as error:
@@ -80,6 +87,7 @@ def check(config: Config, folder: Path) -> Report:
     report.files = len(listing.found)
     report.bytes = sum(file.size for file in listing.found)
     report.unreadable = unreadable
+    report.incomplete = state is not None and state["state"] != "ok"
     if report.files:
         _save(config.library_dir, report)
     return report
@@ -110,6 +118,8 @@ def _compare(library: Mapping[tuple[str, str], str], restored: Mapping[str, str]
             report.areas.append(area)
         # Only part of the folder may have been restored, for example one year.
         scope = _join(there, _common_folder(files))
+        if (shown := _join(area, scope)) not in report.folders:
+            report.folders.append(shown)
         for (other, path), sha256 in library.items():
             if other != area or not _is_below(path, scope):
                 continue
@@ -192,7 +202,6 @@ def _save(folder: Path, report: Report) -> None:
     """Without names of files, because the web app also shows it to members of other areas."""
     entry: dict[str, Any] = {
         "at": datetime.now(UTC).isoformat(timespec="seconds"),
-        "passed": report.passed,
         "files": report.files,
         "bytes": report.bytes,
         "same": report.same,
@@ -210,10 +219,12 @@ def _save(folder: Path, report: Report) -> None:
 _NAMES = 10
 
 
-def summary(report: Report) -> str:
+def summary(report: Report, names_shown: int | None = _NAMES) -> str:
+    """With None, all names are in the text."""
     if not report.files:
         return "There are no photos or videos in this folder."
-    lines = [f"{report.same:>7}  the same as in the library"]
+    lines = [f"Compared with {_printable(folder)}" for folder in report.folders]
+    lines.append(f"{report.same:>7}  the same as in the library")
     for names, meaning in (
         (report.different, "different from the file in the library"),
         (report.unreadable, "not readable"),
@@ -222,14 +233,21 @@ def summary(report: Report) -> str:
     ):
         if names:
             lines.append(f"{len(names):>7}  {meaning}")
-            lines += [f"         {_printable(name)}" for name in names[:_NAMES]]
-            if len(names) > _NAMES:
+            lines += [f"         {_printable(name)}" for name in names[:names_shown]]
+            if names_shown is not None and len(names) > names_shown:
                 lines.append("         ...")
-    lines.append(
-        "The restored files are fine."
-        if report.passed
-        else "This is no proof yet that the backup works."
-    )
+    if report.incomplete and (report.unknown or report.different):
+        lines.append(
+            "The latest run has not read all files yet. Start picstead run, then try again."
+        )
+    if report.passed:
+        lines.append("Passed: the restored folder is complete and the same as in the library.")
+    elif report.same and not (report.different or report.unreadable):
+        lines.append(
+            "Not passed: the files found are the same, but the folder does not match the library."
+        )
+    else:
+        lines.append("Not passed: this is no proof that the backup works.")
     return "\n".join(lines)
 
 

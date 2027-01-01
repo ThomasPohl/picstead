@@ -1,7 +1,7 @@
 # Architektur
 
 ```text
-Originale ──nur lesen──▶ nächtlicher Lauf ──▶ Hauptdatenbank, Vorschaubilder
+Originale ──nur lesen*─▶ nächtlicher Lauf ──▶ Hauptdatenbank, Vorschaubilder
     └──────nur lesen──▶ Dienst, für Videos und starkes Zoomen
                                                    │ vollständige Kopie
                                                    ▼
@@ -10,6 +10,8 @@ Web-App ◀──HTTPS-Proxy──▶ Dienst ◀──nur lesen── veröffent
                              ▼
                     Konten und Anmeldungen
 ```
+
+\* Nur in freigegebenen Bereichen verschiebt der Lauf Dateien, siehe [Einsortieren](#einsortieren).
 
 | Ordner | Inhalt |
 | --- | --- |
@@ -336,14 +338,23 @@ Auch das ist ausgeschaltet, bis `[meters]` es einschaltet. Es braucht `[contents
 
 `picstead check-backup`, siehe `nightly/restore_test.py`, vergleicht Dateien aus einer Probe-Rücksicherung mit den Prüfsummen im Index. Welche Stelle im Bestand zum Ordner gehört, zeigen die Dateien mit gleichem Inhalt und gleichem Namen. Das Ergebnis liegt ohne Dateinamen in `restore-test.json` und erscheint in der Verwaltung.
 
-## Vorschau fürs Einsortieren
+## Einsortieren
 
-`/api/sorting`, siehe `service/sorting.py`, zeigt, in welchen Ordner jedes Bild käme. Verschoben wird nichts, das folgt erst nach Backup und Probe-Rücksicherung.
+`/api/sorting`, siehe `service/sorting.py`, zeigt, in welchen Ordner jedes Bild käme.
 
 - **Ereignisse:** Ein eigenes Album über höchstens 60 Tage wird zu `2027/20270802_Urlaub_Hallstatt`. Gehört ein Bild zu mehreren, zählt das kürzeste.
 - **Alles andere** käme nach Aufnahmedatum in einen Monatsordner wie `2027/2027-08`.
 - **Es bleiben** Bilder in Ereignisordnern, in anderen Ordnern mit Namen und Bilder ohne Datum. Ordner wie „Eingang“ oder „MobileBackup“ gelten nicht als Name. Auf Wunsch zeigt die Vorschau auch, wie vorhandene Ereignisordner in ihr Jahr kämen.
 - **Gibt es den Dateinamen schon,** bekäme die Datei eine Nummer. Bild und Video eines Live Photos bleiben zusammen.
+
+Verschieben kann nur `nightly/moving.py`, und nur in Bereichen, die unter `[sorting]` in der Konfiguration stehen. Die App kann diese Liste nicht ändern.
+
+1. **Auftrag:** Jemand bestätigt die Vorschau. Eine Prüfsumme stellt sicher, dass es genau die gezeigte ist. Der Dienst schreibt den Auftrag ins Protokoll (`sort_change`, `sort_move`) und legt ihn dem Lauf als `sorting.json` in den Ordner der Einstellungen.
+2. **Plan:** Der Lauf übernimmt jede Datei einzeln in seine Datenbank, bevor sich etwas bewegt. Dem Auftrag vertraut er nicht: Pfade müssen im Bereich bleiben, und Größe, Zeit und Prüfsumme müssen zum Index passen.
+3. **Verschieben:** Dateien werden nur umbenannt, nie kopiert, überschrieben oder gelöscht. Was zusammengehört, zieht gemeinsam um oder gar nicht.
+4. **Abhaken:** Danach ändert der Lauf die Pfade im Index. Die Bildnummern bleiben, und nichts muss neu gelesen werden. Brach der letzte Lauf dazwischen ab, sieht der nächste an den Dateien, wie weit er kam.
+
+Fehlt das Schreibrecht oder der Ordner, wartet der Auftrag. Rückgängig ist ein neuer Auftrag in die Gegenrichtung und entfernt auch die dafür angelegten, leeren Ordner. Zwischen Bereichen verschiebt der Lauf noch nichts, und der Papierkorb bleibt eine Markierung.
 
 ## Aussortieren
 
