@@ -18,10 +18,13 @@ from picstead.library import open_snapshot
 from picstead.previews import PreviewStore
 from picstead.service import (
     accounts,
+    ai_access,
     albums,
     changes,
     duplicates,
     locations,
+    mcp,
+    mcp_tools,
     memories,
     originals,
     people,
@@ -187,6 +190,13 @@ class PlaceChange(BaseModel):
         return self
 
 
+class NewAccess(BaseModel):
+    """Access for an AI program"""
+
+    name: Annotated[str, AfterValidator(clean_name), Field(min_length=1, max_length=100)]
+    areas: list[Annotated[str, Field(max_length=50)]] = Field(min_length=1, max_length=100)
+
+
 class CameraOwner(BaseModel):
     name: PhotographerName
     since: str | None = None
@@ -285,7 +295,9 @@ def create_app(config: Config) -> FastAPI:
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
         response: Response
-        if request.method not in ("GET", "HEAD") and GUARD_HEADER not in request.headers:
+        changes_something = request.method not in ("GET", "HEAD")
+        # Programs at /mcp bring a token that browsers never send on their own.
+        if changes_something and request.url.path != "/mcp" and GUARD_HEADER not in request.headers:
             response = JSONResponse({"detail": "Missing header"}, status_code=403)
         else:
             response = await call_next(request)
@@ -477,6 +489,84 @@ def create_app(config: Config) -> FastAPI:
             "run": current_state(snapshot),
             "positions": search.positions(snapshot, area_ids(current)),
         }
+
+    @app.get("/api/access")
+    def all_access(current: SignedIn, connection: Database) -> dict[str, Any]:
+        return {
+            "address": f"{config.mcp.address}/mcp" if config.mcp else None,
+            "access": ai_access.of_user(connection, current.user),
+            # Shared with others, so these are a reasonable choice. Private ones need a decision.
+            "shared": [area.id for area in config.areas_for(current.user) if len(area.members) > 1],
+        }
+
+    @app.post("/api/access", status_code=201)
+    def add_access(body: NewAccess, current: SignedIn, connection: Database) -> dict[str, str]:
+        if config.mcp is None:
+            raise HTTPException(404, "Access for programs is switched off")
+        if not set(body.areas) <= set(area_ids(current)):
+            raise HTTPException(404, "Unknown area")
+        if len(ai_access.of_user(connection, current.user)) >= ai_access.MOST:
+            raise HTTPException(409, "Too many")
+        return {"token": ai_access.create(connection, current.user, body.name, body.areas)}
+
+    @app.delete("/api/access/{access_id}", status_code=204)
+    def end_access(access_id: str, current: SignedIn, connection: Database) -> None:
+        if not ai_access.end(connection, current.user, access_id):
+            raise HTTPException(404, "Unknown access")
+
+    calls = mcp.Limit()
+
+    async def message(request: Request) -> bytes:
+        body = b""
+        async for part in request.stream():
+            body += part
+            if len(body) > mcp.MAX_BODY:
+                raise HTTPException(413, "Too large")
+        return body
+
+    def program(request: Request, connection: Database) -> ai_access.Access:
+        """Only from the home network, and only with a valid token"""
+        if config.mcp is None:
+            raise HTTPException(404, "Not found")
+        # Behind the proxy on this device, this is the address that the proxy has seen.
+        if request.client is None or not config.mcp.allows(request.client.host):
+            raise HTTPException(403, "Only available in the home network")
+        origin = request.headers.get("Origin")
+        if origin is not None and origin.casefold() != config.mcp.address.casefold():
+            raise HTTPException(403, "Unknown origin")
+        kind, _, token = request.headers.get("Authorization", "").partition(" ")
+        found = ai_access.find(connection, token.strip()) if kind.casefold() == "bearer" else None
+        if found is None:
+            raise HTTPException(401, "A valid token is needed", {"WWW-Authenticate": "Bearer"})
+        return found
+
+    @app.post("/mcp")
+    def model_context_protocol(
+        request: Request,
+        access: Annotated[ai_access.Access, Depends(program)],
+        body: Annotated[bytes, Depends(message)],
+        connection: Database,
+        snapshot: Library,
+    ) -> Response:
+        def call(tool: str, arguments: Any) -> dict[str, Any]:
+            if not calls.allows(access.id):
+                raise mcp_tools.ToolError("Too many requests. Wait a minute.")
+            if snapshot is None or config.mcp is None:
+                raise mcp_tools.ToolError("Nothing is indexed yet.")
+            areas = [area for area in config.areas_for(access.user) if area.id in access.areas]
+            context = mcp_tools.Context(snapshot, areas, faces.get(snapshot), config.mcp.address)
+            found = mcp_tools.TOOLS[tool].run(context, arguments)
+            asked = arguments.model_dump(exclude_defaults=True)
+            ai_access.log_use(connection, access, tool, asked, len(found.get("photos", ())))
+            return found
+
+        status, content = mcp.answer(body, request.headers, call)
+        return Response(status_code=status) if content is None else JSONResponse(content, status)
+
+    @app.api_route("/mcp", methods=["GET", "DELETE"])
+    def no_stream() -> Response:
+        """Older programs ask for a stream of events first and go on without it."""
+        return Response(status_code=405, headers={"Allow": "POST"})
 
     @app.get("/api/suggestions")
     def suggestions(current: SignedIn, snapshot: Library) -> dict[str, list[str]]:

@@ -43,6 +43,15 @@ minutes = 60
 enabled = false
 minutes = 60
 
+# Zugang für KI-Programme wie Claude (MCP). Sie lesen nur Angaben zu den Bildern, und jede Person
+# legt ihre Zugänge selbst auf der Seite "Konto" an. Nur Geräte aus dem Heimnetz kommen heran.
+[mcp]
+enabled = false
+# Adresse der App, für Links zu den Bildern
+address = "https://fotos.example.org"
+# Andere Netze statt der üblichen privaten, zum Beispiel nur das eigene
+# networks = ["192.168.1.0/24"]
+
 # Jeder Bereich ist ein eigener Ordner. Nur die genannten Konten sehen seine Bilder.
 [[areas]]
 id = "gemeinsam"

@@ -5,6 +5,7 @@ import re
 import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass
+from ipaddress import IPv4Network, IPv6Address, IPv6Network, ip_address, ip_network
 from pathlib import Path
 from typing import Any, TypeVar
 
@@ -53,6 +54,38 @@ class Faces:
     bgr: bool = False
 
 
+# Home networks. Addresses from the internet are never in them.
+_HOME = (
+    "127.0.0.0/8",
+    "10.0.0.0/8",
+    "172.16.0.0/12",
+    "192.168.0.0/16",
+    "::1/128",
+    "fc00::/7",
+    "fe80::/10",
+)
+Network = IPv4Network | IPv6Network
+
+
+@dataclass(frozen=True)
+class Mcp:
+    """Access for AI programs, see service/mcp.py"""
+
+    # Where the web app is, for links to photos
+    address: str
+    networks: tuple[Network, ...]
+
+    def allows(self, client: str) -> bool:
+        """Whether a device is in one of the networks"""
+        try:
+            found = ip_address(client)
+        except ValueError:
+            return False
+        if isinstance(found, IPv6Address) and found.ipv4_mapped:
+            found = found.ipv4_mapped
+        return any(found in network for network in self.networks)
+
+
 @dataclass(frozen=True)
 class Config:
     library_dir: Path
@@ -67,6 +100,7 @@ class Config:
     image_timeout_seconds: int = 60
     faces: Faces | None = None
     contents: Contents | None = None
+    mcp: Mcp | None = None
 
     def areas_for(self, user: str) -> tuple[Area, ...]:
         return tuple(area for area in self.areas if normalize_user(user) in area.members)
@@ -118,6 +152,7 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
     run = _Table("run", root.take("run", dict, {}))
     faces = _Table("faces", root.take("faces", dict, {}))
     contents = _Table("contents", root.take("contents", dict, {}))
+    mcp = _Table("mcp", root.take("mcp", dict, {}))
     area_tables = root.take("areas", list)
     root.done()
 
@@ -139,9 +174,10 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
         image_timeout_seconds=run.take("image_timeout_seconds", int, 60),
         faces=_parse_faces(faces, path),
         contents=_parse_contents(contents),
+        mcp=_parse_mcp(mcp),
         areas=tuple(_parse_area(_Table("areas", item), path) for item in area_tables),
     )
-    for table in (storage, server, run, faces, contents):
+    for table in (storage, server, run, faces, contents, mcp):
         table.done()
     _check(config)
     return config
@@ -169,6 +205,20 @@ def _parse_contents(table: _Table) -> Contents | None:
     if contents.minutes < 1:
         raise ConfigError("contents.minutes must be positive")
     return contents if enabled else None
+
+
+def _parse_mcp(table: _Table) -> Mcp | None:
+    enabled = table.take("enabled", bool, False)
+    address = table.take("address", str, "").rstrip("/")
+    networks = table.take("networks", list, list(_HOME))
+    if not enabled:
+        return None
+    if not re.fullmatch(r"https?://[^/?#\s]+", address):
+        raise ConfigError('mcp.address must be the address of the app, like "https://example.org"')
+    try:
+        return Mcp(address, tuple(ip_network(network) for network in networks))
+    except ValueError as error:
+        raise ConfigError(f"mcp.networks: {error}") from error
 
 
 def _parse_area(table: _Table, path: Any) -> Area:

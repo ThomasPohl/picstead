@@ -65,6 +65,9 @@ class Filters:
     photos: Sequence[str] | None = None
     # Spellings of the wanted photographer
     by: Sequence[str] | None = None
+    # Period, both as precise as wanted. Dates only known to the month count if the month fits.
+    first: str | None = None
+    last: str | None = None
 
     def conditions(self) -> list[Condition]:
         found: list[Condition] = []
@@ -82,6 +85,12 @@ class Filters:
             found.append(("taken_at = ?", [UNDATED]))
         if self.unknown == "conflict":
             found.append(("conflict", []))
+        for limit, comparison in ((self.first, ">="), (self.last, "<=")):
+            if limit:
+                sql = (
+                    f"substr(taken_at, 1, {len(limit)}) {comparison} substr(?, 1, length(taken_at))"
+                )
+                found.append((f"(taken_at <> ? AND {sql})", [UNDATED, limit]))
         if self.tag:
             sql = "timeline.id IN (SELECT photo FROM log.photo_tag WHERE key = ?)"
             found.append((sql, [key_of(self.tag)]))

@@ -148,6 +148,24 @@ export interface Camera {
   owners: CameraOwner[];
 }
 
+/** What an AI program may see, and what it has asked */
+export interface Access {
+  id: string;
+  name: string;
+  areas: string[];
+  createdAt: string;
+  lastUsed: string | null;
+  uses: { at: string; tool: string; arguments: string; photos: number }[];
+}
+
+export interface AccessList {
+  /** null if access for programs is switched off */
+  address: string | null;
+  access: Access[];
+  /** Areas with several members */
+  shared: string[];
+}
+
 export interface Town {
   id: number;
   name: string;
@@ -388,6 +406,13 @@ export const api = {
   },
   changePhotographer: async (change: { id: string } & PhotographerRequest): Promise<void> => {
     await request("POST", "photographers", { body: change });
+  },
+  access: async (): Promise<AccessList> => (await request("GET", "access")).json(),
+  /** Returns the token, which cannot be shown again. */
+  addAccess: async (name: string, areas: string[]): Promise<string> =>
+    (await (await request("POST", "access", { body: { name, areas } })).json()).token,
+  endAccess: async (id: string): Promise<void> => {
+    await request("DELETE", `access/${encodeURIComponent(id)}`);
   },
   towns: async (query: string): Promise<Town[]> =>
     (await request("GET", `towns?q=${encodeURIComponent(query)}`)).json(),

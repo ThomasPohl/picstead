@@ -106,6 +106,16 @@ Eine Schätzung ist in der App als „vermutlich“ gekennzeichnet, erscheint ni
 
 Zur Auswahl stehen alle 235.000 Orte aus GeoNames. Der Lauf schreibt sie einmal nach `towns.db`, damit der Dienst die Ortsdaten nicht laden muss. Haben mehrere Orte eines Landes denselben Namen, nennt die App eine große Stadt in der Nähe. Die Sicherung der Handangaben enthält die verwendeten Orte selbst.
 
+## Schnittstelle für KI-Programme
+
+`/mcp` spricht das [Model Context Protocol](https://modelcontextprotocol.io/specification/2026-07-28) in der Fassung vom 28. Juli 2026 und in den älteren ab März 2025. Das Protokoll steht in `service/mcp.py`, die vier Abfragen in `service/mcp_tools.py`.
+
+- **Ab Werk aus.** Ohne `[mcp]` antwortet der Dienst mit 404.
+- **Nur aus dem Heimnetz.** Geprüft wird die Adresse, die der Proxy auf demselben Gerät gesehen hat. Anfragen von Webseiten fremder Herkunft lehnt der Dienst ab.
+- **Je Programm ein Schlüssel,** siehe `service/ai_access.py`. Gespeichert ist nur sein Fingerabdruck. Er gilt für ausgewählte Bereiche und endet, wenn jemand ihn widerruft oder das Passwort ändert. Die Anmeldung im Browser gilt hier nicht.
+- **Nur lesen, nur Angaben.** Bilder, Koordinaten, Dateinamen und Namen von Personen kommen in keiner Antwort vor. Wer einen Namen kennt, kann danach suchen.
+- **Protokoll:** Die letzten 500 Abfragen je Schlüssel bleiben gespeichert, die App zeigt 50.
+
 ## Suche
 
 `/api/search?q=` liefert die Treffer in derselben Form wie ein Jahr, höchstens die neuesten 10.000. `/api/tiles/{lauf}?ids=` liefert dazu Pakete mit bis zu 100 Kacheln. In der App stellt `search.ts` die Treffer wie eine kleine Bibliothek dar. Zeitachse und Großansicht sind deshalb dieselben wie bei allen Fotos.

@@ -1,5 +1,6 @@
 import type { RefObject } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { ProgramAccess } from "./access";
 import { ALBUMS, AlbumsPage } from "./albums-page";
 import { ApiError, api, type Device, type Overview } from "./api";
 import { CleanupPage } from "./cleanup";
@@ -292,6 +293,7 @@ function Account({ overview, onError }: Pick<HomeProps, "overview" | "onError">)
         </p>
       </section>
       <Devices user={overview.user} onError={onError} />
+      <ProgramAccess areas={overview.areas} onError={onError} />
       <p class="dim source">
         Ortsdaten:{" "}
         <a href="https://www.geonames.org/" rel="noreferrer">

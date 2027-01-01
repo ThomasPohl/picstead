@@ -188,6 +188,34 @@ picstead run
 
 Fehlen die Abschnitte noch, sie aus `config.example.toml` übernehmen. Jede Suche dauert höchstens eine Stunde je Lauf, große Sammlungen brauchen mehrere Nächte. Mit `enabled = false` löscht der nächste Lauf alle Merkmale. Die vergebenen Namen bleiben und gelten wieder, wenn man die Suche erneut einschaltet.
 
+## KI-Programme anbinden (MCP)
+
+Programme wie Claude können damit Bilder suchen und Angaben wie Datum, Ort, Album und Schlagwörter lesen. Ändern können sie nichts. Bilder, Koordinaten, Dateinamen und Namen von Personen gibt die Schnittstelle nicht heraus. Was sie liefert, geht an den Anbieter des Programms.
+
+1. In `/etc/picstead/config.toml` im Abschnitt `[mcp]` `enabled = true` und die Adresse der App eintragen, dann `sudo systemctl restart picstead`.
+2. In der App unter „Konto“, „KI-Zugang“ einen Zugang anlegen. Jede Person wählt selbst, welche ihrer Bereiche er lesen darf, und kann ihn jederzeit widerrufen. Dort stehen auch die letzten Abfragen.
+
+**Claude Code:** Den angezeigten Befehl am Rechner ausführen.
+
+**Claude Desktop:** Es startet für Adressen im Heimnetz ein kleines Hilfsprogramm. Dazu Python ab 3.9 installieren, [clients/picstead_mcp.py](../clients/picstead_mcp.py) auf den Rechner kopieren und in `claude_desktop_config.json` eintragen:
+
+```json
+{
+  "mcpServers": {
+    "picstead": {
+      "command": "python",
+      "args": ["C:\\Picstead\\picstead_mcp.py"],
+      "env": {
+        "PICSTEAD_MCP": "https://fotos.example.org/mcp",
+        "PICSTEAD_TOKEN": "picstead_…"
+      }
+    }
+  }
+}
+```
+
+**Nur im Heimnetz:** Der Dienst lehnt Anfragen ab, deren Adresse nicht aus einem privaten Netz stammt. Ein VPN in den eigenen Router gehört meist dazu. Mit `networks` lässt sich das enger fassen. In der Claude-App auf dem Handy und auf claude.ai geht der Zugang nicht, denn sie verbinden sich aus dem Internet. Steht vor Caddy noch ein Tunnel oder ein weiterer Proxy, sieht der Dienst nur dessen Adresse. Dann `/mcp` dort sperren.
+
 ## Sichern
 
 Vorschaubilder lassen sich neu erzeugen. Konten, Konfiguration, Bildnummern und alles von Hand Eingegebene, zum Beispiel Favoriten, dagegen nicht.

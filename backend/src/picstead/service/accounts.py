@@ -38,6 +38,28 @@ MIGRATIONS = (
         last_seen TEXT NOT NULL
     ) WITHOUT ROWID
     """,
+    """
+    -- Access for AI programs, see ai_access.py.
+    CREATE TABLE access (
+        id TEXT PRIMARY KEY,
+        token_hash BLOB NOT NULL UNIQUE,
+        user TEXT NOT NULL REFERENCES user (name) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        -- A JSON list of area ids
+        areas TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        last_used TEXT
+    ) WITHOUT ROWID;
+    CREATE TABLE access_use (
+        number INTEGER PRIMARY KEY AUTOINCREMENT,
+        access TEXT NOT NULL REFERENCES access (id) ON DELETE CASCADE,
+        used_at TEXT NOT NULL,
+        tool TEXT NOT NULL,
+        arguments TEXT NOT NULL,
+        photos INTEGER NOT NULL
+    );
+    CREATE INDEX access_use_access ON access_use (access, number)
+    """,
 )
 
 
@@ -96,7 +118,7 @@ def add_user(connection: sqlite3.Connection, name: str, password: str) -> None:
 
 
 def set_password(connection: sqlite3.Connection, name: str, password: str) -> None:
-    """Change the password and sign out all devices of the user."""
+    """Change the password, sign out all devices of the user and end access for programs."""
     name = normalize_user(name)
     _check_password(password)
     hashed = hash_password(password)
@@ -107,6 +129,7 @@ def set_password(connection: sqlite3.Connection, name: str, password: str) -> No
         if not changed:
             raise AccountError(f"User {name} does not exist")
         connection.execute("DELETE FROM session WHERE user = ?", (name,))
+        connection.execute("DELETE FROM access WHERE user = ?", (name,))
 
 
 def remove_user(connection: sqlite3.Connection, name: str) -> None:
@@ -137,7 +160,7 @@ def sign_in(connection: sqlite3.Connection, name: str, password: str, device: st
         connection.execute(
             """INSERT INTO session (id, token_hash, user, device, created_at, last_seen)
             VALUES (?, ?, ?, ?, ?, ?)""",
-            (secrets.token_hex(8), _token_hash(token), name, device, now, now),
+            (secrets.token_hex(8), token_hash(token), name, device, now, now),
         )
     return token
 
@@ -145,7 +168,7 @@ def sign_in(connection: sqlite3.Connection, name: str, password: str, device: st
 def find_session(connection: sqlite3.Connection, token: str) -> Session | None:
     row = connection.execute(
         "SELECT id, user, last_seen FROM session WHERE token_hash = ? AND last_seen >= ?",
-        (_token_hash(token), _oldest()),
+        (token_hash(token), _oldest()),
     ).fetchone()
     if row is None:
         return None
@@ -170,7 +193,7 @@ def end_session(connection: sqlite3.Connection, user: str, session_id: str) -> b
     return cursor.rowcount > 0
 
 
-def _token_hash(token: str) -> bytes:
+def token_hash(token: str) -> bytes:
     # The token is random, so a fast hash is enough to keep stolen databases useless.
     return hashlib.sha256(token.encode()).digest()
 

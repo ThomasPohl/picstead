@@ -2,7 +2,7 @@
 
 Picstead zeigt die eigene Fotosammlung im Browser und auf dem Handy, ohne sie aus der Hand zu geben. Die Originale bleiben auf dem eigenen Datenspeicher. Ein nächtlicher Lauf liest sie ein, ein kleiner Dienst liefert die Web-App aus. Beides ist für sparsame Geräte wie einen Raspberry Pi gedacht und läuft auch unter Windows.
 
-**Stand:** Früher Prototyp. Anmeldung, nächtlicher Lauf, Zeitachse, Großansicht, Videos, Live Photos, die Suche nach Datum, Ort und Ordnername, Filter, Favoriten, Schlagwörter, die Suche nach Personen und Bildinhalten, die Zuordnung von Kameras zu Personen, Drehen, Alben aus Ordnernamen und von Hand, das Festlegen von Aufnahmedatum und Ort, das Teilen und Herunterladen, eine Weltkarte, Stapel ähnlicher Bilder, Rückblicke auf frühere Jahre, das Ausblenden exakter Duplikate und kleinerer Fassungen und Vorschläge zum Aussortieren von Screenshots und unscharfen Bildern funktionieren. Picstead liest die Originale nur und verändert sie nicht.
+**Stand:** Früher Prototyp. Anmeldung, nächtlicher Lauf, Zeitachse, Großansicht, Videos, Live Photos, die Suche nach Datum, Ort und Ordnername, Filter, Favoriten, Schlagwörter, die Suche nach Personen und Bildinhalten, die Zuordnung von Kameras zu Personen, Drehen, Alben aus Ordnernamen und von Hand, das Festlegen von Aufnahmedatum und Ort, das Teilen und Herunterladen, eine Weltkarte, Stapel ähnlicher Bilder, Rückblicke auf frühere Jahre, das Ausblenden exakter Duplikate und kleinerer Fassungen und Vorschläge zum Aussortieren von Screenshots und unscharfen Bildern funktionieren. Wer möchte, gibt KI-Programmen im Heimnetz lesenden Zugang über [MCP](docs/raspberry-pi.md#ki-programme-anbinden-mcp). Picstead liest die Originale nur und verändert sie nicht.
 
 ## Ausprobieren
 
