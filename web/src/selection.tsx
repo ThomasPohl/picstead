@@ -5,7 +5,7 @@ import { DateDialog, useDateChange, withStacks } from "./date-dialog";
 import { randomId } from "./edits";
 import { useEdits } from "./edits-hook";
 import { count, errorText, number } from "./format";
-import { Album as AlbumIcon, Heart, Pencil, Share, Tag, Trash } from "./icons";
+import { Album as AlbumIcon, Heart, Pencil, Share, Trash } from "./icons";
 import { useNotify } from "./notify";
 import { PhotographerDialog, usePhotographerChange } from "./photographer-dialog";
 import { PlaceDialog, usePlaceChange } from "./place-dialog";
@@ -189,15 +189,6 @@ export function SelectionBar({ photos, album, tag, person, onDone, onChanged }: 
       <button
         type="button"
         class="round"
-        aria-label="Schlagwort vergeben"
-        disabled={unusable}
-        onClick={() => setTagging(true)}
-      >
-        <Tag />
-      </button>
-      <button
-        type="button"
-        class="round"
         aria-label="In den Papierkorb"
         disabled={unusable}
         onClick={trash}
@@ -235,6 +226,7 @@ export function SelectionBar({ photos, album, tag, person, onDone, onChanged }: 
               [
                 ["Datum festlegen", setDating],
                 ["Ort festlegen", setPlacing],
+                ["Schlagwörter", setTagging],
                 ["Fotografiert von", setCrediting],
               ] as const
             ).map(([name, open]) => (
