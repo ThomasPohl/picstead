@@ -10,6 +10,8 @@ import { useEdits } from "./edits-hook";
 import { useNotify } from "./notify";
 import { FaceTile, PersonDialog, usePeopleChange } from "./people-page";
 import { cameraSettings, metadataName, metadataValue, sections } from "./metadata";
+import { amount, seriesName } from "./meters";
+import { MeterDialog, useMeterChange } from "./meters-page";
 import { PhotographerDialog, usePhotographerChange } from "./photographer-dialog";
 import { PlaceDialog, usePlaceChange } from "./place-dialog";
 import { TagDialog, changeTags } from "./tag-dialog";
@@ -171,6 +173,39 @@ function Area({ photo, info, onChanged }: Omit<DetailsProps, "onClose">) {
         <AreaDialog
           onArea={async (chosen) => {
             if (await change([photo], chosen)) setAsking(false);
+          }}
+          onClose={() => setAsking(false)}
+        />
+      )}
+    </>
+  );
+}
+
+/** Shows and changes what a photo of a meter says. It stays open. */
+function Meter({ photo, first }: { photo: Photo; first: Info["reading"] }) {
+  const [reading, setReading] = useState(first);
+  const [asking, setAsking] = useState(false);
+  const change = useMeterChange();
+  const reload = () => void api.info(photo).then((info) => setReading(info.reading), () => {});
+  const { kind, value, register } = reading ?? {};
+  return (
+    <>
+      <dt>Zählerstand</dt>
+      <dd>
+        {kind && value && `${seriesName({ kind, register: register ?? null })}: ${amount(value, kind)}`}
+        {reading && !value && "Nicht lesbar"}
+        {reading?.value && <small>{reading.hand ? "Von Hand" : "Automatisch gelesen"}</small>}
+        <button type="button" class="link" onClick={() => setAsking(true)}>
+          {value ? "Ändern" : "Eintragen"}
+        </button>
+      </dd>
+      {asking && (
+        <MeterDialog
+          photo={photo}
+          reading={reading}
+          known={[]}
+          onEntry={async (entry) => {
+            if (await change(photo, entry, reload)) setAsking(false);
           }}
           onClose={() => setAsking(false)}
         />
@@ -377,6 +412,7 @@ function Details({ photo, info, onChanged }: DetailsProps) {
       <Place photo={photo} first={info} />
       <Photographer photo={photo} first={info.photographer} />
       <Area photo={photo} info={info} onChanged={onChanged} />
+      {(info.reading || info.meters) && photo[3] === 0 && <Meter photo={photo} first={info.reading} />}
       {info.albums.length > 0 && <dt>{info.albums.length > 1 ? "Alben" : "Album"}</dt>}
       {info.albums.map(({ id, name }) => (
         <dd key={id}>

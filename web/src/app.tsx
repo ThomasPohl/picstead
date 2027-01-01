@@ -14,6 +14,7 @@ import { EditsContext } from "./edits-hook";
 import { useLibrary } from "./library-hook";
 import { MapPage, isMap } from "./map-page";
 import { Memories, useMemories } from "./memories";
+import { METERS, MetersPage } from "./meters-page";
 import { Notices } from "./notify";
 import { CAMERAS, CamerasPage } from "./cameras-page";
 import { PEOPLE, PeoplePage } from "./people-page";
@@ -187,6 +188,8 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
         <AlbumsPage overview={overview} onError={onError} />
       ) : page === CAMERAS ? (
         <CamerasPage state={run} onError={onError} />
+      ) : page === METERS ? (
+        <MetersPage state={run} onChanged={onRefresh} onError={onError} />
       ) : page === PEOPLE ? (
         <PeoplePage state={run} onError={onError} />
       ) : theme ? (

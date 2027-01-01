@@ -16,6 +16,7 @@ def find(snapshot: sqlite3.Connection, areas: Sequence[str], today: date) -> lis
                 DESC, media, taken_at, id) AS place
         FROM visible
         WHERE area IN ({marks}) AND color IS NOT NULL
+            AND id NOT IN (SELECT id FROM meter_photo WHERE value IS NOT NULL)
             AND substr(taken_at, 6, 5) = ? AND taken_at < ?""",  # noqa: S608
         (*areas, today.isoformat()[5:], f"{today.year}"),
     )

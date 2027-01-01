@@ -36,6 +36,7 @@ _LOGS = (
     "trip_change",
     "theme_change",
     "area_change",
+    "reading_change",
 )
 
 

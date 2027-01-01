@@ -220,6 +220,7 @@ def _good(source: Source, theme: str) -> list[sqlite3.Row]:
             AND visible.media = 'image' AND visible.color IS NOT NULL
             AND coalesce(file.sharpness, 1) >= 0.1 AND NOT {SCREENSHOTS}
             AND coalesce(version.original, visible.id) = visible.id
+            AND visible.id NOT IN (SELECT id FROM meter_photo WHERE value IS NOT NULL)
         ORDER BY visible.taken_at, visible.id""",  # noqa: S608
         (*source.areas, *values),
     ).fetchall()

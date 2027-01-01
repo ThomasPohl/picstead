@@ -31,6 +31,7 @@ from picstead.service import (
     mcp,
     mcp_tools,
     memories,
+    meters,
     originals,
     people,
     photographers,
@@ -265,6 +266,39 @@ class ThemeChange(BaseModel):
     hidden: bool
 
 
+class MeterEntry(BaseModel):
+    kind: meters.Kind
+    value: str = Field(pattern=r"^\d{1,9}(\.\d{1,3})?$")
+    register_: str | None = Field(None, alias="register", pattern=r"^[12]\.8\.[012]$")
+    meter: str | None = Field(None, pattern=r"^[0-9A-Z]{1,20}$")
+
+    @model_validator(mode="after")
+    def complete(self) -> Self:
+        if self.register_ and self.kind != "power":
+            raise ValueError("Only electricity meters have several numbers")
+        return self
+
+    def entry(self) -> meters.Entry:
+        whole, point, part = self.value.partition(".")
+        value = f"{int(whole)}{point}{part}"
+        return meters.Entry(self.kind, value, self.register_, self.meter)
+
+
+class MeterChange(BaseModel):
+    """Either what a photo shows, or that it shows no meter, or the number of a change to undo"""
+
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    photo: str | None = Field(None, max_length=64)
+    entry: MeterEntry | None = None
+    undo: str | None = Field(None, pattern=r"^[0-9a-f]{32}$")
+
+    @model_validator(mode="after")
+    def complete(self) -> Self:
+        if bool(self.photo) == bool(self.undo) or (self.undo and self.entry):
+            raise ValueError("Exactly one way is needed")
+        return self
+
+
 class DateChange(BaseModel):
     """Exactly one of the four ways to change the date of photos."""
 
@@ -469,6 +503,13 @@ def create_app(config: Config) -> FastAPI:
             newest_stacks = (state, found)
         return found
 
+    def timeline_stacks(snapshot: sqlite3.Connection, current: Session) -> stacks.Stacks:
+        """What lies hidden in the timeline of this account, maybe also photos of meters"""
+        found = current_stacks(snapshot)
+        if not meters.is_hidden(snapshot, current.user):
+            return found
+        return meters.without(found, meters.photos(snapshot))
+
     @app.get("/api/overview")
     def overview(current: SignedIn, snapshot: Library) -> dict[str, Any]:
         """Everything needed to lay out the timeline before any photo is known."""
@@ -499,9 +540,12 @@ def create_app(config: Config) -> FastAPI:
                 }
                 for area in area_store.for_user(current.user)
             ],
-            "months": timeline.months(snapshot, current_stacks(snapshot), ids) if snapshot else [],
+            "months": timeline.months(snapshot, timeline_stacks(snapshot, current), ids)
+            if snapshot
+            else [],
             "run": run,
             "faces": config.faces is not None,
+            "meters": config.meters is not None,
             "backup": backup and backup.state(),
             "runLate": run is not None
             and time.time() - datetime.fromisoformat(run["finished_at"]).timestamp() > _RUN_LATE
@@ -515,7 +559,7 @@ def create_app(config: Config) -> FastAPI:
     ) -> dict[str, Any]:
         if snapshot is None:
             raise HTTPException(404, "Nothing indexed yet")
-        found = timeline.year(snapshot, current_stacks(snapshot), area_ids(current), year)
+        found = timeline.year(snapshot, timeline_stacks(snapshot, current), area_ids(current), year)
         return {"run": current_state(snapshot), **found}
 
     @app.get("/api/packs/{month}/{number}/{version}")
@@ -527,7 +571,13 @@ def create_app(config: Config) -> FastAPI:
         snapshot: Library,
     ) -> Response:
         content = snapshot and timeline.pack(
-            snapshot, previews, current_stacks(snapshot), area_ids(current), month, number, version
+            snapshot,
+            previews,
+            timeline_stacks(snapshot, current),
+            area_ids(current),
+            month,
+            number,
+            version,
         )
         if content is None:
             raise HTTPException(409, "The index has changed")
@@ -600,7 +650,8 @@ def create_app(config: Config) -> FastAPI:
 
     @app.get("/api/highlights/hidden")
     def hidden_themes(current: SignedIn, snapshot: Library) -> list[str]:
-        return highlights.hidden(snapshot, current.user) if snapshot else []
+        found = highlights.hidden(snapshot, current.user) if snapshot else []
+        return [theme for theme in found if theme != meters.HIDDEN]
 
     @app.post("/api/highlights/hidden", status_code=204)
     def hide_theme(
@@ -633,6 +684,38 @@ def create_app(config: Config) -> FastAPI:
             "photos": timeline.compact(rows),
             **highlights.describe(source, theme),
         }
+
+    @app.get("/api/meters")
+    def meter_readings(current: SignedIn, snapshot: Library) -> dict[str, Any]:
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        return {
+            "run": current_state(snapshot),
+            "enabled": config.meters is not None,
+            # Not in the timeline of this account
+            "hidden": meters.is_hidden(snapshot, current.user),
+            **meters.find(snapshot, area_ids(current)),
+        }
+
+    @app.post("/api/meters", status_code=204)
+    def change_reading(
+        body: MeterChange,
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> None:
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        ids = area_ids(current)
+        if body.undo:
+            # A run may have removed some of them meanwhile.
+            photos = changes.find_photos(snapshot, ids, meters.changed_by(log, body.undo))
+            meters.undo(log, id=body.id, user=current.user, photos=photos, change=body.undo)
+            return
+        chosen = known_photos(snapshot, current, [body.photo or ""])
+        photos = changes.find_photos(snapshot, ids, area_changes.with_copies(snapshot, chosen))
+        entry = body.entry.entry() if body.entry else None
+        meters.enter(log, id=body.id, user=current.user, photos=photos, entry=entry)
 
     @app.get("/api/positions")
     def positions(current: SignedIn, snapshot: Library) -> dict[str, Any]:
@@ -1209,6 +1292,8 @@ def create_app(config: Config) -> FastAPI:
         return {
             **found,
             "faces": people.in_photo(faces.get(snapshot), photo),
+            "reading": meters.of_photo(snapshot, photo),
+            "meters": config.meters is not None,
             "photographer": photographers.of_photo(snapshot, photo),
             "metadata": metadata.find(config.library_dir, sha256),
         }

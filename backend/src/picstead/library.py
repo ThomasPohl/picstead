@@ -236,6 +236,19 @@ MIGRATIONS = (
         search TEXT NOT NULL
     ) WITHOUT ROWID
     """,
+    """
+    -- What photos of meters show, by fingerprint of the file. See nightly/meters.py.
+    CREATE TABLE reading (
+        sha256 TEXT PRIMARY KEY,
+        version INTEGER NOT NULL,
+        -- NULL: not recognized, for all of these
+        kind TEXT,
+        value TEXT,
+        register TEXT,
+        meter TEXT,
+        sure INTEGER NOT NULL
+    ) WITHOUT ROWID
+    """,
 )
 
 

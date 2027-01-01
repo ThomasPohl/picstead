@@ -251,6 +251,17 @@ Modell und Wörter gehören zusammen. Wer das Modell wechselt, muss die Wörter 
 
 Die Schritte mit einem Modell laufen am Ende und in einem eigenen Prozess, siehe `nightly/apart.py`. Neue Bilder sind dann schon zu sehen, und ein Absturz der Bibliotheken hält den Lauf nicht auf. Die Ergebnisse erscheinen als zweiter Stand.
 
+## Zählerstände
+
+Auch das ist ausgeschaltet, bis `[meters]` es einschaltet. Es braucht `[contents]`, denn gelesen werden nur Bilder mit dem Wort „Zähler“.
+
+- **Zwei kleine Modelle lesen Text**, siehe `nightly/textmodel.py`. Gedrucktes erkennen sie gut, den Stand selbst oft nicht: Anzeigen spiegeln, und Rollen stehen zwischen zwei Ziffern.
+- **Die Einheit zeigt, wo der Stand ist.** `nightly/meterreading.py` sucht „kWh“ oder „m³“ und liest die Stelle links davon 30-mal, jeweils etwas anders ausgeschnitten. Die häufigste Antwort gilt. Sind sich weniger als 60 % einig, heißt der Stand unsicher.
+- **Zweirichtungszähler** zeigen Bezug (1.8.0) und Einspeisung (2.8.0) abwechselnd. Ohne lesbaren Code fragt die App nach.
+- **Wasserzähler** mit Rollen hinter gewölbtem Glas liest Picstead nicht zuverlässig. Ihren Stand trägt man von Hand ein. Ist die Art für eine Zählernummer einmal bekannt, gilt sie für alle Bilder dieses Zählers.
+- **Verläufe** ordnet `service/meters.py` nach Art, Zählernummer und Zählwerk. Ein Zähler läuft nie rückwärts: Stände, die nicht in die längste steigende Reihe passen, sind markiert und zählen nicht zum Verbrauch.
+- **Ausblenden** kann jedes Konto für sich. Betroffen sind nur Bilder mit bekanntem Stand. In Suche und Alben bleiben sie.
+
 ## Datum von Hand
 
 `/api/dates` legt das Aufnahmedatum für bis zu 500 Bilder fest, siehe `service/taken.py`. Möglich sind ein eingegebenes Datum, die Angabe einer bestimmten Quelle, etwa des Ordnernamens, und die Rückkehr zur automatischen Wahl.

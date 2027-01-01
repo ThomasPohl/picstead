@@ -1,11 +1,14 @@
 """Models that are not part of Picstead. A command loads them once, the run only reads them."""
 
 import hashlib
+import shutil
 import urllib.request
+from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from importlib.util import find_spec
 from pathlib import Path
+from zipfile import BadZipFile, ZipFile
 
 FOLDER = "models"
 _PART = 1 << 20
@@ -22,31 +25,51 @@ class Model:
     address: str
     sha256: str
     name: str
+    # Path inside of the archive, if the address is one
+    member: str = ""
 
 
 def download(library_dir: Path, models: Iterable[Model], get: Get | None = None) -> int:
     """Fetch models that are missing. Returns the number of new files."""
     folder = library_dir / FOLDER
     folder.mkdir(parents=True, exist_ok=True)
-    new = 0
+    missing: defaultdict[str, list[Model]] = defaultdict(list)
     for model in models:
         target = folder / model.name
-        if target.is_file() and fingerprint(target) == model.sha256:
-            continue
-        draft = target.with_name(f"{model.name}.new")
-        content = hashlib.sha256()
+        if not target.is_file() or fingerprint(target) != model.sha256:
+            missing[model.address].append(model)
+    loaded = folder / "download.new"
+    for address, wanted in missing.items():
         try:
-            with draft.open("wb") as file:
-                for part in (get or _get)(model.address):
-                    content.update(part)
+            with loaded.open("wb") as file:
+                for part in (get or _get)(address):
                     file.write(part)
-            if content.hexdigest() != model.sha256:
-                raise ModelError(f"{model.name} is not the expected file")
-            draft.replace(target)
+            for model in wanted:
+                _take(loaded, model, folder / model.name)
         finally:
-            draft.unlink(missing_ok=True)
-        new += 1
-    return new
+            loaded.unlink(missing_ok=True)
+    return sum(map(len, missing.values()))
+
+
+def _take(loaded: Path, model: Model, target: Path) -> None:
+    draft = target.with_name(f"{model.name}.new")
+    try:
+        if model.member:
+            with (
+                ZipFile(loaded) as archive,
+                archive.open(model.member) as source,
+                draft.open("wb") as file,
+            ):
+                shutil.copyfileobj(source, file, _PART)
+        else:
+            shutil.copyfile(loaded, draft)
+        if fingerprint(draft) != model.sha256:
+            raise ModelError(f"{model.name} is not the expected file")
+        draft.replace(target)
+    except (BadZipFile, KeyError) as error:
+        raise ModelError(f"{model.name} is not in the expected archive") from error
+    finally:
+        draft.unlink(missing_ok=True)
 
 
 def find(library_dir: Path, model: Model) -> Path:

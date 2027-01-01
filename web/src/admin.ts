@@ -46,6 +46,7 @@ const STEPS: Record<string, string> = {
   metadata: "Liest Metadaten",
   faces: "Sucht Gesichter",
   contents: "Erkennt Bildinhalte",
+  meters: "Liest Zählerstände",
   videos: "Wandelt Videos um",
   "hand-over": "Übergibt Ergebnisse",
 };

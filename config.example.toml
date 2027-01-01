@@ -51,6 +51,12 @@ minutes = 60
 enabled = false
 minutes = 60
 
+# Strom- und Gaszähler in Fotos ablesen. Braucht [contents], das die Fotos findet, und einmal
+# "picstead models" für weitere 30 MB.
+[meters]
+enabled = false
+minutes = 30
+
 # Ein anderer Rechner kann Vorschaubilder, Personen, Bildinhalte und Videos vorab erledigen und
 # legt die Ergebnisse in diesen Ordner, siehe docs/raspberry-pi.md.
 # [helper]

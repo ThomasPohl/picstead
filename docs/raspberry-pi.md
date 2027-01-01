@@ -207,6 +207,19 @@ picstead run
 
 Fehlen die Abschnitte noch, sie aus `config.example.toml` übernehmen. Jede Suche dauert höchstens eine Stunde je Lauf, große Sammlungen brauchen mehrere Nächte. Mit `enabled = false` löscht der nächste Lauf alle Merkmale. Die vergebenen Namen bleiben und gelten wieder, wenn man die Suche erneut einschaltet.
 
+## Zählerstände ablesen
+
+Der Lauf erkennt Fotos von Strom- und Gaszählern und liest Stand und Zählernummer. In der App stehen sie unter „Suche“, „Zählerstände“, mit Verlauf und Verbrauch pro Tag. Falsche Werte lassen sich dort ändern, nicht lesbare eintragen.
+
+```sh
+sudoedit /etc/picstead/config.toml   # enabled = true in [contents] und [meters]
+picstead models                      # lädt einmal 27 MB zusätzlich
+sudo systemctl restart picstead
+picstead run
+```
+
+Am besten gelingt es gerade von vorn, ohne Spiegelung auf der Anzeige und so nah, dass der Zähler das Bild füllt. Für Zähler mit mehreren Anzeigen braucht jede ein eigenes Foto.
+
 ## Aufwendige Schritte auslagern
 
 Ein PC kann Vorschaubilder, Personen, Bildinhalte und Videos viel schneller berechnen als der Pi. Das lohnt sich vor allem beim ersten Einlesen. Der PC liest die Originale nur und legt fertige Ergebnisse in einen Übergabeordner auf dem Datenspeicher. Der nächste Lauf auf dem Pi prüft und übernimmt sie. Ist der PC aus, rechnet der Pi selbst.

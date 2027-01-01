@@ -16,6 +16,8 @@ export interface Overview {
   months: [month: string, count: number][];
   /** Whether the nightly run looks for people */
   faces: boolean;
+  /** Whether it reads meters */
+  meters: boolean;
   /** The copy of everything entered by hand. null if none is set up. */
   logCopy: { at: string | null; failed: boolean } | null;
   /** The latest backup of the photos. null if Picstead does not know how to find out. */
@@ -191,6 +193,8 @@ export interface Town {
 }
 
 export type PlaceRequest = { photos: string[]; town: number | null } | { undo: string };
+/** An entry of null says that the photo shows no meter. */
+export type MeterRequest = { photo: string; entry: MeterEntry | null } | { undo: string };
 export type PhotographerRequest = { photos: string[]; name: string | null } | { undo: string };
 export type CameraRequest = { camera: string; owners: CameraOwner[] } | { undo: string };
 
@@ -275,9 +279,58 @@ export interface Info {
   }[];
   /** Entered for this photo, for the camera, or named in the file */
   photographer: { name: string; source: "hand" | "camera" | "exif" } | null;
+  /** What the photo shows if it is one of a meter */
+  reading: Reading | null;
+  /** Whether the nightly run reads meters */
+  meters: boolean;
   claims: Claim[];
   /** Section, name and value of everything in the file. null if nobody has looked yet */
   metadata: [section: string, name: string, value: string][] | null;
+}
+
+export type MeterKind = "power" | "gas" | "water";
+
+/** What a person enters for a photo of a meter */
+export interface MeterEntry {
+  kind: MeterKind;
+  /** With a point: "24315.80" */
+  value: string;
+  /** Which of its numbers an electricity meter shows: "1.8.0" */
+  register: string | null;
+  /** The number of the meter itself */
+  meter: string | null;
+}
+
+/** null for everything that could not be read */
+export interface Reading {
+  kind: MeterKind | null;
+  value: string | null;
+  register: string | null;
+  meter: string | null;
+  sure: boolean;
+  /** Somebody entered it. */
+  hand: boolean;
+}
+
+export type PhotoReading = Reading & { photo: Photo };
+
+/** Readings of the same meter, the oldest first */
+export interface MeterSeries {
+  kind: MeterKind;
+  meter: string | null;
+  register: string | null;
+  /** `fits` is false if the value is lower than an earlier one or higher than a later one. */
+  readings: (PhotoReading & { value: string; fits: boolean })[];
+}
+
+export interface Meters {
+  run: string;
+  enabled: boolean;
+  /** Not in the timeline of this account */
+  hidden: boolean;
+  series: MeterSeries[];
+  /** Photos that need an entry */
+  unread: PhotoReading[];
 }
 
 /** What one source says. Several sources may contradict each other. */
@@ -542,6 +595,10 @@ export const api = {
     (await (await request("POST", "areas", { body: change })).json()).changed,
   changePlace: async (change: { id: string } & PlaceRequest): Promise<void> => {
     await request("POST", "places", { body: change });
+  },
+  meters: async (): Promise<Meters> => (await request("GET", "meters")).json(),
+  changeMeter: async (change: { id: string } & MeterRequest): Promise<void> => {
+    await request("POST", "meters", { body: change });
   },
   cameras: async (): Promise<Camera[]> => (await request("GET", "cameras")).json(),
   changeCamera: async (change: { id: string } & CameraRequest): Promise<void> => {

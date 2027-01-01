@@ -316,6 +316,37 @@ MIGRATIONS = (
         area TEXT NOT NULL
     ) WITHOUT ROWID
     """,
+    """
+    -- Meter readings entered by hand, see meters.py. The log, and what follows from it.
+    CREATE TABLE reading_change (
+        number INTEGER PRIMARY KEY AUTOINCREMENT,
+        -- One request may change several copies of a photo.
+        id TEXT NOT NULL,
+        made_at TEXT NOT NULL,
+        user TEXT NOT NULL,
+        photo TEXT NOT NULL,
+        area TEXT NOT NULL,
+        path TEXT NOT NULL,
+        sha256 TEXT NOT NULL,
+        -- 0: what was read in the photo counts again.
+        entered INTEGER NOT NULL,
+        -- NULL: not a meter
+        kind TEXT,
+        value TEXT,
+        register TEXT,
+        meter TEXT,
+        UNIQUE (id, photo)
+    );
+    CREATE INDEX reading_change_photo ON reading_change (photo, number);
+
+    CREATE TABLE photo_reading (
+        photo TEXT PRIMARY KEY,
+        kind TEXT,
+        value TEXT,
+        register TEXT,
+        meter TEXT
+    ) WITHOUT ROWID
+    """,
 )
 
 
@@ -448,6 +479,27 @@ def attach(snapshot: sqlite3.Connection, folder: Path) -> None:
         """CREATE TEMP VIEW visible AS SELECT * FROM dated WHERE id NOT IN
         (SELECT photo FROM log.edit WHERE field = 'trash' AND value = 1)"""
     )
+    # One row for each photo of a meter. An entry by hand replaces all that was read.
+    snapshot.execute(
+        """CREATE TEMP VIEW meter_photo AS
+        SELECT visible.id, visible.area, visible.taken_at, visible.sha256,
+            entered.photo IS NOT NULL AS hand,
+            CASE WHEN entered.photo IS NULL THEN reading.kind ELSE entered.kind END AS kind,
+            CASE WHEN entered.photo IS NULL THEN reading.value ELSE entered.value END AS value,
+            CASE WHEN entered.photo IS NULL THEN reading.register ELSE entered.register END
+                AS register,
+            CASE WHEN entered.photo IS NULL THEN reading.meter ELSE entered.meter END AS meter,
+            entered.photo IS NOT NULL OR reading.sure AS sure
+        FROM visible LEFT JOIN main.reading ON reading.sha256 = visible.sha256
+        LEFT JOIN log.photo_reading AS entered ON entered.photo = visible.id
+        WHERE visible.id IN (SELECT photo FROM log.photo_reading
+                UNION ALL SELECT id FROM main.reading CROSS JOIN main.file USING (sha256)
+                    JOIN main.photo USING (area, path)
+                    -- Without both it was hardly a meter.
+                    WHERE kind IS NOT NULL OR meter IS NOT NULL)
+            -- An entry without a kind says that this is no meter.
+            AND (entered.photo IS NULL OR entered.kind IS NOT NULL)"""
+    )
 
 
 def view_version(snapshot: sqlite3.Connection) -> int:
@@ -456,7 +508,9 @@ def view_version(snapshot: sqlite3.Connection) -> int:
         """SELECT (SELECT coalesce(max(number), 0) FROM log.change
                 WHERE field IN ('trash', 'cover', 'split', 'distinct'))
             + (SELECT coalesce(max(number), 0) FROM log.taken_change)
-            + (SELECT coalesce(max(number), 0) FROM log.area_change)"""
+            + (SELECT coalesce(max(number), 0) FROM log.area_change)
+            + (SELECT coalesce(max(number), 0) FROM log.reading_change)
+            + (SELECT coalesce(max(number), 0) FROM log.theme_change WHERE theme = 'meters')"""
     ).fetchone()
     return int(row[0])
 

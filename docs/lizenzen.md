@@ -12,8 +12,8 @@ Picstead steht unter Apache-2.0. Das Repository enthält keinen fremden Code, di
 | pi-heif | BSD-3-Clause, enthält libheif und libde265 unter LGPL-3.0 | Ja, als austauschbare, getrennt installierte Bibliothek |
 | defusedxml | PSF-2.0 | Ja |
 | geonamescache | MIT, enthält Daten von GeoNames unter CC BY 4.0 | Ja, mit Namensnennung |
-| ONNX Runtime, nur für Personen und Bildinhalte | MIT | Ja |
-| NumPy, nur für Personen und Bildinhalte | BSD-3-Clause, enthält OpenBLAS (BSD) und Laufzeitbibliotheken von GCC mit deren Ausnahme für fertige Programme | Ja |
+| ONNX Runtime, nur für Personen, Bildinhalte und Zähler | MIT | Ja |
+| NumPy, nur für Personen, Bildinhalte und Zähler | BSD-3-Clause, enthält OpenBLAS (BSD) und Laufzeitbibliotheken von GCC mit deren Ausnahme für fertige Programme | Ja |
 | Preact | MIT | Ja |
 
 Wer Picstead später als fertiges Paket mit allen Bibliotheken weitergibt, muss die Bedingungen der LGPL erfüllen und die Lizenztexte beilegen.
@@ -42,6 +42,10 @@ Beide Lizenzen gelten für die Modelldateien selbst. Die Bilder, mit denen sie t
 `picstead models` lädt OpenCLIP ViT-B/32, trainiert mit LAION-2B, in der ONNX-Fassung des Projekts [CLIP-as-service](https://github.com/jina-ai/clip-as-service). [OpenCLIP](https://github.com/mlfoundations/open_clip) steht samt diesem Modell unter MIT, CLIP-as-service unter Apache-2.0. Die Autoren haben das Modell für die Forschung veröffentlicht und raten, es vor jedem Einsatz für den eigenen Zweck zu prüfen.
 
 `words.npy` enthält Zahlen, die Picstead mit diesem Modell aus der eigenen Wortliste `backend/tools/words.txt` berechnet hat. Vergleichswerte stammen aus 4.000 Fotos des Datensatzes [COCO](https://cocodataset.org/). Die Fotos selbst gehören nicht zu Picstead.
+
+## Modelle für Zählerstände
+
+`picstead models` lädt zwei kleine Modelle von PP-OCRv6 aus [PaddleOCR](https://github.com/PaddlePaddle/PaddleOCR): eines findet Textzeilen, eines liest sie. Sie stammen in der ONNX-Fassung aus dem Python-Paket [RapidOCR](https://github.com/RapidAI/RapidOCR). Beide Projekte stehen unter Apache-2.0. Aus dem Paket nutzt Picstead nur die beiden Modelldateien, nicht den Code.
 
 ## HEIC
 
