@@ -114,7 +114,7 @@ function SignIn({ onDone }: { onDone: () => Promise<void> }) {
 
   return (
     <main class="narrow">
-      <img src="/icon.svg" alt="" width="72" height="72" />
+      <img src="/icon.svg" alt="" width="72" height="72" style={{ borderRadius: 16 }} />
       <h1>Picstead</h1>
       <form onSubmit={submit}>
         <label>
