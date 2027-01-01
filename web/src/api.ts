@@ -381,6 +381,8 @@ export interface ImportExport {
   checked: number;
   /** Archives that nobody has unpacked */
   packed: number;
+  /** Files in other formats, which are not copied, by their ending */
+  unknown: Record<string, number>;
   /** Stands for exactly these results. Empty if there is nothing to copy, or not yet. */
   digest: string;
   results: Partial<Record<ImportResult, { files: number; size: number }>>;

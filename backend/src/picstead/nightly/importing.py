@@ -221,26 +221,32 @@ def _free_ending(root: Path, group: Sequence[sqlite3.Row]) -> str:
     """ "" or "_2", so that no file is in the way, or only the same one from an earlier run"""
     if not all(is_safe(row["target"]) and is_safe(row["path"]) for row in group):
         raise RefusedError("invalid")
+    open_rows = [row for row in group if row["state"] in ("planned", "copying")]
+    for row in group:
+        if row["state"] not in ("planned", "copying"):
+            # An earlier run has copied a file of this group, so the others should fit to it.
+            end = PurePosixPath(row["new_path"]).stem[len(PurePosixPath(row["target"]).stem) :]
+            if all(_is_free(root, one, _numbered(one["target"], end)) for one in open_rows):
+                return end
     for number in count(1):
         end = f"_{number}" if number > 1 else ""
-        if all(_is_free(root, row, _numbered(row["target"], end)) for row in group):
+        if all(_is_free(root, row, _numbered(row["target"], end)) for row in open_rows):
             return end
     raise AssertionError
 
 
 def _is_free(root: Path, row: sqlite3.Row, target: str) -> bool:
-    if row["state"] not in ("planned", "copying"):
-        return bool(row["new_path"] == target)
     path = root / target
     try:
         found = path.lstat()
     except FileNotFoundError:
         return True
-    return not path.is_symlink() and _has(path, found.st_size, row)
-
-
-def _has(path: Path, size: int, row: sqlite3.Row) -> bool:
-    return bool(size == row["size"] and path.is_file() and fingerprint(path) == row["sha256"])
+    return bool(
+        not path.is_symlink()
+        and path.is_file()
+        and found.st_size == row["size"]
+        and fingerprint(path) == row["sha256"]
+    )
 
 
 def _copy_file(
@@ -255,6 +261,8 @@ def _copy_file(
     if any(path.is_symlink() for path in [original, *original.parents[: row["path"].count("/")]]):
         raise RefusedError("invalid")
     new = root / target
+    if not _is_free(root, row, target):
+        raise RefusedError("taken")
     if not os.path.lexists(new):
         found = original.stat()
         if (found.st_size, found.st_mtime_ns) != (row["size"], row["mtime_ns"]):
@@ -294,14 +302,26 @@ def _part(root: Path, target: str, row: sqlite3.Row) -> Path:
 
 def _write(original: Path, part: Path, sha256: str) -> None:
     digest = hashlib.sha256()
-    with original.open("rb") as reader, part.open("xb") as writer:
-        while chunk := reader.read(_CHUNK):
+    with part.open("xb") as writer:
+        for chunk in _chunks(original):
             digest.update(chunk)
             writer.write(chunk)
         writer.flush()
         os.fsync(writer.fileno())
     if digest.hexdigest() != sha256:
         raise RefusedError("changed")
+
+
+def _chunks(original: Path) -> Iterator[bytes]:
+    try:
+        with original.open("rb") as reader:
+            while chunk := reader.read(_CHUNK):
+                yield chunk
+    except OSError as error:
+        if not original.parent.is_dir():
+            raise
+        # Only this file, so the others need not wait.
+        raise RefusedError("other") from error
 
 
 def _refuse(connection: sqlite3.Connection, row: sqlite3.Row, problem: str) -> None:

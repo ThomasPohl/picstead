@@ -16,7 +16,7 @@ import pytest
 
 from picstead.config import ConfigError, Imports, parse_config
 from picstead.library import DATABASE
-from picstead.nightly import importing, moving, takeout
+from picstead.nightly import import_check, importing, moving, scan, takeout
 from picstead.nightly.moving import NotNowError
 from picstead.nightly.run import run
 from picstead.run_status import IMPORT_REQUESTS
@@ -193,6 +193,42 @@ def test_names_that_are_taken(trial: ImportTrial) -> None:
     trial.run()
     assert other.read_bytes() == content
     assert trial.imported() == {"Zoo/new.jpg", "Zoo/new_2.jpg"}
+
+
+def test_different_photos_with_the_same_name(trial: ImportTrial) -> None:
+    others = ("Takeout/Google Fotos/Fotos von 2001", "Takeout 2/Google Fotos/Photos from 2001")
+    for number, folder in enumerate(others):
+        save(trial.export / folder / "same.jpg", (300 + number * 50, 500), f"200{number}:05:05 1")
+    save(trial.export / others[0] / "SAME.JPG", (700, 500), "2009:05:05 1")
+    trial.run()
+    trial.confirm()
+    trial.run()
+    assert trial.result()["problems"] == {}
+    originals = [path for path in trial.export.rglob("*") if path.name.lower() == "same.jpg"]
+    copies = {
+        (trial.folder / "Import" / NAME / path).read_bytes()
+        for path in trial.imported() - {"Zoo/new.jpg"}
+    }
+    assert copies == {path.read_bytes() for path in originals}
+
+
+def test_files_that_cannot_be_read(trial: ImportTrial, monkeypatch: pytest.MonkeyPatch) -> None:
+    save(trial.export / "bad.jpg", (320, 240))
+    (trial.export / "fun.gif").write_bytes(b"GIF")
+
+    def fail(path: Path) -> str:
+        if path.name == "bad.jpg":
+            raise PermissionError(13, "Permission denied")
+        return scan.fingerprint(path)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(import_check, "fingerprint", fail)
+        trial.run()
+    [export] = trial.found()["exports"]
+    assert export["results"]["unreadable"]["files"] == 2 and export["digest"]
+    assert export["unknown"] == {".gif": 1}
+    trial.run()
+    assert trial.results()["version"] == 2
 
 
 def test_an_interrupted_import_goes_on(trial: ImportTrial, monkeypatch: pytest.MonkeyPatch) -> None:

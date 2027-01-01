@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { ImportExport, ImportRequest } from "./api";
-import { importText, resultLines, wanted } from "./import-text";
+import { importText, resultLines, unknownText, wanted } from "./import-text";
 
 const found = {
   results: {
@@ -9,6 +9,13 @@ const found = {
     new: { files: 2, size: 2_000_000 },
   },
 } as ImportExport;
+
+test("formats that stay", () => {
+  expect(unknownText({ ...found, unknown: {} })).toBe("");
+  expect(unknownText({ ...found, unknown: { ".gif": 2, "?": 1 } })).toBe(
+    "3 Dateien bleiben im Export, weil Picstead das Format nicht kennt: 2-mal .gif, 1-mal ohne Endung.",
+  );
+});
 
 const request: ImportRequest = {
   id: "1",

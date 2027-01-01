@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useState } from "preact/hooks"
 import { type ImportExport, type Imports, type Overview, api } from "./api";
 import { randomId } from "./edits";
 import { count, fileSize } from "./format";
-import { importProblem, importText, resultLines, wanted } from "./import-text";
+import { importProblem, importText, resultLines, unknownText, wanted } from "./import-text";
 import { PageHeader } from "./page-header";
 import { Dialog } from "./selection";
 
@@ -93,6 +93,7 @@ export function ImportPage({ areas, state, onError }: Props) {
               <li key={line}>{line}</li>
             ))}
           </ul>
+          {unknownText(one) && <p class="dim">{unknownText(one)}</p>}
           {one.digest && !isOpen(one) && <Confirm one={one} area={areaName(one.area)} onDone={load} />}
         </section>
       ))}

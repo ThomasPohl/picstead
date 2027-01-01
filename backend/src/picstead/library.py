@@ -320,6 +320,8 @@ MIGRATIONS = (
         checked INTEGER NOT NULL,
         -- Archives that nobody has unpacked yet
         packed INTEGER NOT NULL,
+        -- Number of files in other formats, by their ending. They are not copied.
+        unknown TEXT NOT NULL DEFAULT '{}',
         -- Stands for everything an import would bring. Empty until all files are read.
         digest TEXT NOT NULL DEFAULT '',
         -- What the results are based on

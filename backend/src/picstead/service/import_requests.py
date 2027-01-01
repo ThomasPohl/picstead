@@ -46,6 +46,7 @@ def exports(snapshot: sqlite3.Connection, areas: Collection[str]) -> list[dict[s
             "total": row["total"],
             "checked": row["checked"],
             "packed": row["packed"],
+            "unknown": json.loads(row["unknown"]),
             "digest": row["digest"],
             "results": counts[row["area"], row["name"]],
         }

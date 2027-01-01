@@ -53,6 +53,15 @@ export function resultLines({ results }: ImportExport): string[] {
   });
 }
 
+/** Files that no import copies, so that nobody misses them later. Empty if there are none. */
+export function unknownText({ unknown }: ImportExport): string {
+  const kinds = Object.entries(unknown);
+  if (!kinds.length) return "";
+  const total = kinds.reduce((sum, [, number]) => sum + number, 0);
+  const names = kinds.map(([ending, number]) => `${number}-mal ${ending === "?" ? "ohne Endung" : ending}`);
+  return `${count(total, "Datei bleibt", "Dateien bleiben")} im Export, weil Picstead das Format nicht kennt: ${names.join(", ")}.`;
+}
+
 /** Number and size of what would be copied */
 export function wanted({ results }: ImportExport): { files: number; size: number } {
   const both = [results.new, results.better];

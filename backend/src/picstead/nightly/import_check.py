@@ -16,6 +16,8 @@ import time
 from collections import defaultdict
 from collections.abc import Collection, Sequence
 from contextlib import closing
+from functools import partial
+from itertools import count
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -40,6 +42,7 @@ INBOX = "Import"
 # Results that an import copies
 WANTED = ("new", "better")
 _ARCHIVES = (".zip", ".tgz", ".gz", ".tar")
+_NO_PHOTOS = (".json", ".csv", ".html", ".txt", ".pdf", ".ini", ".db")
 _MIGRATIONS = (
     """
     CREATE TABLE picture (
@@ -103,7 +106,7 @@ def check_all(
 
 def _digests(connection: sqlite3.Connection) -> list[tuple[Any, ...]]:
     rows = connection.execute(
-        "SELECT area, name, total, checked, packed, digest, state FROM import_export"
+        "SELECT area, name, total, checked, packed, unknown, digest, state FROM import_export"
     )
     return [tuple(row) for row in rows]
 
@@ -159,13 +162,23 @@ def _check(
                     "DELETE FROM picture WHERE area = ? AND export = ? AND path = ?",
                     (*key, row["path"]),
                 )
+    unknown = {
+        end or "?": number
+        for end, number in listing.others.items()
+        if end not in _ARCHIVES and end not in _NO_PHOTOS
+    }
     areas = _comparable(config, area)
     checked = _read(connection, store, config, area, folder, listing, areas, deadline)
     connection.execute(
-        """INSERT INTO import_export (area, name, total, checked, packed) VALUES (?, ?, ?, ?, ?)
-        ON CONFLICT (area, name) DO UPDATE SET total = excluded.total,
-            checked = excluded.checked, packed = excluded.packed""",
-        (*key, len(listing.found), checked, sum(listing.others[end] for end in _ARCHIVES)),
+        """INSERT INTO import_export (area, name, total, checked, packed, unknown)
+        VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT (area, name) DO UPDATE SET total = excluded.total, checked = excluded.checked,
+            packed = excluded.packed, unknown = excluded.unknown""",
+        (
+            *(*key, len(listing.found), checked),
+            sum(listing.others[end] for end in _ARCHIVES),
+            json.dumps({end: unknown[end] for end in sorted(unknown)}),
+        ),
     )
     if checked < len(listing.found):
         # Which version of a photo is the best one is only certain at the end.
@@ -224,12 +237,22 @@ def _read(
             if (size, mtime_ns) != (item.size, item.mtime_ns):
                 if deadline is not None and time.monotonic() >= deadline:
                     continue
+                facts: dict[str, Any] = {"readable": True}
                 try:
                     sha256 = fingerprint(path)
                 except OSError as error:
+                    if not folder.is_dir():
+                        raise
                     log.warning("Cannot read a file of an export: %s", error.strerror)
+                    # One bad file must not hold up the others. The next run tries it again.
+                    store.execute(
+                        """INSERT OR REPLACE INTO picture
+                            (area, export, path, size, mtime_ns, sha256, media, readable)
+                        VALUES (?, ?, ?, ?, -1, '', ?, 0)""",
+                        (area.id, folder.name, item.path, item.size, item.media),
+                    )
+                    done += 1
                     continue
-                facts: dict[str, Any] = {"readable": True}
                 # Nobody needs to look into a file that is already there.
                 if sha256 not in there:
                     if item.media == "image":
@@ -326,7 +349,10 @@ def _decide(
     previews: PreviewStore,
 ) -> None:
     rows = store.execute(
-        "SELECT * FROM picture WHERE area = ? AND export = ?", (area, export)
+        """SELECT path, size, mtime_ns, sha256, media, readable, width, height, taken_at, look,
+            duration
+        FROM picture WHERE area = ? AND export = ?""",
+        (area, export),
     ).fetchall()
     state = _state(connection, rows, areas)
     known = connection.execute(
@@ -366,8 +392,9 @@ def _decide(
         else:
             facts = {name: row[name] for name in ("sha256", "width", "height", "taken_at")}
             bits = int(row["look"], 16)
-            edge = Image.frombytes("L", (EDGE, EDGE), row["shrunk"])
-            same = pictures.find(bits, facts, edge)
+            # Read one by one, because together they would fill the memory of a small computer.
+            shrunk = partial(_shrunk, store, area, export, path)
+            same = pictures.find(bits, facts, Image.frombytes("L", (EDGE, EDGE), shrunk()))
             if same is None:
                 result = "new"
             elif same.shrunk is not None:
@@ -376,7 +403,7 @@ def _decide(
                 result = "better" if pixels(facts) > pixels(same.facts) else "version"
                 same_as = same.facts["sha256"]
             if result in WANTED:
-                pictures.add(Picture(path, bits, facts, row["shrunk"]))
+                pictures.add(Picture(path, bits, facts, shrunk))
         if result in WANTED:
             best[sha256] = path
         results[path] = (result, same_as)
@@ -407,6 +434,14 @@ def _decide(
             (digest if wanted else "", state, area, export),
         )
     log.info("An export for area %s has %s new files", area, len(wanted))
+
+
+def _shrunk(store: sqlite3.Connection, area: str, export: str, path: str) -> bytes:
+    row = store.execute(
+        "SELECT shrunk FROM picture WHERE area = ? AND export = ? AND path = ?",
+        (area, export, path),
+    ).fetchone()
+    return bytes(row["shrunk"])
 
 
 def _state(connection: sqlite3.Connection, rows: Sequence[sqlite3.Row], areas: set[str]) -> str:
@@ -443,13 +478,26 @@ def _targets(
     images: dict[str, str],
 ) -> dict[str, str]:
     """Where new files would go. Changes the results of videos that belong to a Live Photo."""
-    targets = {
-        row["path"]: "/".join(
-            (INBOX, export, *takeout.album_folders(row["path"]), PurePosixPath(row["path"]).name)
-        )
-        for row in rows
-        if results[row["path"]][0] in WANTED
-    }
+    targets: dict[str, str] = {}
+    used: set[str] = set()
+    owners: dict[str, str] = {}
+    numbers: dict[str, int] = {}
+    for row in rows:
+        path = PurePosixPath(row["path"])
+        if results[row["path"]][0] not in WANTED:
+            continue
+        # Two albums may become the same folder. The files of a Live Photo share their number.
+        photo = _stem(row["path"])
+        folder = PurePosixPath(INBOX, export, *takeout.album_folders(row["path"]))
+        for number in count(numbers.get(photo, 1)):
+            end = f"_{number}" if number > 1 else ""
+            target = str(folder / f"{path.stem}{end}{path.suffix}")
+            owner = owners.setdefault(_stem(target), photo)
+            if owner == photo and target.casefold() not in used:
+                used.add(target.casefold())
+                numbers[photo] = number
+                targets[row["path"]] = target
+                break
     for row in rows:
         path = row["path"]
         picture = images.get(_stem(path))

@@ -6,7 +6,7 @@ Answers what an import would bring. Only reads: neither the folder nor the libra
 import logging
 import sqlite3
 from collections import Counter, defaultdict
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from functools import lru_cache
 from itertools import combinations
@@ -62,7 +62,7 @@ class Picture:
     look: int
     facts: dict[str, Any]
     # Photos of the library are in the preview store instead.
-    shrunk: bytes | None = None
+    shrunk: Callable[[], bytes] | None = None
 
 
 class Pictures:
@@ -103,7 +103,7 @@ class Pictures:
 
     def _open(self, picture: Picture, size: tuple[int, int]) -> Image.Image | None:
         if picture.shrunk is not None:
-            return Image.frombytes("L", size, picture.shrunk)
+            return Image.frombytes("L", size, picture.shrunk())
         tile = self._tile(picture.facts["sha256"])
         return shrink(tile) if tile else None
 
@@ -199,7 +199,7 @@ def _compare(
             shrunk = shrink(facts.images.tile)
             same = pictures.find(bits, shape, shrunk)
             if same is None or pixels(shape) > pixels(same.facts):
-                pictures.add(Picture(name, bits, shape, shrunk.tobytes()))
+                pictures.add(Picture(name, bits, shape, shrunk.tobytes))
             if same is None:
                 yield Checked(name, file.size, "new")
             elif same.shrunk is not None:
