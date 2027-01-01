@@ -72,7 +72,6 @@ def update(
     deadline: float | None,
 ) -> None:
     if not config.contents:
-        _forget(connection, config.library_dir)
         return
     try:
         name, start = _load(config)
@@ -98,7 +97,7 @@ def _load(config: Config) -> tuple[str, Callable[[], Describer]]:
     return MODEL.sha256, lambda: ContentModel(file)
 
 
-def _forget(connection: sqlite3.Connection, folder: Path) -> None:
+def forget(connection: sqlite3.Connection, folder: Path) -> None:
     with transaction(connection):
         connection.execute("DELETE FROM content")
         connection.execute("DELETE FROM content_word")

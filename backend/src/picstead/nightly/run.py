@@ -19,6 +19,7 @@ from picstead.database import transaction
 from picstead.library import open_library, publish
 from picstead.nightly import (
     analyzer,
+    apart,
     contents,
     dates,
     faces,
@@ -114,8 +115,10 @@ def _run(
     stacks.build(connection, previews)
     versions.find_all(connection, previews, deadline)
     sharpness.measure_all(connection, previews, deadline)
-    faces.update(connection, config, previews, deadline)
-    contents.update(connection, config, previews, deadline)
+    if not config.faces:
+        faces.forget(connection, config.library_dir)
+    if not config.contents:
+        contents.forget(connection, config.library_dir)
     connection.execute(
         "UPDATE run SET finished_at = ?, state = ?, report = ? WHERE id = ?",
         (_now(), state, json.dumps(report), run_id),
@@ -126,9 +129,28 @@ def _run(
         removed = previews.remove_except(needed)
         log.info("Removed %s previews of deleted photos", removed)
     # After publishing, because this may take long and new photos should not wait for it.
+    if config.faces or config.contents:
+        _use_models(connection, config, run_id, deadline)
     if videos.available():
         videos.convert_all(connection, config, previews, deadline)
     return state
+
+
+def _use_models(
+    connection: sqlite3.Connection, config: Config, run_id: int, deadline: float | None
+) -> None:
+    """May take hours with many new photos, so the results are published on their own."""
+    if config.faces:
+        apart.call(faces.update, config, config.faces.minutes, deadline)
+    if config.contents:
+        apart.call(contents.update, config, config.contents.minutes, deadline)
+    second = connection.execute(
+        """INSERT INTO run (started_at, finished_at, state, report)
+        SELECT finished_at, ?, state, report FROM run WHERE id = ?""",
+        (_now(), run_id),
+    ).lastrowid
+    assert second is not None  # noqa: S101
+    publish(connection, config.library_dir, second)
 
 
 def _index_area(

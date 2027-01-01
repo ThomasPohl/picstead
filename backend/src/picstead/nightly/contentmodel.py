@@ -28,10 +28,11 @@ class ContentModel:
     def describe(self, images: Sequence[Image.Image]) -> Floats:
         pixels = np.stack([_pixels(image) for image in images])
         features: Floats = self._session.run(None, {self._input: pixels})[0]
-        return features / np.linalg.norm(features, axis=1, keepdims=True)
+        lengths: Floats = np.linalg.norm(features, axis=1, keepdims=True).astype(np.float32)
+        return features / lengths
 
 
 def _pixels(image: Image.Image) -> Floats:
     square = ImageOps.fit(image.convert("RGB"), (_EDGE, _EDGE), Image.Resampling.BICUBIC)
-    values = (np.asarray(square, np.float32) / 255 - _MEAN) / _SPREAD
+    values: Floats = ((np.asarray(square, np.float32) / 255 - _MEAN) / _SPREAD).astype(np.float32)
     return values.transpose(2, 0, 1)

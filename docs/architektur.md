@@ -183,6 +183,10 @@ Auch diese Suche ist ausgeschaltet, bis `[contents]` sie einschaltet.
 
 Modell und Wörter gehören zusammen. Wer das Modell wechselt, muss die Wörter neu berechnen.
 
+### Modelle im Lauf
+
+Die Schritte mit einem Modell laufen am Ende und in einem eigenen Prozess, siehe `nightly/apart.py`. Neue Bilder sind dann schon zu sehen, und ein Absturz der Bibliotheken hält den Lauf nicht auf. Die Ergebnisse erscheinen als zweiter Stand.
+
 ## Datum von Hand
 
 `/api/dates` legt das Aufnahmedatum für bis zu 500 Bilder fest, siehe `service/taken.py`. Möglich sind ein eingegebenes Datum, die Angabe einer bestimmten Quelle, etwa des Ordnernamens, und die Rückkehr zur automatischen Wahl.

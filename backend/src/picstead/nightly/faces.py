@@ -113,7 +113,6 @@ def update(
     deadline: float | None,
 ) -> None:
     if not config.faces:
-        _forget(connection, config.library_dir)
         return
     try:
         name, same, start = _load(config, config.faces)
@@ -130,7 +129,7 @@ def update(
         log.exception("Searching for faces failed")
 
 
-def _forget(connection: sqlite3.Connection, folder: Path) -> None:
+def forget(connection: sqlite3.Connection, folder: Path) -> None:
     with transaction(connection):
         connection.execute("DELETE FROM face")
         connection.execute("DELETE FROM similar_group")

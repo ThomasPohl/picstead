@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from picstead import testdata
 from picstead.config import Config, load_config
 from picstead.library import DATABASE
+from picstead.nightly import apart
 from picstead.service import accounts, changes
 from picstead.service.app import create_app
 
@@ -56,6 +57,16 @@ def library(template: Path, tmp_path: Path) -> Library:
     folder = tmp_path / "library"
     shutil.copytree(template, folder)
     return Library(folder, load_config(folder / "config.toml"))
+
+
+@pytest.fixture
+def models_here(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Steps with models run in this process, so that tests can replace the model."""
+
+    def call(step: apart.Step, config: Config, _: int, deadline: float | None) -> None:
+        apart.work(step, config, deadline)
+
+    monkeypatch.setattr(apart, "call", call)
 
 
 @pytest.fixture

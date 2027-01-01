@@ -64,7 +64,7 @@ def picture(path: Path, left: tuple[int, int, int], right: tuple[int, int, int])
 
 
 @pytest.fixture
-def album(library: Library, monkeypatch: pytest.MonkeyPatch) -> Library:
+def album(library: Library, models_here: None, monkeypatch: pytest.MonkeyPatch) -> Library:
     use(monkeypatch)
     shared = library.photos / "gemeinsam" / "Leute"
     black = (0, 0, 0)

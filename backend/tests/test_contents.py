@@ -43,7 +43,7 @@ class OneWord:
 
 
 @pytest.fixture
-def shown(library: Library, monkeypatch: pytest.MonkeyPatch) -> Library:
+def shown(library: Library, models_here: None, monkeypatch: pytest.MonkeyPatch) -> Library:
     monkeypatch.setattr(contents, "_load", lambda _: ("a", OneWord))
     monkeypatch.setattr(OneWord, "calls", 0)
     for area in ("gemeinsam", "privat-anna"):

@@ -105,8 +105,8 @@ class Cache:
 def _load(snapshot: sqlite3.Connection) -> People:
     people = People()
     for row in snapshot.execute(
-        """SELECT photo, area, x, y, width, height, quality, number
-        FROM face JOIN photo ON photo.id = face.photo ORDER BY photo, x, y"""
+        """SELECT face.photo, area, x, y, face.width, face.height, quality, number
+        FROM face JOIN timeline ON timeline.id = face.photo ORDER BY photo, x, y"""
     ):
         face = Face(*row)
         people.faces[face.id] = face
