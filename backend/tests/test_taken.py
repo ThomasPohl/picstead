@@ -13,11 +13,17 @@ from .conftest import Library, sign_in
 
 
 def test_contradictions() -> None:
-    assert not contradict("2020-08-14T10:00:00", "2020-08")
-    assert not contradict("2020-08-14", "2020-09")
-    assert not contradict("2020-08-14", "2020-08-30T10:00:00")
-    assert contradict("2020-08-14", "2020-10")
-    assert contradict("2004-01-01T00:00:00", "2020-08-14")
+    def folder(first: str, second: str) -> bool:
+        return contradict(first, "exif", second, "folder")
+
+    assert not folder("2020-08-14T10:00:00", "2020-08")
+    assert not folder("2020-08-14", "2020-09")
+    assert not folder("2020-08-14", "2020-08-30T10:00:00")
+    assert folder("2020-08-14", "2020-10")
+    assert folder("2004-01-01T00:00:00", "2020-08-14")
+    # A folder covers a whole journey, a file name only one day.
+    assert contradict("2020-08-14", "exif", "2020-08-30T10:00:00", "filename")
+    assert not contradict("2020-08-14", "exif", "2020-08-15T01:00:00", "filename")
 
 
 def test_only_real_dates() -> None:

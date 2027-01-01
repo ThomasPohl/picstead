@@ -103,6 +103,7 @@ def describe(
         "area": next(area.name for area in areas if area.id == row["area"]),
         "folder": "" if path.parent == PurePosixPath() else str(path.parent),
         "name": path.name,
+        "sha256": row["sha256"],
         "size": row["size"],
         "width": row["width"],
         "height": row["height"],

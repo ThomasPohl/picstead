@@ -5,13 +5,16 @@ the worker, which is then replaced, and the run continues with the next image.
 """
 
 import multiprocessing
+from collections.abc import Callable
 from pathlib import Path
 from types import TracebackType
 from typing import Any, Protocol, Self
 
 from picstead.nightly.analyzer import Facts, analyze
+from picstead.nightly.details import Entry, details
 
 _START_SECONDS = 60
+_TASKS: dict[str, Callable[[Path], Any]] = {"analyze": analyze, "details": details}
 
 
 class Channel(Protocol):
@@ -27,10 +30,10 @@ def _serve(connection: Channel) -> None:
     connection.send(None)
     while True:
         try:
-            path = connection.recv()
+            task, path = connection.recv()
         except (EOFError, KeyboardInterrupt):
             return
-        connection.send(analyze(path))
+        connection.send(_TASKS[task](path))
 
 
 class ImageWorker:
@@ -51,17 +54,26 @@ class ImageWorker:
         self._stop()
 
     def analyze(self, path: Path) -> Facts:
+        answer = self._ask("analyze", path)
+        return Facts(error=answer) if isinstance(answer, str) else answer
+
+    def details(self, path: Path) -> list[Entry]:
+        """All metadata of an image, or nothing if it is too broken to read"""
+        answer = self._ask("details", path)
+        return [] if isinstance(answer, str) else answer
+
+    def _ask(self, task: str, path: Path) -> Any:
+        """The answer, or the name of a problem"""
         connection = self._connection or self._start()
         try:
-            connection.send(path)
+            connection.send((task, path))
             if connection.poll(self._timeout):
-                facts: Facts = connection.recv()
-                return facts
+                return connection.recv()
             reason = "Timeout"
         except (EOFError, OSError):
             reason = "DecoderCrash"
         self._stop()
-        return Facts(error=reason)
+        return reason
 
     def _start(self) -> Channel:
         # "spawn" behaves the same on Linux and Windows.

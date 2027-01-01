@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import AfterValidator, BaseModel, Field, field_validator, model_validator
 
-from picstead import towns
+from picstead import metadata, towns
 from picstead.config import Config, normalize_user
 from picstead.library import open_snapshot
 from picstead.previews import PreviewStore
@@ -922,10 +922,12 @@ def create_app(config: Config) -> FastAPI:
         found = snapshot and originals.describe(snapshot, config.areas_for(current.user), photo)
         if not found or snapshot is None:
             raise HTTPException(404, "Unknown photo")
+        sha256 = found.pop("sha256")
         return {
             **found,
             "faces": people.in_photo(faces.get(snapshot), photo),
             "photographer": photographers.of_photo(snapshot, photo),
+            "metadata": metadata.find(config.library_dir, sha256),
         }
 
     if config.web_dir is not None:

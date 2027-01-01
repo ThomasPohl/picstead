@@ -10,6 +10,7 @@ Picstead steht unter Apache-2.0. Das Repository enthält keinen fremden Code, di
 | Starlette, Uvicorn | BSD-3-Clause | Ja |
 | Pillow | MIT-CMU | Ja |
 | pi-heif | BSD-3-Clause, enthält libheif und libde265 unter LGPL-3.0 | Ja, als austauschbare, getrennt installierte Bibliothek |
+| defusedxml | PSF-2.0 | Ja |
 | geonamescache | MIT, enthält Daten von GeoNames unter CC BY 4.0 | Ja, mit Namensnennung |
 | ONNX Runtime, nur für Personen und Bildinhalte | MIT | Ja |
 | NumPy, nur für Personen und Bildinhalte | BSD-3-Clause, enthält OpenBLAS (BSD) und Laufzeitbibliotheken von GCC mit deren Ausnahme für fertige Programme | Ja |

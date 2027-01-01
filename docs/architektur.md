@@ -26,7 +26,7 @@ Web-App ◀──HTTPS-Proxy──▶ Dienst ◀──nur lesen── veröffent
 - **Jede Datenbank hat genau einen Schreiber.** Der Lauf schreibt die Hauptdatenbank, der Dienst Konten, Anmeldungen und Änderungen von Hand. Beide können deshalb unter getrennten Benutzern laufen.
 - **Ein neuer Stand gilt ganz oder gar nicht.** Der Lauf legt eine vollständige Kopie ab und tauscht danach nur einen Verweis aus. Einen Stand aus einer anderen Version von Picstead ignoriert der Dienst bis zum nächsten Lauf.
 - **Jedes Bild hat eine feste, zufällige Nummer.** Sie bleibt beim Verschieben und Umbenennen erhalten. Exakte Duplikate haben denselben Fingerabdruck, aber verschiedene Nummern.
-- **Jede Angabe behält ihre Quelle.** Für die Aufnahmezeit gilt zuerst EXIF oder die Ortszeit im Video, dann Dateiname, allgemeine Zeitangabe der Videodatei und Ordnername. Das Dateidatum zählt nicht, denn es ist oft nur der Tag des Kopierens. Ohne andere Angabe hat ein Bild kein Datum und steht am Ende der Zeitachse unter „Ohne Datum“. Abweichende Werte bleiben in der Tabelle `claim` erhalten.
+- **Jede Angabe behält ihre Quelle.** Für die Aufnahmezeit gilt zuerst EXIF oder die Ortszeit im Video, dann Dateiname (siehe `nightly/dates.py`), allgemeine Zeitangabe der Videodatei und Ordnername. Das Dateidatum zählt nicht, denn es ist oft nur der Tag des Kopierens. Ohne andere Angabe hat ein Bild kein Datum und steht am Ende der Zeitachse unter „Ohne Datum“. Abweichende Werte bleiben in der Tabelle `claim` erhalten.
 - **Bereiche sind getrennt.** Der Dienst gibt nur Bereiche heraus, in denen das Konto Mitglied ist. Ordner von Bereichen dürfen nicht ineinander liegen, und Verknüpfungen werden nicht verfolgt.
 - **Bilder sind fremde Eingaben.** Sie werden in einem eigenen Prozess geöffnet. Stürzt er ab oder hängt er, wird nur dieses Bild als nicht lesbar vermerkt.
 - **Fehlen plötzlich viele Bilder, hält der Lauf für diesen Bereich an.** Das schützt vor einem nicht verbundenen Ordner. Wer die Bilder wirklich entfernt hat, startet einmal mit `--accept-missing`.
@@ -74,6 +74,8 @@ Die App zeichnet nur die sichtbaren Bilder und bricht Abrufe ab, die nach einem 
 
 `/api/photos/{nummer}/info` nennt alle Angaben zu einem Bild mit ihrer Quelle.
 
+Dazu kommen alle Metadaten der Datei, auch die, mit denen Picstead nichts anfängt: EXIF, GPS, IPTC, XMP, Kommentare und die Angaben in Videos. `nightly/metadata.py` liest sie nach dem Veröffentlichen, höchstens eine Stunde je Lauf. Sie liegen in `metadata.db`, weil sie viel Platz brauchen und die Hauptdatenbank bei jedem Lauf kopiert wird. Die Blöcke der Hersteller (MakerNote) sind nicht dokumentiert und fehlen deshalb.
+
 ## Live Photos
 
 Handys speichern ein Live Photo als Bild und kurzes Video mit gleichem Namen. `nightly/live.py` verbindet beide, wenn sie im selben Ordner liegen, das Video höchstens 5 Sekunden dauert und die Aufnahmezeiten sich nicht widersprechen. Das Video hat dann keinen eigenen Eintrag: Zeitachse, Alben und Papierkorb behandeln beide als eine Aufnahme. `/api/photos/…/live` liefert es zum Abspielen. Ohne FFmpeg ist die Dauer unbekannt, dann bleiben beide getrennt.
@@ -112,7 +114,7 @@ Zur Auswahl stehen alle 235.000 Orte aus GeoNames. Der Lauf schreibt sie einmal 
 - Datumsangaben gehen als Jahr, Zeitraum, Monat, Tag oder Jahreszeit, zum Beispiel „2024 bis 2026“, „August 2027“, „24.12.“ oder „Winter“.
 - Orte lassen sich auf Deutsch, Englisch und in der Landessprache finden, mit und ohne Umlaute.
 - Bilder ohne GPS-Angabe sind über ihren Ordnernamen zu finden.
-- Dazu kommen Filter für Bereich, Kamera, Art und fehlende Angaben. „Ohne Datum“ findet Bilder, deren Aufnahmezeit unbekannt ist. „Datum widersprüchlich“ findet Bilder, deren Quellen mehr als einen Monat auseinanderliegen, siehe `picstead/conflicts.py`. Das Dateidatum zählt dabei nicht mit.
+- Dazu kommen Filter für Bereich, Kamera, Art und fehlende Angaben. „Ohne Datum“ findet Bilder, deren Aufnahmezeit unbekannt ist. „Datum widersprüchlich“ findet Bilder, deren Quellen mehr als einen Monat auseinanderliegen, bei Kamera und Dateiname mehr als einen Tag, siehe `picstead/conflicts.py`. Das Dateidatum zählt dabei nicht mit.
 
 ## Alben
 

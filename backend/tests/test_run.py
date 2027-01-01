@@ -3,12 +3,14 @@ import shutil
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from datetime import datetime
 from pathlib import Path, PurePosixPath
 
 import pytest
+from PIL import Image
 
 from picstead.config import Area
-from picstead.library import MIGRATIONS, SNAPSHOTS, open_snapshot
+from picstead.library import MIGRATIONS, SNAPSHOTS, open_library, open_snapshot
 from picstead.nightly.dates import from_file_name, from_folder
 from picstead.nightly.run import RunError, _only_run, run
 from picstead.nightly.scan import list_area
@@ -183,10 +185,52 @@ def test_area_ids_separate_equal_paths(library: Library) -> None:
         ("IMG_20271399.jpg", None),
         ("IMG_4200.HEIC", None),
         ("120270711.jpg", None),
+        ("20270711_081530.jpg", "2027-07-11T08:15:30"),
+        ("20270711_081530123.jpg", "2027-07-11T08:15:30"),
+        ("signal-2027-07-11-08-15-30-123.jpg", "2027-07-11T08:15:30"),
+        ("WhatsApp Image 2027-07-11 at 08.15.30 (1).jpeg", "2027-07-11T08:15:30"),
+        ("Bildschirmfoto 2027-07-11 um 08.15.30.png", "2027-07-11T08:15:30"),
+        ("Screenshot 2027-07-11 at 8.15.30\u202fPM.png", "2027-07-11T20:15:30"),
+        ("2027-07-11 12.05 AM.jpg", "2027-07-11T00:05:00"),
+        ("2027.07.11 08h15.jpg", "2027-07-11T08:15:00"),
+        ("Zoo 11.07.2027.jpg", "2027-07-11"),
+        ("1.7.2027 8.15 Zoo.jpg", "2027-07-01T08:15:00"),
+        ("07-25-2027.jpg", "2027-07-25"),
+        ("20270711_999999.jpg", "2027-07-11"),
+        ("2027-07-11_12-15.jpg", "2027-07-11"),
+        ("20271399 2027-07-11.jpg", "2027-07-11"),
+        ("32.07.2027.jpg", None),
+        ("FB_IMG_9628934567890.jpg", None),
+        ("DSC_1920x1080.jpg", None),
     ],
 )
 def test_dates_in_file_names(name: str, expected: str | None) -> None:
     assert from_file_name(PurePosixPath(name)) == expected
+
+
+def test_moments_in_file_names() -> None:
+    taken = datetime(2021, 8, 14, 9, 30)
+    name = f"FB_IMG_{int(taken.timestamp()) * 1000 + 7}.jpg"
+    assert from_file_name(PurePosixPath(name)) == "2021-08-14T09:30:00"
+
+
+def test_better_rules_reach_known_files(library: Library) -> None:
+    Image.new("RGB", (40, 30), "red").save(library.photos / "gemeinsam" / "Zoo 11.07.2027.png")
+    run(library.config)
+    connection = open_library(library.config.library_dir)
+    # As stored by earlier versions
+    connection.execute("DELETE FROM claim WHERE path LIKE 'Zoo%' AND source = 'filename'")
+    connection.execute(
+        "UPDATE file SET taken_at = NULL, taken_source = NULL WHERE path LIKE 'Zoo%'"
+    )
+    connection.close()
+    run(library.config)
+    connection = open_library(library.config.library_dir)
+    row = connection.execute("SELECT * FROM file WHERE path LIKE 'Zoo%'").fetchone()
+    claims = connection.execute("SELECT source FROM claim WHERE path LIKE 'Zoo%'").fetchall()
+    connection.close()
+    assert (row["taken_at"], row["taken_source"]) == ("2027-07-11", "filename")
+    assert sorted(claim["source"] for claim in claims) == ["file", "filename"]
 
 
 @pytest.mark.parametrize(

@@ -8,12 +8,16 @@ from datetime import date
 
 # Folders are often named after the first or last day of a longer journey.
 _TOLERANCE = 31
+# These name the day itself. One day may be lost between time zones.
+_EXACT = frozenset({"exif", "video", "filename"})
+_EXACT_TOLERANCE = 1
 
 
-def contradict(first: str, second: str) -> bool:
-    """Whether two dates, each only as precise as its source, are more than a month apart."""
+def contradict(first: str, first_source: str, second: str, second_source: str) -> bool:
+    """Whether two dates, each only as precise as its source, are too far apart."""
     a, b = _days(first), _days(second)
-    return max(a[0] - b[1], b[0] - a[1]) > _TOLERANCE
+    exact = first_source in _EXACT and second_source in _EXACT
+    return max(a[0] - b[1], b[0] - a[1]) > (_EXACT_TOLERANCE if exact else _TOLERANCE)
 
 
 def _days(value: str) -> tuple[int, int]:

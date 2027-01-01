@@ -45,6 +45,11 @@ def test_reads_metadata_and_draws_a_frame(tmp_path: Path) -> None:
     assert facts.claims["taken_at", "video"] == "2027-08-14T09:30:00"
     assert facts.claims["camera", "video"] == "Apple iPhone 14"
     assert (facts.latitude, facts.longitude) == (53.5511, 9.9937)
+    everything = videos.tags(path, 30)
+    assert ("Datei", "com.apple.quicktime.model", "iPhone 14") in everything
+    assert ("Video", "frame_rate") in {entry[:2] for entry in everything}
+    path.write_bytes(b"no video")
+    assert videos.tags(path, 30) == []
 
 
 @needs_ffmpeg

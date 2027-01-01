@@ -8,7 +8,7 @@ import logging
 import secrets
 import sqlite3
 import time
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -24,6 +24,7 @@ from picstead.nightly import (
     dates,
     faces,
     live,
+    metadata,
     places,
     sharpness,
     stacks,
@@ -110,6 +111,7 @@ def _run(
             seconds = time.monotonic() - started
             log.info("Area %s after %.0f s: %s", area.id, seconds, dict(counts))
 
+    _update_name_dates(connection)
     places.look_up(connection)
     places.write_towns(config.library_dir)
     live.join(connection)
@@ -130,6 +132,8 @@ def _run(
         removed = previews.remove_except(needed)
         log.info("Removed %s previews of deleted photos", removed)
     # After publishing, because this may take long and new photos should not wait for it.
+    with ImageWorker(config.image_timeout_seconds) as worker:
+        metadata.read_all(connection, config, worker, deadline)
     if config.faces or config.contents:
         _use_models(connection, config, run_id, deadline)
     if videos.available():
@@ -311,6 +315,46 @@ def _store(
             "INSERT INTO claim (area, path, field, source, value) VALUES (?, ?, ?, ?, ?)",
             [(area.id, item.path, *key, value) for key, value in claims.items()],
         )
+
+
+def _update_name_dates(connection: sqlite3.Connection) -> None:
+    """Dates in names need no file access, so known files profit from better rules at once."""
+    claims: defaultdict[tuple[str, str], dict[str, str]] = defaultdict(dict)
+    for row in connection.execute("SELECT * FROM claim WHERE field = 'taken_at'"):
+        claims[row["area"], row["path"]][row["source"]] = row["value"]
+    changed = []
+    for (area, path), known in claims.items():
+        relative = PurePosixPath(path)
+        named = {
+            "filename": dates.from_file_name(relative),
+            "folder": dates.from_folder(relative),
+        }
+        if any(known.get(source) != value for source, value in named.items()):
+            merged = {**known, **named}
+            changed.append((area, path, {name: value for name, value in merged.items() if value}))
+    with transaction(connection):
+        for area, path, times in changed:
+            source = next((name for name in TAKEN_ORDER if name in times), None)
+            connection.execute(
+                "UPDATE file SET taken_at = ?, taken_source = ? WHERE area = ? AND path = ?",
+                (times[source] if source else None, source, area, path),
+            )
+            connection.execute(
+                """DELETE FROM claim WHERE area = ? AND path = ? AND field = 'taken_at'
+                    AND source IN ('filename', 'folder')""",
+                (area, path),
+            )
+            connection.executemany(
+                "INSERT INTO claim (area, path, field, source, value)"
+                " VALUES (?, ?, 'taken_at', ?, ?)",
+                [
+                    (area, path, name, times[name])
+                    for name in ("filename", "folder")
+                    if name in times
+                ],
+            )
+    if changed:
+        log.info("Read the dates in %s names again", len(changed))
 
 
 def _update_photos(

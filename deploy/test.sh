@@ -54,6 +54,8 @@ curl -sS --fail -b "$cookies" -o /dev/null "$server/api/photos/$photo/original" 
 	fail "Der Dienst liefert das Original nicht."
 curl -sS --fail -b "$cookies" -o /dev/null "$server/api/photos/$photo/file" ||
 	fail "Der Dienst gibt die Originaldatei nicht heraus."
+curl -sS --fail -b "$cookies" "$server/api/photos/$photo/info" | grep -q '"metadata":\[\[' ||
+	fail "Der Dienst kann die Metadaten nicht lesen."
 curl -sS --fail -b "$cookies" "$server/api/towns?q=hallstatt" | grep -q '"id":' ||
 	fail "Der Dienst kann die Ortsliste nicht lesen."
 if command -v ffmpeg >/dev/null; then

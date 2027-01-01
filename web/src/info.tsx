@@ -1,13 +1,14 @@
 import { Fragment } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { type Info, type Photo, type TakenSource, api } from "./api";
-import { farApart } from "./dates";
+import { farApart, isExact } from "./dates";
 import { DateDialog, useDateChange } from "./date-dialog";
 import { mapAddress } from "./map-page";
 import { EMPTY, searchAddress } from "./search";
 import { useEdits } from "./edits-hook";
 import { useNotify } from "./notify";
 import { FaceTile, PersonDialog, usePeopleChange } from "./people-page";
+import { cameraSettings, metadataName, metadataValue, sections } from "./metadata";
 import { PhotographerDialog, usePhotographerChange } from "./photographer-dialog";
 import { PlaceDialog, usePlaceChange } from "./place-dialog";
 import { TagDialog, changeTags } from "./tag-dialog";
@@ -237,6 +238,41 @@ function AddressButton({ address, children }: { address: string; children: strin
   );
 }
 
+/** Everything in the file, also what Picstead does not use */
+function AllMetadata({ metadata }: Pick<Info, "metadata">) {
+  if (!metadata) {
+    return (
+      <>
+        <dt>Alle Metadaten</dt>
+        <dd>Noch nicht gelesen. Sie folgen in einem der nächsten Läufe.</dd>
+      </>
+    );
+  }
+  if (!metadata.length) return null;
+  return (
+    <dd>
+      <details>
+        <summary>Alle Metadaten der Datei ({metadata.length})</summary>
+        {sections(metadata).map(([section, entries]) => (
+          <table key={section}>
+            <caption>{section}</caption>
+            <tbody>
+              {entries.map(([, name, value], index) => (
+                <tr key={index}>
+                  <th scope="row" title={name}>
+                    {metadataName(name)}
+                  </th>
+                  <td>{metadataValue(name, value)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ))}
+      </details>
+    </dd>
+  );
+}
+
 interface DetailsProps extends Omit<Props, "onClose"> {
   info: Info;
 }
@@ -265,6 +301,8 @@ function Details({ photo, info, onChanged }: DetailsProps) {
     ["Zu sehen, automatisch erkannt", info.contents.join(", ")],
     ["Koordinaten", claim("position")?.replace(",", ", ")],
     ["Kamera", claim("camera")],
+    ["Objektiv", info.metadata?.find(([section, name]) => section === "EXIF" && name === "LensModel")?.[2]],
+    ["Einstellungen", cameraSettings(info.metadata)],
     ["Datei", info.name],
     ["Ordner", [info.area, ...info.folder.split("/")].filter(Boolean).join(" / ")],
     ["Größe", shape.filter(Boolean).join(", ")],
@@ -280,7 +318,7 @@ function Details({ photo, info, onChanged }: DetailsProps) {
             {SOURCES[source] ?? source}
             {source === info.takenSource && taken.length > 1 && ", gilt"}
           </small>
-          {source !== info.takenSource && farApart(value, photo[1]) && (
+          {source !== info.takenSource && farApart(value, photo[1], isExact(source) && isExact(info.takenSource)) && (
             <button type="button" class="link" disabled={busy} onClick={() => void use(source)}>
               Diese Angabe verwenden
             </button>
@@ -329,6 +367,7 @@ function Details({ photo, info, onChanged }: DetailsProps) {
             </Fragment>
           ),
       )}
+      <AllMetadata metadata={info.metadata} />
     </dl>
   );
 }

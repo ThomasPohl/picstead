@@ -240,6 +240,8 @@ export interface Info {
   /** Entered for this photo, for the camera, or named in the file */
   photographer: { name: string; source: "hand" | "camera" | "exif" } | null;
   claims: Claim[];
+  /** Section, name and value of everything in the file. null if nobody has looked yet */
+  metadata: [section: string, name: string, value: string][] | null;
 }
 
 /** What one source says. Several sources may contradict each other. */

@@ -11,6 +11,8 @@ dependencies = [
     # Decoder only. pillow-heif would bundle the GPL-licensed x265 encoder.
     "pi-heif>=1.4",
     "geonamescache>=3.0",
+    # Reads XMP. The parser of Python alone is not safe for files from others.
+    "defusedxml>=0.7.1",
 ]
 
 [project.optional-dependencies]

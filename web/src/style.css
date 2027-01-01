@@ -1246,3 +1246,35 @@ span.face,
   height: 22px;
   margin: 0;
 }
+
+.sheet summary {
+  padding: 10px 0;
+  cursor: pointer;
+}
+
+.sheet table {
+  width: 100%;
+  margin-bottom: 16px;
+  border-collapse: collapse;
+  font-size: 14px;
+  table-layout: fixed;
+}
+
+.sheet caption {
+  padding: 6px 0;
+  font-weight: 600;
+  text-align: left;
+}
+
+.sheet :is(th, td) {
+  padding: 5px 8px 5px 0;
+  border-top: 1px solid rgb(255 255 255 / 15%);
+  font-weight: 400;
+  overflow-wrap: anywhere;
+  text-align: left;
+  vertical-align: top;
+}
+
+.sheet th {
+  color: #a9b4b4;
+}

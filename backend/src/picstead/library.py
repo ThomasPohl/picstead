@@ -255,7 +255,7 @@ def publish(connection: sqlite3.Connection, folder: Path, run_id: int) -> None:
         return album.id if album else None
 
     connection.create_function("album_id", 2, album_id, deterministic=True)
-    connection.create_function("contradict", 2, contradict, deterministic=True)
+    connection.create_function("contradict", 4, contradict, deterministic=True)
     with transaction(connection):
         connection.execute("DELETE FROM timeline")
         connection.execute("DELETE FROM album")
@@ -268,7 +268,8 @@ def publish(connection: sqlite3.Connection, folder: Path, run_id: int) -> None:
                 album_id(area, path), live.video,
                 EXISTS (SELECT 1 FROM claim WHERE claim.area = file.area
                     AND claim.path = file.path AND field = 'taken_at'
-                    AND source NOT IN ('file', taken_source) AND contradict(value, taken_at)),
+                    AND source NOT IN ('file', taken_source)
+                    AND contradict(value, source, taken_at, taken_source)),
                 (SELECT value FROM claim WHERE claim.area = file.area
                     AND claim.path = file.path AND field = 'photographer')
             FROM photo JOIN file USING (area, path) LEFT JOIN live ON live.photo = photo.id

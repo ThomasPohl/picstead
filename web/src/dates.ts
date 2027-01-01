@@ -31,10 +31,15 @@ export function dateOf({ year, month, day, time }: DateParts): string | null {
 }
 
 /** Whether two dates are so different that one of them is probably wrong, see backend/conflicts.py */
-export function farApart(first: string, second: string): boolean {
+export function farApart(first: string, second: string, exact = false): boolean {
   const day = (value: string) => {
     const { year, month, day } = partsOf(value);
     return Date.UTC(Number(year), Number(month || 1) - 1, Number(day || 1)) / 86_400_000;
   };
-  return Math.abs(day(first) - day(second)) > 31;
+  return Math.abs(day(first) - day(second)) > (exact ? 1 : 31);
+}
+
+/** Whether a source names the day itself. Folders may cover a whole journey. */
+export function isExact(source: string | null): boolean {
+  return source !== null && ["hand", "exif", "video", "filename"].includes(source);
 }
