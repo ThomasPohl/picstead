@@ -1380,3 +1380,32 @@ progress {
   overflow: hidden;
   background: var(--soft);
 }
+
+/* Collages */
+.memories .four {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  height: 100%;
+}
+
+.memories .four img {
+  min-height: 0;
+}
+
+.memories small {
+  display: block;
+}
+
+.collage .picture {
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--soft);
+}
+
+.collage .picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

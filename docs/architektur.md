@@ -292,6 +292,16 @@ Die Karte braucht keinen Kartendienst. Niemand außerhalb erfährt also, wo Foto
 
 `/api/memories?today=` nennt für jedes frühere Jahr ein Bild vom selben Kalendertag, Favoriten zuerst. Das Datum schickt die App, weil ihre Zeitzone zählt. Bilder ohne Datum bleiben außen vor.
 
+## Collagen und Rückblicke
+
+`/api/highlights?today=` nennt dazu bis zu vier weitere Vorschläge, siehe `service/highlights.py`.
+
+- **Reisen** erscheinen in späteren Jahren zur selben Zeit, mit vier Tagen Spielraum.
+- **Collagen** gibt es zu Personen, ausgewählten Bildinhalten, demselben Monat und den Favoriten früherer Jahre. Ein Thema braucht zwölf Bilder. Screenshots, unscharfe Bilder und doppelte Dateien bleiben außen vor.
+- **Der Zufall** hängt nur von Tag und Thema ab. Die Vorschläge bleiben also einen Tag gleich, ohne dass der Dienst sie speichert.
+- **Die App zeichnet** die Collage selbst auf eine Leinwand. Erst beim Teilen oder Herunterladen entsteht eine Datei, und die liegt auf dem Gerät.
+- „Nicht mehr vorschlagen“ gilt je Konto und lässt sich unter „Konto“ zurücknehmen.
+
 ## Was noch fehlt
 
 - Papierkorb auf dem Datenspeicher, Leeren von Hand frühestens nach 30 Tagen

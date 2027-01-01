@@ -68,6 +68,9 @@ export interface Criteria {
   by: string;
   /** Part of the map: west, south, east and north in degrees */
   box: string;
+  /** First and last day, such as "2027-07-01" */
+  first: string;
+  last: string;
 }
 
 /** Photos taken within about a kilometer, with the newest one */
@@ -323,6 +326,16 @@ export interface Trip {
   covers: string[];
 }
 
+/** For the first page, see backend/service/highlights.py. Trips have the last four values. */
+export interface Theme {
+  /** Such as "word:Strand" */
+  theme: string;
+  first?: string;
+  last?: string;
+  kind?: Trip["kind"];
+  stops?: Trip["stops"];
+}
+
 export interface AreaSettings {
   name: string;
   path: string;
@@ -533,6 +546,21 @@ export const api = {
     (await request("GET", `trips/${trip}`)).json(),
   refuseTrip: async (trip: string, answer: { id: string; refused: boolean }): Promise<void> => {
     await request("POST", `trips/${trip}`, { body: answer });
+  },
+  highlights: async (
+    today: string,
+    signal: AbortSignal,
+  ): Promise<{ run: string; cards: (Theme & { photos: string[] })[] }> =>
+    (await request("GET", `highlights?today=${today}`, { signal })).json(),
+  collage: async (
+    theme: string,
+    seed: string,
+    signal: AbortSignal,
+  ): Promise<Theme & { photos: Photo[] }> =>
+    (await request("GET", `collage?${new URLSearchParams({ theme, seed })}`, { signal })).json(),
+  hiddenThemes: async (): Promise<string[]> => (await request("GET", "highlights/hidden")).json(),
+  hideTheme: async (change: { id: string; theme: string; hidden: boolean }): Promise<void> => {
+    await request("POST", "highlights/hidden", { body: change });
   },
   changeAlbum: async (album: string, change: AlbumChange): Promise<void> => {
     await request("POST", `albums/${album}`, { body: change });

@@ -276,6 +276,22 @@ MIGRATIONS = (
         PRIMARY KEY (area, first, last)
     ) WITHOUT ROWID
     """,
+    """
+    -- Themes that somebody does not want to see on the first page, see highlights.py
+    CREATE TABLE theme_change (
+        number INTEGER PRIMARY KEY AUTOINCREMENT,
+        id TEXT NOT NULL UNIQUE,
+        made_at TEXT NOT NULL,
+        user TEXT NOT NULL,
+        theme TEXT NOT NULL,
+        hidden INTEGER NOT NULL
+    );
+    CREATE TABLE hidden_theme (
+        user TEXT NOT NULL,
+        theme TEXT NOT NULL,
+        PRIMARY KEY (user, theme)
+    ) WITHOUT ROWID
+    """,
 )
 
 

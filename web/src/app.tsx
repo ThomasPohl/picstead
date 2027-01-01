@@ -4,6 +4,8 @@ import { ProgramAccess } from "./access";
 import { ADMIN, AdminPage, OwnPassword } from "./admin-page";
 import { ALBUMS, AlbumsPage } from "./albums-page";
 import { ApiError, api, type Device, type Overview } from "./api";
+import { themeOf } from "./collage";
+import { CollagePage, HiddenThemes } from "./collage-page";
 import { CleanupPage } from "./cleanup";
 import { copySummary, dateTime, deviceName, errorText, mediaSummary, runSummary } from "./format";
 import { Edits } from "./edits";
@@ -169,6 +171,7 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
   const memories = useMemories(run, onError);
   const stack = stackOf(page);
   const review = reviewOf(page);
+  const theme = themeOf(page);
   if (page === ACCOUNT) return <Account overview={overview} onError={onError} />;
   if (page === ADMIN && overview.admin) {
     return <AdminPage user={overview.user} onChanged={onRefresh} onError={onError} />;
@@ -184,6 +187,8 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
         <CamerasPage state={run} onError={onError} />
       ) : page === PEOPLE ? (
         <PeoplePage state={run} onError={onError} />
+      ) : theme ? (
+        <CollagePage key={theme} theme={theme} onError={onError} />
       ) : review ? (
         <ReviewPage
           key={review}
@@ -255,7 +260,7 @@ function Photos({ overview, position, memories, onOutdated, onError }: PhotosPro
       {months.length === 0 && (
         <p class="dim">{run ? "Noch keine Bilder." : runSummary(run)}</p>
       )}
-      {memories && memories.list.length > 0 && <Memories {...memories} />}
+      {memories && memories.list.length + memories.cards.length > 0 && <Memories {...memories} />}
       {months.length > 0 && library && (
         <Timeline months={months} library={library} position={position} onProblem={onOutdated} />
       )}
@@ -308,6 +313,7 @@ function Account({ overview, onError }: Pick<HomeProps, "overview" | "onError">)
       )}
       <Devices user={overview.user} onError={onError} />
       <OwnPassword onError={onError} />
+      <HiddenThemes onError={onError} />
       <ProgramAccess areas={overview.areas} onError={onError} />
       <p class="dim source">
         Ortsdaten:{" "}

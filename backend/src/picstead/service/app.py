@@ -24,6 +24,7 @@ from picstead.service import (
     albums,
     changes,
     duplicates,
+    highlights,
     locations,
     mcp,
     mcp_tools,
@@ -235,6 +236,12 @@ class TripAnswer(BaseModel):
     id: str = Field(pattern=r"^[0-9a-f]{32}$")
     # False takes it back.
     refused: bool
+
+
+class ThemeChange(BaseModel):
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    theme: str = Field(min_length=1, max_length=highlights.MAX_THEME)
+    hidden: bool
 
 
 class DateChange(BaseModel):
@@ -539,6 +546,63 @@ def create_app(config: Config) -> FastAPI:
         trip = own_trip(number, current, snapshot)
         trips.refuse(log, id=body.id, user=current.user, trip=trip, value=body.refused)
 
+    def themes(current: Session, snapshot: sqlite3.Connection) -> highlights.Source:
+        ids, known = area_ids(current), faces.get(snapshot)
+        return highlights.Source(
+            snapshot,
+            ids,
+            people.names(snapshot, known, ids),
+            lambda name: people.photos_of(known, ids, name),
+            own_trips(current, snapshot),
+            highlights.hidden(snapshot, current.user),
+        )
+
+    @app.get("/api/highlights")
+    def daily(today: date, current: SignedIn, snapshot: Library) -> dict[str, Any]:
+        """What the first page shows besides the same day in earlier years"""
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        return {
+            "run": current_state(snapshot),
+            "cards": highlights.of_day(themes(current, snapshot), today),
+        }
+
+    @app.get("/api/highlights/hidden")
+    def hidden_themes(current: SignedIn, snapshot: Library) -> list[str]:
+        return highlights.hidden(snapshot, current.user) if snapshot else []
+
+    @app.post("/api/highlights/hidden", status_code=204)
+    def hide_theme(
+        body: ThemeChange,
+        current: SignedIn,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> None:
+        highlights.hide(log, id=body.id, user=current.user, theme=body.theme, value=body.hidden)
+
+    @app.get("/api/collage")
+    def collage(
+        theme: Annotated[str, Query(max_length=highlights.MAX_THEME)],
+        seed: Annotated[str, Query(max_length=40)],
+        current: SignedIn,
+        snapshot: Library,
+    ) -> dict[str, Any]:
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        source = themes(current, snapshot)
+        ids = highlights.collage(source, theme, seed)
+        if not ids:
+            raise HTTPException(404, "Not enough photos")
+        rows = snapshot.execute(
+            f"""SELECT visible.*, NULL AS place_name FROM visible
+            WHERE id IN ({", ".join("?" * len(ids))}) ORDER BY taken_at, id""",  # noqa: S608
+            ids,
+        ).fetchall()
+        return {
+            "theme": theme,
+            "photos": timeline.compact(rows),
+            **highlights.describe(source, theme),
+        }
+
     @app.get("/api/positions")
     def positions(current: SignedIn, snapshot: Library) -> dict[str, Any]:
         if snapshot is None:
@@ -650,6 +714,8 @@ def create_app(config: Config) -> FastAPI:
         media: Literal["image", "video"] | None = None,
         unknown: Literal["place", "guess", "date", "conflict"] | None = None,
         box: Annotated[str | None, Query(pattern=_BOX)] = None,
+        first: date | None = None,
+        last: date | None = None,
         album: Annotated[str | None, Query(max_length=50)] = None,
         tag: Annotated[str | None, Query(max_length=tags.MAX_LENGTH)] = None,
         person: Annotated[str | None, Query(max_length=people.MAX_LENGTH)] = None,
@@ -666,6 +732,8 @@ def create_app(config: Config) -> FastAPI:
             media=media,
             unknown=unknown,
             box=cast(search.Box | None, corners),
+            first=first.isoformat() if first else None,
+            last=last.isoformat() if last else None,
             album=album,
             tag=tag,
             photos=showing,
