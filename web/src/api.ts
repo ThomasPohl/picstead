@@ -447,6 +447,38 @@ export interface Cleanup {
   trash: { total: number; photos: Copy[] };
   /** Number of suggestions */
   review: Record<ReviewKind, number>;
+  /** Photos whose sources name different dates */
+  dates: number;
+}
+
+export interface DateRule {
+  area: string;
+  prefer: TakenSource;
+  over: TakenSource;
+}
+
+/** Photos from the same folder and camera whose sources contradict each other in the same way */
+export interface DateConflict {
+  area: string;
+  folder: string;
+  camera: string | null;
+  /** The one that counts until somebody decides */
+  source: TakenSource;
+  /** Those that contradict it */
+  against: TakenSource[];
+  /** The earliest and the latest date that each source names */
+  choices: { source: TakenSource; first: string; last: string }[];
+  photos: string[];
+  covers: string[];
+}
+
+export interface DateConflicts {
+  run: string;
+  total: number;
+  groups: DateConflict[];
+  /** Number of further groups */
+  more: number;
+  rules: DateRule[];
 }
 
 export type ReviewKind = "screenshots" | "blurry";
@@ -729,6 +761,10 @@ export const api = {
   /** Returns the number of changed photos. */
   changeDates: async (change: { id: string } & DateRequest): Promise<number> =>
     (await (await request("POST", "dates", { body: change })).json()).changed,
+  dateConflicts: async (): Promise<DateConflicts> => (await request("GET", "dates/conflicts")).json(),
+  changeDateRule: async (rule: DateRule & { id: string; active: boolean }): Promise<void> => {
+    await request("POST", "dates/rules", { body: rule });
+  },
   trips: async (today: string): Promise<{ run: string; trips: Trip[] }> =>
     (await request("GET", `trips?today=${today}`)).json(),
   tripPhotos: async (trip: string): Promise<string[]> =>

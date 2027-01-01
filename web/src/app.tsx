@@ -10,6 +10,8 @@ import { CollagePage, HiddenThemes } from "./collage-page";
 import { CLEANUP, CleanupPage, TRASH } from "./cleanup";
 import { CollectionsPage } from "./collections-page";
 import { backupSummary, copySummary, dateTime, deviceName, errorText, mediaSummary, runSummary, warnings } from "./format";
+import { DATE_CONFLICTS } from "./date-conflicts";
+import { DateConflictsPage } from "./date-conflicts-page";
 import { Edits } from "./edits";
 import { EditsContext } from "./edits-hook";
 import { useLibrary } from "./library-hook";
@@ -211,6 +213,8 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
         <TasksPage overview={overview} cleanup={cleanup} />
       ) : page === CLEANUP || page === TRASH ? (
         <CleanupPage state={run} atTrash={page === TRASH} onChanged={onRefresh} onError={onError} />
+      ) : page === DATE_CONFLICTS ? (
+        <DateConflictsPage areas={overview.areas} state={run} onChanged={onRefresh} onError={onError} />
       ) : page === SORTING ? (
         <SortingPage areas={overview.areas} state={run} onError={onError} />
       ) : page === ALBUMS ? (

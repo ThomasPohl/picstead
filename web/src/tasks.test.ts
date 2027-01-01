@@ -8,6 +8,7 @@ const nothing = {
   versions: { total: 0, groups: [] },
   trash: { total: 3, photos: [] },
   review: { screenshots: 0, blurry: 0 },
+  dates: 0,
 } as unknown as Cleanup;
 
 test("the trash alone is no task", () => {

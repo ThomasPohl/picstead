@@ -313,6 +313,15 @@ Auch das ist ausgeschaltet, bis `[meters]` es einschaltet. Es braucht `[contents
 - Bilder mit gleichem Datum ohne Uhrzeit stehen in der Reihenfolge ihrer Dateinamen.
 - **Verschieben** ändert alle gewählten Aufnahmen um dieselbe Zeit, etwa wenn die Uhr der Kamera falsch ging. Aufnahmen ohne Uhrzeit bleiben, wie sie sind.
 
+### Widersprüchliches Datum
+
+Nennen Kamera, Dateiname oder Ordner sehr verschiedene Tage, wartet das Bild unter „Aufgaben“ auf eine Entscheidung, siehe `service/date_rules.py`. Ab wann zwei Angaben sich widersprechen, steht in `conflicts.py`.
+
+- **Gruppen** haben denselben Ordner, dieselbe Kamera und dieselben Quellen. Eine Entscheidung gilt für alle Bilder der Gruppe. Größere Gruppen stehen vorn.
+- **Eine Regel** lautet etwa „Ordnername vor Kamera“. Sie gilt für einen Bereich, aber nur bei Bildern, deren Quellen sich widersprechen, auch bei künftigen. Ein Datum von Hand geht jeder Regel vor. Passen mehrere Regeln, gewinnt die genauere Quelle.
+- **Das Änderungsdatum der Datei** steht nicht zur Wahl, weil es sich bei jedem Kopieren ändert. Von Hand lässt es sich weiter übernehmen.
+- **Protokoll** ist `date_rule_change`, die geltenden Regeln stehen in `date_rule`. Was sie für jedes Bild bedeuten, rechnet der Dienst nach jedem Lauf und jeder Änderung einmal aus und merkt es sich in `ruled_date`.
+
 ## Duplikate und Papierkorb
 
 `/api/cleanup` nennt Bilder, die im selben Bereich mehrfach mit genau demselben Inhalt liegen. Vorgeschlagen wird, einen Favoriten zu behalten, sonst die Kopie in einem Ereignisordner, danach die in einem Jahres- oder Monatsordner.

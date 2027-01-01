@@ -406,6 +406,33 @@ MIGRATIONS = (
         PRIMARY KEY (request, number)
     ) WITHOUT ROWID
     """,
+    """
+    -- Which source of a date counts more than another one, see date_rules.py. The log, and
+    -- what follows from it.
+    CREATE TABLE date_rule_change (
+        number INTEGER PRIMARY KEY AUTOINCREMENT,
+        id TEXT NOT NULL UNIQUE,
+        made_at TEXT NOT NULL,
+        user TEXT NOT NULL,
+        area TEXT NOT NULL,
+        prefer TEXT NOT NULL,
+        over TEXT NOT NULL,
+        active INTEGER NOT NULL
+    );
+    CREATE TABLE date_rule (
+        area TEXT NOT NULL,
+        prefer TEXT NOT NULL,
+        over TEXT NOT NULL,
+        PRIMARY KEY (area, prefer, over)
+    ) WITHOUT ROWID;
+    -- Follows from the rules and the index
+    CREATE TABLE ruled_date (
+        photo TEXT PRIMARY KEY,
+        value TEXT NOT NULL,
+        source TEXT NOT NULL
+    ) WITHOUT ROWID;
+    CREATE TABLE ruled_state (state TEXT NOT NULL)
+    """,
 )
 
 
@@ -515,13 +542,16 @@ def attach(snapshot: sqlite3.Connection, folder: Path) -> None:
     snapshot.execute(
         """CREATE TEMP VIEW dated AS
         SELECT coalesce(photo_area.area, timeline.area) AS area,
-            coalesce(taken.value, taken_at) AS taken_at, id, sha256, media, color, width,
-            height, coalesce(photo_place.town, near_place.town, place) AS place, folders, camera,
-            CASE WHEN taken.value IS NULL THEN taken_source ELSE 'hand' END AS taken_source,
+            coalesce(taken.value, ruled_date.value, taken_at) AS taken_at, id, sha256, media,
+            color, width, height, coalesce(photo_place.town, near_place.town, place) AS place,
+            folders, camera,
+            CASE WHEN taken.value IS NULL THEN coalesce(ruled_date.source, taken_source)
+                ELSE 'hand' END AS taken_source,
             duration, path, CASE WHEN photo_area.area IS NULL THEN album END AS album, live,
-            conflict AND taken.value IS NULL AS conflict,
+            conflict AND taken.value IS NULL AND ruled_date.value IS NULL AS conflict,
             estimated AND photo_place.town IS NULL AND near_place.town IS NULL AS estimated, artist
         FROM main.timeline LEFT JOIN log.taken ON taken.photo = timeline.id
+        LEFT JOIN log.ruled_date ON ruled_date.photo = timeline.id
         LEFT JOIN log.photo_place ON photo_place.photo = timeline.id
         LEFT JOIN log.photo_area ON photo_area.photo = timeline.id
         LEFT JOIN log.near_place ON near_place.photo = timeline.id
@@ -579,6 +609,7 @@ LOGS = (
     "reading_change",
     "caption_change",
     "sort_change",
+    "date_rule_change",
 )
 
 
@@ -598,6 +629,7 @@ def view_version(snapshot: sqlite3.Connection) -> int:
         """SELECT (SELECT coalesce(max(number), 0) FROM log.change
                 WHERE field IN ('trash', 'cover', 'split', 'distinct'))
             + (SELECT coalesce(max(number), 0) FROM log.taken_change)
+            + (SELECT coalesce(max(number), 0) FROM log.date_rule_change)
             + (SELECT coalesce(max(number), 0) FROM log.area_change)
             + (SELECT coalesce(max(number), 0) FROM log.reading_change)
             + (SELECT coalesce(max(number), 0) FROM log.theme_change WHERE theme = 'meters')"""
