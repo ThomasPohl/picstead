@@ -7,6 +7,7 @@ here: the service only looks up fingerprints of photos the user may see.
 
 import os
 import re
+import shutil
 from collections.abc import Collection, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -64,6 +65,10 @@ class PreviewStore:
         """For a converted video. An empty file says that the conversion is impossible."""
         with self._new(sha256, _VIDEO) as draft:
             yield draft
+
+    def free_space(self) -> int:
+        self._folder.mkdir(parents=True, exist_ok=True)
+        return shutil.disk_usage(self._folder).free
 
     def has_video(self, sha256: str) -> bool:
         return self._path(sha256, _VIDEO).is_file()

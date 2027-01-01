@@ -33,6 +33,7 @@ from picstead.nightly import (
     videos,
 )
 from picstead.nightly.analyzer import Facts
+from picstead.nightly.handover import Handover
 from picstead.nightly.identity import Known, match
 from picstead.nightly.progress import progress
 from picstead.nightly.scan import Found, fingerprint, list_area
@@ -121,13 +122,22 @@ def _run(
     previews = PreviewStore(config.library_dir)
     state = "ok"
     report: dict[str, dict[str, int | str]] = {}
+    handed = Handover(config)
     with ImageWorker(config.image_timeout_seconds) as worker:
         for area in config.areas:
             counts: Counter[str] = Counter()
             started = time.monotonic()
             try:
                 _index_area(
-                    connection, config, area, worker, previews, counts, deadline, accept_missing
+                    connection,
+                    config,
+                    area,
+                    worker,
+                    previews,
+                    handed,
+                    counts,
+                    deadline,
+                    accept_missing,
                 )
                 if counts["waiting"] and state == "ok":
                     state = "partial"
@@ -164,10 +174,11 @@ def _run(
         log.info("Removed %s previews of deleted photos", removed)
     # After publishing, because this may take long and new photos should not wait for it.
     with ImageWorker(config.image_timeout_seconds) as worker:
-        metadata.read_all(connection, config, worker, deadline)
+        metadata.read_all(connection, config, worker, handed, deadline)
     if config.faces or config.contents:
         _use_models(connection, config, run_id, deadline)
-    if videos.available():
+    videos.take_over(connection, previews, handed)
+    if videos.available() and not (config.helper and config.helper.only):
         videos.convert_all(connection, config, previews, deadline)
     return state
 
@@ -195,6 +206,7 @@ def _index_area(
     area: Area,
     worker: ImageWorker,
     previews: PreviewStore,
+    handed: Handover,
     counts: Counter[str],
     deadline: float | None,
     accept_missing: bool,
@@ -228,7 +240,7 @@ def _index_area(
             out_of_time
             or uploading
             or not _read_file(
-                connection, area, item, worker, previews, config.image_timeout_seconds
+                connection, area, item, worker, previews, handed, config.image_timeout_seconds
             )
         ):
             undecided.add(item.path)
@@ -246,6 +258,7 @@ def _read_file(
     item: Found,
     worker: ImageWorker,
     previews: PreviewStore,
+    handed: Handover,
     timeout: float,
 ) -> bool:
     """Read one file and store what it says. False if it has to wait for the next run."""
@@ -253,6 +266,8 @@ def _read_file(
     try:
         sha256 = fingerprint(path)
         facts = _known_facts(connection, sha256, previews)
+        if facts is None and (bundle := handed.bundle(sha256)):
+            facts = worker.bundle(bundle)
         if facts is None:
             if item.media == "image":
                 facts = worker.analyze(path)

@@ -207,6 +207,57 @@ picstead run
 
 Fehlen die Abschnitte noch, sie aus `config.example.toml` übernehmen. Jede Suche dauert höchstens eine Stunde je Lauf, große Sammlungen brauchen mehrere Nächte. Mit `enabled = false` löscht der nächste Lauf alle Merkmale. Die vergebenen Namen bleiben und gelten wieder, wenn man die Suche erneut einschaltet.
 
+## Aufwendige Schritte auslagern
+
+Ein PC kann Vorschaubilder, Personen, Bildinhalte und Videos viel schneller berechnen als der Pi. Das lohnt sich vor allem beim ersten Einlesen. Der PC liest die Originale nur und legt fertige Ergebnisse in einen Übergabeordner auf dem Datenspeicher. Der nächste Lauf auf dem Pi prüft und übernimmt sie. Ist der PC aus, rechnet der Pi selbst.
+
+**Auf dem Datenspeicher** einen eigenen Ordner außerhalb der Fotos anlegen und zwei Konten: Der PC darf die Fotos lesen und nur in den Übergabeordner schreiben. Das Konto des Pi darf ihn nur lesen. Am besten nur gemeinsame Ordner freigeben, denn im Übergabeordner liegen Vorschaubilder und Merkmale von Gesichtern.
+
+**Auf dem PC** [uv](https://docs.astral.sh/uv/) und für Videos [FFmpeg](https://ffmpeg.org/) installieren, dieses Repository laden und eine Datei `helfer.toml` außerhalb davon anlegen. Hier ein Beispiel für Windows:
+
+```toml
+[storage]
+library = 'C:\Picstead\index'
+service = 'C:\Picstead\konten'
+
+[helper]
+folder = '\\nas.example.org\uebergabe'
+
+[faces]
+enabled = true
+minutes = 600
+
+[contents]
+enabled = true
+minutes = 600
+
+[[areas]]
+id = "gemeinsam"
+name = "Gemeinsam"
+path = '\\nas.example.org\fotos\gemeinsam'
+members = []
+```
+
+Im Ordner `backend` einmal die Modelle laden und dann den Helfer starten. Er macht beim nächsten Mal dort weiter, wo er aufgehört hat, und eignet sich deshalb auch für die Aufgabenplanung:
+
+```sh
+uv sync --no-default-groups --extra models
+uv run --no-sync picstead --config C:\Picstead\helfer.toml models
+uv run --no-sync picstead --config C:\Picstead\helfer.toml assist
+```
+
+**Auf dem Pi** den Übergabeordner verbinden und in der Konfiguration den Abschnitt `[helper]` einschalten:
+
+```sh
+sudo cp deploy/mnt-uebergabe.mount /etc/systemd/system/
+sudoedit /etc/systemd/system/mnt-uebergabe.mount
+sudoedit /etc/picstead/smb-credentials-uebergabe   # wie in Schritt 2, auch chmod 600
+sudoedit /etc/picstead/config.toml
+sudo systemctl daemon-reload
+```
+
+Mit `only = true` überlässt der Pi Personen, Bildinhalte und die Umwandlung alter Videos ganz dem PC. Auch dann braucht er einmal `picstead models`. Beide Geräte müssen dieselbe Version von Picstead haben. Nach einer Neuinstallation des Pi übergibt `picstead assist --again` alles noch einmal.
+
 ## KI-Programme anbinden (MCP)
 
 Programme wie Claude können damit Bilder suchen und Angaben wie Datum, Ort, Album und Schlagwörter lesen. Ändern können sie nichts. Bilder, Koordinaten, Dateinamen und Namen von Personen gibt die Schnittstelle nicht heraus. Was sie liefert, geht an den Anbieter des Programms.
@@ -283,6 +334,7 @@ sudo systemctl start picstead
 | Kopie der Handangaben | lesen und schreiben | nur lesen, wenn die Rechte es erlauben |
 | Index und Vorschaubilder | nur lesen | lesen und schreiben |
 | Konten, Anmeldungen und Änderungsprotokoll | lesen und schreiben | kein Zugriff |
+| Ergebnisse eines anderen Rechners | nicht nötig | nur lesen |
 | Speicherorte aus der App | lesen und schreiben | nur lesen |
 | Passwort der Freigabe | kein Zugriff | kein Zugriff |
 | Netz | nur auf dem Pi selbst | keines |

@@ -51,6 +51,13 @@ minutes = 60
 enabled = false
 minutes = 60
 
+# Ein anderer Rechner kann Vorschaubilder, Personen, Bildinhalte und Videos vorab erledigen und
+# legt die Ergebnisse in diesen Ordner, siehe docs/raspberry-pi.md.
+# [helper]
+# folder = "/mnt/uebergabe"
+# Personen, Bildinhalte und alte Videos ganz dem anderen Rechner überlassen
+# only = false
+
 # Zugang für KI-Programme wie Claude (MCP). Sie lesen nur Angaben zu den Bildern, und jede Person
 # legt ihre Zugänge selbst auf der Seite "Konto" an. Nur Geräte aus dem Heimnetz kommen heran.
 [mcp]

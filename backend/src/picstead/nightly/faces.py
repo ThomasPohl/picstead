@@ -20,6 +20,7 @@ from PIL import Image
 
 from picstead.config import Config, Faces
 from picstead.database import open_database, transaction
+from picstead.nightly.handover import FaceRow, Handover
 from picstead.nightly.models import Model, ModelError, find, fingerprint, need_libraries
 from picstead.nightly.progress import progress
 from picstead.previews import PreviewStore
@@ -121,7 +122,8 @@ def update(
         if deadline is not None:
             end = min(end, deadline)
         with closing(open_database(config.library_dir / DATABASE, _MIGRATIONS)) as store:
-            find_all(connection, store, previews, name, start, end)
+            only = config.helper is not None and config.helper.only
+            find_all(connection, store, previews, name, start, end, Handover(config), only)
             group(connection, store, same)
     except ModelError as error:
         log.error("No faces: %s", error)
@@ -145,6 +147,8 @@ def find_all(
     model: str,
     start: Callable[[], Finder],
     end: float,
+    handed: Handover,
+    only_helper: bool = False,
 ) -> None:
     """Search all new photos, the newest first."""
     known = store.execute("SELECT name FROM model").fetchone()
@@ -166,7 +170,15 @@ def find_all(
             "DELETE FROM scan WHERE sha256 = ?", [(old,) for old in done - set(contents)]
         )
     waiting = [sha256 for sha256 in contents if sha256 not in done]
-    if not waiting:
+    ready: set[str] = set()
+    for sha256 in waiting:
+        if time.monotonic() >= end:
+            break
+        result = handed.faces(sha256, model)
+        if result is not None and _save(store, [(sha256, result)]):
+            ready.add(sha256)
+    waiting = [sha256 for sha256 in waiting if sha256 not in ready]
+    if not waiting or only_helper:
         return
     finder = start()
     progress.step("faces", len(waiting))
@@ -180,26 +192,44 @@ def find_all(
             for sha256 in waiting[first : first + _BATCH]
             if (preview := previews.preview(sha256))
         ]
-        with transaction(store):
-            store.executemany("INSERT INTO scan VALUES (?)", [(sha256,) for sha256, _ in found])
-            store.executemany(
-                """INSERT INTO face (sha256, x, y, width, height, size, score, features)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-                [(sha256, *face) for sha256, faces in found for face in faces],
-            )
+        _save(store, found)
 
 
-def _faces(finder: Finder, preview: bytes) -> list[tuple[Any, ...]]:
+def _save(store: sqlite3.Connection, found: list[tuple[str, list[FaceRow]]]) -> bool:
+    """False if the features do not fit to the others. Then nothing is stored."""
+    known = store.execute("SELECT length(features) AS size FROM face LIMIT 1").fetchone()
+    sizes = {len(face[-1]) for _, faces in found for face in faces}
+    if known:
+        sizes.add(known["size"])
+    if len(sizes) > 1:
+        log.warning("Some features of faces have another size")
+        return False
+    with transaction(store):
+        store.executemany("INSERT INTO scan VALUES (?)", [(sha256,) for sha256, _ in found])
+        store.executemany(
+            """INSERT INTO face (sha256, x, y, width, height, size, score, features)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            [(sha256, *face) for sha256, faces in found for face in faces],
+        )
+    return True
+
+
+def _faces(finder: Finder, preview: bytes) -> list[FaceRow]:
     with Image.open(io.BytesIO(preview)) as image:
         return [
             (
-                *(round(value * UNIT) for value in face.box),
+                *_whole(face.box),
                 face.size,
                 face.score,
                 face.features.astype("<f4").tobytes(),
             )
             for face in finder.find(image, _MIN_SIZE)
         ]
+
+
+def _whole(box: tuple[float, float, float, float]) -> tuple[int, int, int, int]:
+    x, y, width, height = (round(value * UNIT) for value in box)
+    return x, y, width, height
 
 
 def group(connection: sqlite3.Connection, store: sqlite3.Connection, same: float) -> None:

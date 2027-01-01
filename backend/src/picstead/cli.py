@@ -1,10 +1,11 @@
-"""Command line: `picstead serve`, `run`, `models`, `user`, `restore` and `testdata`."""
+"""Command line: `picstead serve`, `run`, `assist`, `models`, `user`, `restore` and `testdata`."""
 
 import argparse
 import getpass
 import logging
 import os
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 from picstead.config import ConfigError, load_config, normalize_user
@@ -23,6 +24,10 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument(
         "--accept-missing", action="store_true", help="continue although many photos are gone"
     )
+
+    assist = commands.add_parser("assist", help="do heavy work in advance for another device")
+    assist.add_argument("--max-minutes", type=float, help="stop reading new files after this time")
+    assist.add_argument("--again", action="store_true", help="hand over all results once more")
 
     commands.add_parser("models", help="download the models for people and contents")
 
@@ -57,6 +62,8 @@ def main(arguments: list[str] | None = None) -> int:
                 return _serve(options)
             case "run":
                 return _run(options)
+            case "assist":
+                return _assist(options)
             case "models":
                 return _models(options)
             case "user":
@@ -97,6 +104,28 @@ def _run(options: argparse.Namespace) -> int:
     except RunError as error:
         return _fail(error)
     return 1 if state == "failed" else 0
+
+
+def _assist(options: argparse.Namespace) -> int:
+    from picstead.nightly.handover import hand_over
+    from picstead.nightly.run import RunError, run
+
+    config = load_config(options.config)
+    if not config.helper:
+        return _fail("First set folder in [helper] of the configuration")
+    if config.helper.only:
+        return _fail("helper.only is for the other device, not for this one")
+    if not config.helper.folder.is_dir():
+        return _fail(f"{config.helper.folder} is not available")
+    try:
+        # Photos may come and go here. Only the other device needs to be careful about that.
+        alone = replace(config, helper=None)
+        run(alone, max_minutes=options.max_minutes, accept_missing=True)
+        new = hand_over(config, again=options.again)
+    except (RunError, OSError) as error:
+        return _fail(error)
+    print(f"Handed over the results for {new} files.")
+    return 0
 
 
 def _models(options: argparse.Namespace) -> int:

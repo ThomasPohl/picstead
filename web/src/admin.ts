@@ -47,6 +47,7 @@ const STEPS: Record<string, string> = {
   faces: "Sucht Gesichter",
   contents: "Erkennt Bildinhalte",
   videos: "Wandelt Videos um",
+  "hand-over": "Übergibt Ergebnisse",
 };
 
 export function progressText(running: NonNullable<RunState["running"]>): string {

@@ -54,6 +54,15 @@ class Faces:
     bgr: bool = False
 
 
+@dataclass(frozen=True)
+class Helper:
+    """Another computer does a part of the work, see nightly/handover.py."""
+
+    folder: Path
+    # Searching for people and contents and converting videos is left to it alone.
+    only: bool = False
+
+
 # Home networks. Addresses from the internet are never in them.
 _HOME = (
     "127.0.0.0/8",
@@ -101,6 +110,7 @@ class Config:
     faces: Faces | None = None
     contents: Contents | None = None
     mcp: Mcp | None = None
+    helper: Helper | None = None
     # Where the service keeps the areas that were set up in the web app, see areas.py
     settings_dir: Path | None = None
     # The app may only choose folders in these.
@@ -109,7 +119,9 @@ class Config:
     run_on_request: bool = False
 
     def own_folders(self) -> list[Path]:
-        folders = (self.library_dir, self.service_dir, self.log_copy_dir, self.settings_dir)
+        folders = [self.library_dir, self.service_dir, self.log_copy_dir, self.settings_dir]
+        if self.helper:
+            folders.append(self.helper.folder)
         return [folder for folder in folders if folder]
 
 
@@ -160,6 +172,7 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
     faces = _Table("faces", root.take("faces", dict, {}))
     contents = _Table("contents", root.take("contents", dict, {}))
     mcp = _Table("mcp", root.take("mcp", dict, {}))
+    helper = _Table("helper", root.take("helper", dict, {}))
     area_tables = root.take("areas", list, [])
     root.done()
 
@@ -186,12 +199,13 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
         faces=_parse_faces(faces, path),
         contents=_parse_contents(contents),
         mcp=_parse_mcp(mcp),
+        helper=_parse_helper(helper, path),
         settings_dir=path(settings) if settings else None,
         photo_roots=tuple(path(folder) for folder in roots),
         run_on_request=run.take("on_request", bool, False),
         areas=tuple(_parse_area(_Table("areas", item), path) for item in area_tables),
     )
-    for table in (storage, server, run, faces, contents, mcp):
+    for table in (storage, server, run, faces, contents, mcp, helper):
         table.done()
     _check(config)
     return config
@@ -235,6 +249,14 @@ def _parse_mcp(table: _Table) -> Mcp | None:
         raise ConfigError(f"mcp.networks: {error}") from error
 
 
+def _parse_helper(table: _Table, path: Any) -> Helper | None:
+    folder = table.take("folder", str, "")
+    only = table.take("only", bool, False)
+    if only and not folder:
+        raise ConfigError("helper.only needs helper.folder")
+    return Helper(path(folder), only) if folder else None
+
+
 def _parse_area(table: _Table, path: Any) -> Area:
     members = table.take("members", list)
     if not all(isinstance(member, str) for member in members):
@@ -266,6 +288,8 @@ def _check(config: Config) -> None:
         folders.append(("storage.log_copy", config.log_copy_dir.resolve()))
     if config.settings_dir:
         folders.append(("storage.settings", config.settings_dir.resolve()))
+    if config.helper:
+        folders.append(("helper.folder", config.helper.folder.resolve()))
     if config.run_on_request and not config.settings_dir:
         raise ConfigError("run.on_request needs storage.settings")
     for index, (name, folder) in enumerate(folders):

@@ -14,6 +14,7 @@ from picstead.config import Config
 from picstead.database import transaction
 from picstead.metadata import DATABASE, SCHEMA, VERSION
 from picstead.nightly import videos
+from picstead.nightly.handover import Handover
 from picstead.nightly.progress import progress
 from picstead.nightly.worker import ImageWorker
 
@@ -25,7 +26,11 @@ _MOST_SECONDS = 60 * 60
 
 
 def read_all(
-    connection: sqlite3.Connection, config: Config, worker: ImageWorker, deadline: float | None
+    connection: sqlite3.Connection,
+    config: Config,
+    worker: ImageWorker,
+    handed: Handover,
+    deadline: float | None,
 ) -> None:
     """Read what is new. Contents that no file has anymore are forgotten."""
     end = time.monotonic() + _MOST_SECONDS
@@ -59,6 +64,11 @@ def read_all(
                 log.info("All metadata of %s files is still unknown", len(wanted) - done)
                 break
             if row["area"] in unreachable:
+                continue
+            if (found := handed.metadata(row["sha256"], VERSION)) is not None:
+                batch.append((row["sha256"], VERSION, json.dumps(found, ensure_ascii=False)))
+                if len(batch) >= _BATCH:
+                    _save(store, batch)
                 continue
             path = folders[row["area"]] / row["path"]
             try:

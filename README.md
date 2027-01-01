@@ -38,6 +38,7 @@ Der Dienst ist nur auf dem eigenen Gerät erreichbar. Für andere Geräte im Hei
 | --- | --- |
 | `picstead run` | Alle Bereiche einmal einlesen. Mit `--max-minutes 120` hört der Lauf rechtzeitig auf und macht beim nächsten Mal weiter. |
 | `picstead serve` | Den Dienst starten |
+| `picstead assist` | Auf einem schnelleren Rechner die aufwendigen Schritte vorab erledigen, siehe [Anleitung](docs/raspberry-pi.md#aufwendige-schritte-auslagern) |
 | `picstead models` | Die Modelle für die Suche nach Personen und Bildinhalten laden, siehe [Anleitung](docs/raspberry-pi.md#personen-und-bildinhalte-finden) |
 | `picstead user add NAME` | Konto anlegen, ebenso `list`, `password`, `remove` und `admin`, das die Verwaltung in der App erlaubt |
 | `picstead testdata ORDNER` | Künstliche Testbilder erzeugen |

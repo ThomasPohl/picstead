@@ -18,6 +18,7 @@ from typing import Any
 
 from picstead.config import Config
 from picstead.nightly.analyzer import Facts, clean_text
+from picstead.nightly.handover import Handover
 from picstead.nightly.progress import progress
 from picstead.nightly.worker import ImageWorker
 from picstead.previews import PreviewStore
@@ -64,6 +65,32 @@ def analyze(path: Path, worker: ImageWorker, timeout: float) -> Facts:
     facts.width, facts.height = drawn.width, drawn.height
     facts.images, facts.color, facts.error = drawn.images, drawn.color, drawn.error
     return facts
+
+
+def take_over(connection: sqlite3.Connection, previews: PreviewStore, handed: Handover) -> None:
+    """Videos that the helper converted"""
+    rows = connection.execute("SELECT DISTINCT sha256 FROM file WHERE playable = 0").fetchall()
+    for sha256 in (row["sha256"] for row in rows):
+        video = None if previews.video(sha256) else handed.video(sha256)
+        if video is None:
+            continue
+        try:
+            size = video.stat().st_size
+            if previews.free_space() < size + _FREE_SPACE:
+                log.warning("Not enough space for the videos of the helper")
+                return
+            with video.open("rb") as file, previews.new_video(sha256) as target:
+                start = file.read(12)
+                if start[4:8] != b"ftyp":
+                    log.warning("Video %s of the helper is not usable", sha256[:12])
+                    continue
+                with target.open("wb") as copy:
+                    copy.write(start)
+                    shutil.copyfileobj(file, copy, 1 << 20)
+                if target.stat().st_size != size:
+                    target.unlink()  # still being written
+        except OSError as error:
+            log.warning("Cannot take over a video: %s", error.strerror)
 
 
 def convert_all(

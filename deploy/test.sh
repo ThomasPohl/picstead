@@ -69,7 +69,7 @@ send() {
 	curl -sS --fail -b "$cookies" -H 'X-Picstead: 1' -H 'Content-Type: application/json' \
 		-d "$2" "$server/api/admin/$1"
 }
-sudo cp -r /mnt/fotos/gemeinsam /mnt/fotos/zweitkopie
+sudo cp -a /mnt/fotos/gemeinsam /mnt/fotos/zweitkopie
 sudo chown -R picstead-run:picstead /mnt/fotos/zweitkopie
 sudo systemctl start picstead-run.path
 send unlock '{"password":"test-passwort"}'

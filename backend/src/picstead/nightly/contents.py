@@ -23,6 +23,7 @@ from PIL import Image
 
 from picstead.config import Config
 from picstead.database import open_database, transaction
+from picstead.nightly.handover import Handover
 from picstead.nightly.models import Model, ModelError, find, need_libraries
 from picstead.nightly.progress import progress
 from picstead.previews import PreviewStore
@@ -42,6 +43,8 @@ MODEL = Model(
     "clip_vit_b_32_laion2b_visual.onnx",
 )
 _BATCH = 8
+# Size of the features of one picture: 512 numbers of 16 bits
+_BYTES = 1024
 _AT_ONCE = 5000
 _MOST_WORDS = 6
 # Tried with 4,000 photos of the COCO dataset: 84 % of the words are right, and 66 % of
@@ -80,7 +83,8 @@ def update(
         if deadline is not None:
             end = min(end, deadline)
         with closing(open_database(config.library_dir / DATABASE, _MIGRATIONS)) as store:
-            describe_all(connection, store, previews, name, start, end)
+            only = config.helper is not None and config.helper.only
+            describe_all(connection, store, previews, name, start, end, Handover(config), only)
             label(connection, store)
     except ModelError as error:
         log.error("No contents: %s", error)
@@ -113,6 +117,8 @@ def describe_all(
     model: str,
     start: Callable[[], Describer],
     end: float,
+    handed: Handover,
+    only_helper: bool = False,
 ) -> None:
     """Describe all new photos, the newest first."""
     known = store.execute("SELECT name FROM model").fetchone()
@@ -134,7 +140,16 @@ def describe_all(
             "DELETE FROM scan WHERE sha256 = ?", [(old,) for old in done - set(contents)]
         )
     waiting = [sha256 for sha256 in contents if sha256 not in done]
-    if not waiting:
+    ready: dict[str, bytes] = {}
+    for sha256 in waiting:
+        if time.monotonic() >= end:
+            break
+        if result := handed.contents(sha256, model, _BYTES):
+            ready[sha256] = result
+    with transaction(store):
+        store.executemany("INSERT INTO scan (sha256, features) VALUES (?, ?)", ready.items())
+    waiting = [sha256 for sha256 in waiting if sha256 not in ready]
+    if not waiting or only_helper:
         return
     describer = start()
     progress.step("contents", len(waiting))

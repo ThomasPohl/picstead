@@ -116,6 +116,15 @@ Die Routen stehen in `service/admin.py`, die Seite in `web/src/admin-page.tsx`.
 - **Stand und Protokoll** schreibt der Lauf nach `progress.json` und `run-log.jsonl`, siehe `run_status.py`. Ob er noch lebt, zeigt seine Sperre. Jede Meldung trägt die Bereiche, deren Pfade sie nennt. Wer nicht dazugehört, sieht nur, dass es eine Meldung gab.
 - **„Jetzt einlesen“** ändert nur die Datei `settings/run-request`. Den Lauf startet systemd über `picstead-run.path`, mit denselben Grenzen wie nachts.
 
+## Hilfe durch einen anderen Rechner
+
+`picstead assist` macht auf einem schnelleren Rechner einen eigenen vollständigen Lauf mit eigenem Index. Danach legt es je Inhalt eine Datei in den Übergabeordner, siehe `nightly/handover.py`: Angaben, Vorschaubilder, Merkmale von Gesichtern und Bildinhalten, Metadaten und umgewandelte Videos.
+
+- **Der Lauf auf dem Gerät bleibt zuständig.** Er liest jedes Original weiterhin selbst und bildet den Fingerabdruck. Nur unter genau diesem Fingerabdruck sucht er ein Ergebnis. Fehlt es, rechnet er selbst.
+- **Ergebnisse sind fremde Eingaben.** Bilder öffnet der getrennte Bildprozess, und nur als JPEG in der erwarteten Größe. Zahlen, Datumsangaben und Merkmale müssen plausibel sein. Sonst verwirft der Lauf die Datei und rechnet selbst.
+- **Version und Modell müssen übereinstimmen.** Nach einem Update auf nur einem der Geräte bleiben die Ergebnisse liegen.
+- Der Übergabeordner ist für den Lauf schreibgeschützt. Der andere Rechner räumt seine Dateien nach 30 Tagen auf.
+
 ## Schnittstelle für KI-Programme
 
 `/mcp` spricht das [Model Context Protocol](https://modelcontextprotocol.io/specification/2026-07-28) in der Fassung vom 28. Juli 2026 und in den älteren ab März 2025. Das Protokoll steht in `service/mcp.py`, die vier Abfragen in `service/mcp_tools.py`.

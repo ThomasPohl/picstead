@@ -1,0 +1,12 @@
+# Beispiel für den Ordner, in den ein anderer Rechner fertige Ergebnisse legt. Anpassen und als
+# /etc/systemd/system/mnt-uebergabe.mount ablegen. Der Dateiname muss zum Pfad passen.
+[Unit]
+Description=Picstead: Ergebnisse eines anderen Rechners
+
+[Mount]
+What=//nas.example.org/uebergabe
+Where=/mnt/uebergabe
+Type=cifs
+# Nur lesen. Hier reicht ein Konto, das auch auf dem Datenspeicher nur lesen darf.
+Options=ro,soft,echo_interval=10,nosuid,nodev,noexec,credentials=/etc/picstead/smb-credentials-uebergabe,uid=picstead-run,gid=picstead,file_mode=0440,dir_mode=0550
+TimeoutSec=60
