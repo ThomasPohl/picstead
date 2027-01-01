@@ -1995,6 +1995,7 @@ a.account {
 .task h2 {
   margin: 0;
   font-size: 18px;
+  overflow-wrap: anywhere;
 }
 
 .task .covers {
@@ -2014,6 +2015,22 @@ a.primary {
   width: 100%;
   background: var(--accent);
   color: var(--on-accent);
+}
+
+.dates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.dates button {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  height: auto;
+  padding: 10px 16px;
+  text-align: left;
 }
 
 .sorting .check {

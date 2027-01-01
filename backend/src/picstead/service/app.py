@@ -32,6 +32,7 @@ from picstead.service import (
     area_changes,
     captions,
     changes,
+    date_rules,
     duplicates,
     highlights,
     locations,
@@ -257,6 +258,22 @@ class SortRequest(BaseModel):
 
 class SortUndo(BaseModel):
     id: str = Field(pattern=r"^[0-9a-f]{32}$")
+
+
+class DateRule(BaseModel):
+    """In this area, one source of a date counts more than another one."""
+
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    area: str = Field(max_length=50)
+    prefer: date_rules.Source
+    over: date_rules.Source
+    active: bool
+
+    @model_validator(mode="after")
+    def complete(self) -> Self:
+        if self.prefer == self.over:
+            raise ValueError("Two different sources are needed")
+        return self
 
 
 class AreaChange(BaseModel):
@@ -555,6 +572,7 @@ def create_app(config: Config) -> FastAPI:
             if snapshot is not None:
                 changes.attach(snapshot, config.service_dir)
                 nearby.update(snapshot, config.service_dir)
+                date_rules.update(snapshot, config.service_dir)
             yield snapshot
 
     Library = Annotated[sqlite3.Connection | None, Depends(library)]
@@ -1028,6 +1046,7 @@ def create_app(config: Config) -> FastAPI:
                 "versions": duplicates.versions(snapshot, ids),
                 "trash": duplicates.trash(snapshot, ids),
                 "review": review.counts(snapshot, ids),
+                "dates": date_rules.count(snapshot, ids),
             }
 
         return {
@@ -1456,6 +1475,28 @@ def create_app(config: Config) -> FastAPI:
                 log, id=body.id, user=current.user, photos=photos, value=body.value
             )
         return {"changed": changed}
+
+    @app.get("/api/dates/conflicts")
+    def date_conflicts(current: SignedIn, snapshot: Library) -> dict[str, Any]:
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        ids = area_ids(current)
+        return {
+            "run": current_state(snapshot),
+            **known_answers.get(
+                ("dates", *ids), full_state(snapshot), lambda: date_rules.find(snapshot, ids)
+            ),
+        }
+
+    @app.post("/api/dates/rules", status_code=204)
+    def change_date_rule(
+        body: DateRule,
+        current: SignedIn,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> None:
+        if body.area not in area_ids(current):
+            raise HTTPException(404, "Unknown area")
+        date_rules.set_rule(log, user=current.user, **body.model_dump())
 
     @app.post("/api/albums/{album}", status_code=204)
     def change_album(

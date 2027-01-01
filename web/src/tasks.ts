@@ -1,5 +1,6 @@
 import type { Cleanup } from "./api";
 import { CLEANUP } from "./cleanup";
+import { DATE_CONFLICTS } from "./date-conflicts";
 import { count } from "./format";
 import { reviewAddress } from "./review-page";
 
@@ -16,7 +17,7 @@ export interface Task {
 const PREVIEWS = 4;
 
 /** What waits for a decision. New kinds of decisions only need an entry here. */
-export function tasksIn({ duplicates, versions, review }: Cleanup): Task[] {
+export function tasksIn({ duplicates, versions, review, dates }: Cleanup): Task[] {
   const tasks: Task[] = [];
   if (duplicates.total + versions.total) {
     const parts = [
@@ -31,6 +32,15 @@ export function tasksIn({ duplicates, versions, review }: Cleanup): Task[] {
       photos: [...duplicates.groups, ...versions.groups]
         .flatMap(([first]) => first?.id ?? [])
         .slice(0, PREVIEWS),
+    });
+  }
+  if (dates) {
+    tasks.push({
+      title: "Widersprüchliches Datum",
+      detail: `Bei ${count(dates, "Aufnahme", "Aufnahmen")} passen Kamera, Dateiname oder Ordner nicht zusammen`,
+      action: "Klären",
+      address: DATE_CONFLICTS,
+      photos: [],
     });
   }
   if (review.blurry) {

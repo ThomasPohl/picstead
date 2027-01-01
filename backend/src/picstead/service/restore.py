@@ -134,6 +134,8 @@ def _renumber(log: sqlite3.Connection, snapshot: sqlite3.Connection) -> tuple[in
         # Made anew with the new numbers
         log.execute("DELETE FROM near_place")
         log.execute("DELETE FROM near_state")
+        log.execute("DELETE FROM ruled_date")
+        log.execute("DELETE FROM ruled_state")
     return len(entries) - len(lost) + len(found), len(lost) - len(found)
 
 
