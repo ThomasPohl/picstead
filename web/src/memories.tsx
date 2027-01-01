@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { ApiError, api } from "./api";
 import { useEdits } from "./edits-hook";
-import { yearsAgo } from "./format";
+import { localDate, yearsAgo } from "./format";
 import { unpack } from "./library";
 import { EMPTY, searchAddress } from "./search";
 
@@ -16,13 +16,6 @@ interface Loaded {
   /** Such as "2027-08-03" */
   today: string;
   list: Memory[];
-}
-
-/** The date where the device is, not in Greenwich */
-function localDate(): string {
-  const now = new Date();
-  const parts = [now.getMonth() + 1, now.getDate()].map((part) => String(part).padStart(2, "0"));
-  return [now.getFullYear(), ...parts].join("-");
 }
 
 /** Lives in the home page, so that the strip is there at once when someone returns. */

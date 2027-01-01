@@ -37,6 +37,7 @@ from picstead.service import (
     tags,
     taken,
     timeline,
+    trips,
 )
 from picstead.service.accounts import Session
 from picstead.service.admin import clean_name
@@ -230,6 +231,12 @@ class CameraChange(BaseModel):
         return self
 
 
+class TripAnswer(BaseModel):
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    # False takes it back.
+    refused: bool
+
+
 class DateChange(BaseModel):
     """Exactly one of the four ways to change the date of photos."""
 
@@ -416,6 +423,7 @@ def create_app(config: Config) -> FastAPI:
         return f"{run}-{changes.view_version(snapshot)}" + (f"-{areas}" if areas else "")
 
     faces = people.Cache()
+    known_trips = trips.Cache()
     newest_stacks: tuple[str, stacks.Stacks] = ("", stacks.Stacks())
 
     def current_stacks(snapshot: sqlite3.Connection) -> stacks.Stacks:
@@ -496,6 +504,40 @@ def create_app(config: Config) -> FastAPI:
             "run": current_state(snapshot),
             "years": memories.find(snapshot, area_ids(current), today),
         }
+
+    def own_trips(current: Session, snapshot: sqlite3.Connection) -> list[trips.Trip]:
+        return known_trips.get(snapshot, current_state(snapshot), area_ids(current))
+
+    def own_trip(number: str, current: Session, snapshot: sqlite3.Connection | None) -> trips.Trip:
+        found = own_trips(current, snapshot) if snapshot else []
+        trip = next((trip for trip in found if trip.id == number), None)
+        if trip is None:
+            raise HTTPException(404, "Unknown trip")
+        return trip
+
+    @app.get("/api/trips")
+    def suggested_trips(today: date, current: SignedIn, snapshot: Library) -> dict[str, Any]:
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        return {
+            "run": current_state(snapshot),
+            "trips": trips.suggested(snapshot, own_trips(current, snapshot), today),
+        }
+
+    @app.get("/api/trips/{number}")
+    def trip_photos(number: str, current: SignedIn, snapshot: Library) -> list[str]:
+        return list(own_trip(number, current, snapshot).photos)
+
+    @app.post("/api/trips/{number}", status_code=204)
+    def answer_trip(
+        number: str,
+        body: TripAnswer,
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> None:
+        trip = own_trip(number, current, snapshot)
+        trips.refuse(log, id=body.id, user=current.user, trip=trip, value=body.refused)
 
     @app.get("/api/positions")
     def positions(current: SignedIn, snapshot: Library) -> dict[str, Any]:

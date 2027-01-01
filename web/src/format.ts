@@ -75,6 +75,13 @@ export function dateTime(iso: string): string {
   return new Date(iso).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
 }
 
+/** Today where the device is, not in Greenwich */
+export function localDate(): string {
+  const now = new Date();
+  const parts = [now.getMonth() + 1, now.getDate()].map((part) => String(part).padStart(2, "0"));
+  return [now.getFullYear(), ...parts].join("-");
+}
+
 export function runSummary(run: Overview["run"]): string {
   if (!run) return "Noch kein Index. Die Bilder erscheinen nach dem nächsten Lauf.";
   const when = dateTime(run.finished_at);

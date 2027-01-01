@@ -155,6 +155,16 @@ Alben entstehen aus Ordnern, siehe `picstead/albums.py`. Aus `20270802_Urlaub_Ha
 - **Eigene Alben** stehen in `changes.db`: `album_change` ist das Protokoll, `own_album` und `own_album_photo` folgen daraus. Ein eigenes Album gehört zu dem Bereich seiner Bilder. Alle, die den Bereich sehen, können es ändern. Dateien bleiben, wo sie sind.
 - `/api/changes/many` ändert bis zu 500 ausgewählte Bilder auf einmal, entweder alle oder keines. Weil jemand die Bilder ausgewählt hat, darf dabei auch die letzte Kopie in den Papierkorb. Bei einem Stapel in der Zeitachse schickt die App für Album und Papierkorb alle seine Bilder.
 
+## Reisen
+
+`/api/trips` schlägt Alben für Reisen vor, auch für solche mit mehreren Orten, siehe `service/trips.py`.
+
+- **Zuhause** sind je Jahr die Gegenden mit Bildern aus den meisten Wochen, dazu weitere mit mindestens acht Wochen, etwa bei den Großeltern. Ein Umzug stört deshalb nicht. Ohne mindestens vier Wochen mit Ortsangabe gibt es keine Vorschläge.
+- **Eine Reise** beginnt mit dem ersten Bild weiter als 60 km entfernt und endet mit dem ersten wieder daheim oder nach zwei Tagen ohne Ortsangabe, auf weiten Reisen nach vier. Seetage beenden sie also nicht. Sie braucht zehn Bilder an mindestens zwei Tagen.
+- **Stationen** sind Orte mit mindestens drei Bildern. Orte im Umkreis von 15 km zählen als eine. Liegen mindestens drei weit auseinander und gibt es Bilder fernab jedes Ortes, schlägt die App „Kreuzfahrt“ als Namen vor. Das ist nur eine Vermutung.
+- **Gesendete Bilder** ohne Kamera und ohne Ort bleiben außen vor, ebenso Bilder von daheim.
+- Gibt es schon ein Album mit weitgehend denselben Bildern, erscheint kein Vorschlag. Eine Ablehnung gilt für alle im Bereich und steht in `changes.db`.
+
 ## Änderungen von Hand
 
 Favoriten, Drehungen und der Papierkorb stehen in `changes.db`, die nur der Dienst schreibt. Originale und Index bleiben unverändert.

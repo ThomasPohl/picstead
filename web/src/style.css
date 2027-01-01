@@ -1352,3 +1352,31 @@ progress {
   background: none;
   text-align: left;
 }
+
+/* Suggested trips */
+.trip {
+  margin: 8px 0 20px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+
+.trip p {
+  margin: 10px 0 0;
+}
+
+.covers {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 3px;
+  max-width: 480px;
+  overflow: hidden;
+  border-radius: 12px;
+}
+
+.covers span {
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: var(--soft);
+}

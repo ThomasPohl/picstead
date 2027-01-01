@@ -257,6 +257,25 @@ MIGRATIONS = (
         longitude REAL NOT NULL
     )
     """,
+    """
+    -- Trips that nobody wants as an album, see trips.py. The log, and what follows from it.
+    CREATE TABLE trip_change (
+        number INTEGER PRIMARY KEY AUTOINCREMENT,
+        id TEXT NOT NULL UNIQUE,
+        made_at TEXT NOT NULL,
+        user TEXT NOT NULL,
+        area TEXT NOT NULL,
+        first TEXT NOT NULL,
+        last TEXT NOT NULL,
+        refused INTEGER NOT NULL
+    );
+    CREATE TABLE refused_trip (
+        area TEXT NOT NULL,
+        first TEXT NOT NULL,
+        last TEXT NOT NULL,
+        PRIMARY KEY (area, first, last)
+    ) WITHOUT ROWID
+    """,
 )
 
 

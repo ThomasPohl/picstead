@@ -310,6 +310,19 @@ export interface Device {
   current: boolean;
 }
 
+/** A suggestion for an album, see backend/service/trips.py */
+export interface Trip {
+  id: string;
+  area: string;
+  /** Days such as "2027-07-01" */
+  first: string;
+  last: string;
+  kind: "cruise" | "tour" | "stay";
+  stops: [town: string, country: string][];
+  photos: number;
+  covers: string[];
+}
+
 export interface AreaSettings {
   name: string;
   path: string;
@@ -514,6 +527,13 @@ export const api = {
   /** Returns the number of changed photos. */
   changeDates: async (change: { id: string } & DateRequest): Promise<number> =>
     (await (await request("POST", "dates", { body: change })).json()).changed,
+  trips: async (today: string): Promise<{ run: string; trips: Trip[] }> =>
+    (await request("GET", `trips?today=${today}`)).json(),
+  tripPhotos: async (trip: string): Promise<string[]> =>
+    (await request("GET", `trips/${trip}`)).json(),
+  refuseTrip: async (trip: string, answer: { id: string; refused: boolean }): Promise<void> => {
+    await request("POST", `trips/${trip}`, { body: answer });
+  },
   changeAlbum: async (album: string, change: AlbumChange): Promise<void> => {
     await request("POST", `albums/${album}`, { body: change });
   },

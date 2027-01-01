@@ -1,0 +1,172 @@
+import { useCallback, useEffect, useState } from "preact/hooks";
+import { ApiError, type Trip, api } from "./api";
+import { randomId } from "./edits";
+import { useEdits } from "./edits-hook";
+import { count, errorText, localDate } from "./format";
+import { useNotify } from "./notify";
+import { EMPTY, searchAddress } from "./search";
+import { enumerate, period, tripName } from "./trip-names";
+import { useTiles } from "./tiles-hook";
+
+const FIRST = 2;
+const MOST_STOPS = 6;
+
+interface Props {
+  state: string | undefined;
+  areas: Map<string, string>;
+  onError: (error: unknown) => void;
+}
+
+/** Trips that could become albums. Above the albums, and nothing without suggestions. */
+export function Trips({ state, areas, onError }: Props) {
+  const edits = useEdits();
+  const notify = useNotify();
+  const [found, setFound] = useState<{ run: string; trips: Trip[] } | null>(null);
+  const [all, setAll] = useState(false);
+  const { collectionVersion } = edits;
+
+  const load = useCallback(
+    () =>
+      api.trips(localDate()).then(setFound, (error) => {
+        // The albums are more important, so other problems stay quiet.
+        if (error instanceof ApiError && error.status === 401) onError(error);
+      }),
+    [onError],
+  );
+  useEffect(() => {
+    if (state !== undefined) void load();
+  }, [state, collectionVersion, load]);
+
+  const trips = found?.trips ?? [];
+  const shown = all ? trips : trips.slice(0, FIRST);
+  const tiles = useTiles(
+    found?.run,
+    shown.flatMap(({ covers }) => covers),
+  );
+  if (!trips.length) return null;
+
+  async function save(trip: Trip, name: string) {
+    const album = randomId();
+    await edits.changeAlbum(album, "create", { name, photos: await api.tripPhotos(trip.id) });
+    notify({ text: `Album „${name}“ angelegt.`, undo: () => void undo(() => edits.changeAlbum(album, "delete")) });
+    location.hash = searchAddress({ ...EMPTY, album });
+  }
+
+  async function refuse(trip: Trip) {
+    await api.refuseTrip(trip.id, { id: randomId(), refused: true });
+    await load();
+    const back = async () => {
+      await api.refuseTrip(trip.id, { id: randomId(), refused: false });
+      await load();
+    };
+    notify({ text: "Diese Reise wird nicht mehr vorgeschlagen.", undo: () => void undo(back) });
+  }
+
+  async function undo(action: () => Promise<void>) {
+    try {
+      await action();
+    } catch (error) {
+      notify({ text: errorText(error) });
+    }
+  }
+
+  return (
+    <section class="trips">
+      <h2>Reisen erkannt</h2>
+      {shown.map((trip) => (
+        <Suggestion
+          key={trip.id}
+          trip={trip}
+          area={areas.size > 1 ? areas.get(trip.area) : undefined}
+          tiles={tiles}
+          onSave={(name) => save(trip, name)}
+          onRefuse={() => refuse(trip)}
+        />
+      ))}
+      {trips.length > shown.length && (
+        <p>
+          <button type="button" onClick={() => setAll(true)}>
+            {count(trips.length - shown.length, "weitere Reise", "weitere Reisen")} zeigen
+          </button>
+        </p>
+      )}
+    </section>
+  );
+}
+
+interface SuggestionProps {
+  trip: Trip;
+  area: string | undefined;
+  tiles: Map<string, string>;
+  onSave: (name: string) => Promise<void>;
+  onRefuse: () => Promise<void>;
+}
+
+function Suggestion({ trip, area, tiles, onSave, onRefuse }: SuggestionProps) {
+  const edits = useEdits();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const towns = trip.stops.map(([town]) => town);
+  const more = towns.length - MOST_STOPS;
+  const route =
+    more > 0 ? `${towns.slice(0, MOST_STOPS).join(", ")} und ${more} weitere` : enumerate(towns);
+
+  async function run(action: () => Promise<void>) {
+    setBusy(true);
+    setProblem("");
+    try {
+      await action();
+    } catch (error) {
+      setProblem(errorText(error));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form
+      class="trip"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const name = String(new FormData(event.currentTarget).get("name")).trim();
+        void run(() => onSave(name));
+      }}
+    >
+      <div class="covers">
+        {trip.covers.map((photo) => (
+          <span key={photo}>
+            {tiles.get(photo) && (
+              <img
+                src={tiles.get(photo)}
+                alt=""
+                style={{ transform: `rotate(${edits.get(photo).rotation}deg)` }}
+              />
+            )}
+          </span>
+        ))}
+      </div>
+      <p>
+        {period(trip.first, trip.last)}
+        <small class="dim">
+          {[route, count(trip.photos, "Aufnahme", "Aufnahmen"), area].filter(Boolean).join(" · ")}
+        </small>
+      </p>
+      <label>
+        Name des Albums
+        <input name="name" defaultValue={tripName(trip)} maxLength={100} autocomplete="off" required />
+      </label>
+      {problem && (
+        <p role="alert" class="warning">
+          {problem}
+        </p>
+      )}
+      <p class="actions">
+        <button type="submit" disabled={busy}>
+          Als Album speichern
+        </button>
+        <button type="button" disabled={busy} onClick={() => void run(onRefuse)}>
+          Nicht vorschlagen
+        </button>
+      </p>
+    </form>
+  );
+}
