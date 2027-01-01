@@ -1,6 +1,7 @@
 /** Dates as people enter them: in parts, of which only the year is needed. */
 
 import { UNDATED } from "./api";
+import { count } from "./format";
 
 export interface DateParts {
   year: string;
@@ -42,4 +43,29 @@ export function farApart(first: string, second: string, exact = false): boolean 
 /** Whether a source names the day itself. Folders may cover a whole journey. */
 export function isExact(source: string | null): boolean {
   return source !== null && ["hand", "exif", "video", "filename"].includes(source);
+}
+
+/** The minutes between two dates with a time. null if one of them is not complete. */
+export function minutesBetween(from: string, to: string): number | null {
+  const minute = (value: string) =>
+    /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(value) ? Date.parse(`${value.slice(0, 16)}:00Z`) / 60_000 : Number.NaN;
+  const difference = minute(to) - minute(from);
+  return Number.isNaN(difference) ? null : difference;
+}
+
+/** "1 Tag und 2 Stunden später" */
+export function shiftText(minutes: number): string {
+  const size = Math.abs(minutes);
+  const parts = (
+    [
+      [Math.floor(size / 1440), "Tag", "Tage"],
+      [Math.floor(size / 60) % 24, "Stunde", "Stunden"],
+      [size % 60, "Minute", "Minuten"],
+    ] as const
+  )
+    .filter(([amount]) => amount)
+    .map(([amount, one, many]) => count(amount, one, many));
+  const last = parts.pop();
+  const text = parts.length ? `${parts.join(", ")} und ${last}` : last;
+  return `${text} ${minutes > 0 ? "später" : "früher"}`;
 }

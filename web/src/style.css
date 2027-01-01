@@ -1612,3 +1612,7 @@ textarea {
 .gaps li .dim {
   white-space: nowrap;
 }
+
+dialog label + .choices {
+  margin-top: 12px;
+}

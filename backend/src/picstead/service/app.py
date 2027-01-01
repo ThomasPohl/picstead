@@ -321,12 +321,14 @@ class MeterChange(BaseModel):
 
 
 class DateChange(BaseModel):
-    """Exactly one of the four ways to change the date of photos."""
+    """Exactly one of the five ways to change the date of photos."""
 
     id: str = Field(pattern=r"^[0-9a-f]{32}$")
     photos: list[Annotated[str, Field(max_length=64)]] = Field([], max_length=MAX_PHOTOS)
     value: str | None = None
     source: Literal["exif", "video", "filename", "container", "folder", "file"] | None = None
+    # Later by this many minutes, or earlier if negative. 150 years are more than enough.
+    shift: int | None = Field(None, ge=-80_000_000, le=80_000_000)
     # The file decides again.
     reset: Literal[True] | None = None
     # Number of an earlier change. It names the photos.
@@ -339,7 +341,8 @@ class DateChange(BaseModel):
 
     @model_validator(mode="after")
     def complete(self) -> Self:
-        if sum(way is not None for way in (self.value, self.source, self.reset, self.undo)) != 1:
+        ways = (self.value, self.source, self.shift, self.reset, self.undo)
+        if sum(way is not None for way in ways) != 1:
             raise ValueError("Exactly one way is needed")
         if bool(self.photos) == bool(self.undo):
             raise ValueError("Photos do not fit to this change")
@@ -1196,6 +1199,10 @@ def create_app(config: Config) -> FastAPI:
         if body.source:
             changed = taken.use_source(
                 log, snapshot, id=body.id, user=current.user, photos=photos, source=body.source
+            )
+        elif body.shift is not None:
+            changed = taken.shift(
+                log, snapshot, id=body.id, user=current.user, photos=photos, minutes=body.shift
             )
         else:
             changed = taken.set_all(

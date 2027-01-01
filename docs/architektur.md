@@ -285,6 +285,7 @@ Auch das ist ausgeschaltet, bis `[meters]` es einschaltet. Es braucht `[contents
 - **Protokoll** ist `taken_change`, der aktuelle Stand steht in `taken`. Rückgängig nennt die Kennung der früheren Änderung, und jedes Bild bekommt zurück, was vorher galt.
 - **Die Sichten `dated` und `visible` setzen das Datum ein.** Deshalb gilt es sofort in Zeitachse, Suche, Alben und Rückblicken. Stapel und Live Photos bildet der nächtliche Lauf weiter aus den Angaben der Dateien.
 - Bilder mit gleichem Datum ohne Uhrzeit stehen in der Reihenfolge ihrer Dateinamen.
+- **Verschieben** ändert alle gewählten Aufnahmen um dieselbe Zeit, etwa wenn die Uhr der Kamera falsch ging. Aufnahmen ohne Uhrzeit bleiben, wie sie sind.
 
 ## Duplikate und Papierkorb
 
@@ -304,6 +305,10 @@ Auch das ist ausgeschaltet, bis `[meters]` es einschaltet. Es braucht `[contents
 - **Ergebnisse bleiben gespeichert** (`comparison`), damit der Lauf nur neue Bilder vergleicht, höchstens 10 Minuten pro Nacht.
 - **Vergleichen** zeigt zwei Fassungen nebeneinander (`compare.tsx`). Zoomen und Verschieben gelten für beide. Das geht auch mit zwei ausgewählten Bildern.
 - Die App schlägt vor, die Fassung mit den meisten Bildpunkten zu behalten. `distinct` hält fest, dass jemand auch die anderen behalten will.
+
+## Vergleich mit einem fremden Ordner
+
+`picstead compare`, siehe `nightly/import_preview.py`, sagt vor einem Import, welche Bilder neu, doppelt oder besser als im Bestand sind. Es nutzt dieselben Regeln wie die Suche nach anderen Fassungen, liest nur und speichert nichts.
 
 ## Aussortieren
 

@@ -209,7 +209,7 @@ export class Edits {
   /** Changes when photos were taken. If it fails, some of them may have changed. */
   async changeDates(
     photos: string[],
-    change: { value: string } | { source: TakenSource } | { reset: true },
+    change: { value: string } | { source: TakenSource } | { shift: number } | { reset: true },
   ): Promise<{ changed: number; undo: () => Promise<void> }> {
     const done: string[] = [];
     let changed = 0;

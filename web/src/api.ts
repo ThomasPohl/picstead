@@ -212,6 +212,8 @@ export type DateRequest =
   /** "2005-08-14T15:30:00" or less precise. "2005-00" is the year alone. */
   | { photos: string[]; value: string }
   | { photos: string[]; source: TakenSource }
+  /** Later by this many minutes. Photos without a time stay as they are. */
+  | { photos: string[]; shift: number }
   | { photos: string[]; reset: true }
   /** The number of an earlier request */
   | { undo: string };

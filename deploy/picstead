@@ -17,6 +17,11 @@ models)
 	exec sudo -u picstead-run sh -c 'umask 027; exec "$@"' sh /opt/picstead/venv/bin/picstead \
 		--config /etc/picstead/config.toml models
 	;;
+compare)
+	# Liest den Ordner und schreibt nichts. Die Tabelle landet dort, wohin der Aufruf sie lenkt.
+	exec sudo -u picstead-run /opt/picstead/venv/bin/picstead \
+		--config /etc/picstead/config.toml "$@"
+	;;
 run)
 	shift
 	if [ "$(systemctl is-active picstead-run.service)" = activating ]; then
@@ -35,6 +40,7 @@ run)
 	echo "Aufruf: picstead user list|add|password|remove|admin [NAME]" >&2
 	echo "        picstead restore DATEI" >&2
 	echo "        picstead models" >&2
+	echo "        picstead compare ORDNER [--csv]" >&2
 	echo "        picstead run [--max-minutes N] [--accept-missing]" >&2
 	exit 2
 	;;

@@ -12,6 +12,7 @@ import time
 from collections import defaultdict
 from functools import lru_cache
 from itertools import combinations
+from typing import Any
 
 from PIL import Image, ImageChops, ImageStat
 
@@ -24,9 +25,9 @@ log = logging.getLogger(__name__)
 _BATCH = 200
 # New photos should not wait for this. The rest follows in the next nights.
 _MOST_SECONDS = 10 * 60
-_MAX_BITS = 4  # of the 64 bits from stacks.py
+MAX_BITS = 4  # of the 64 bits from stacks.py
 # With four differing bits, at least two of these six parts are equal.
-_PARTS = ((0, 11), (11, 11), (22, 11), (33, 11), (44, 10), (54, 10))
+PARTS = ((0, 11), (11, 11), (22, 11), (33, 11), (44, 10), (54, 10))
 # Many photos with the same bits are mostly dark or empty ones.
 _MOST_ALIKE = 2000
 _MAX_SHAPE = 0.015  # relative difference of width / height
@@ -91,7 +92,7 @@ def _candidates(photos: list[sqlite3.Row]) -> set[tuple[int, int]]:
     """Pairs that are worth comparing, as positions in the list."""
     looks = [int(photo["look"], 16) for photo in photos]
     found: set[tuple[int, int]] = set()
-    for parts in combinations(_PARTS, 2):
+    for parts in combinations(PARTS, 2):
         mask = sum(((1 << size) - 1) << start for start, size in parts)
         alike: dict[tuple[str, int], list[int]] = defaultdict(list)
         for position, photo in enumerate(photos):
@@ -100,14 +101,15 @@ def _candidates(photos: list[sqlite3.Row]) -> set[tuple[int, int]]:
             if len(group) > _MOST_ALIKE:
                 continue
             for first, second in combinations(group, 2):
-                if (looks[first] ^ looks[second]).bit_count() <= _MAX_BITS and _may_match(
+                if (looks[first] ^ looks[second]).bit_count() <= MAX_BITS and may_match(
                     photos[first], photos[second]
                 ):
                     found.add((first, second))
     return found
 
 
-def _may_match(first: sqlite3.Row, second: sqlite3.Row) -> bool:
+def may_match(first: Any, second: Any) -> bool:
+    """Two rows or dictionaries with taken_at, width and height"""
     if first["taken_at"] and second["taken_at"] and first["taken_at"] != second["taken_at"]:
         return False
     one, other = (photo["width"] / photo["height"] for photo in (first, second))
@@ -138,7 +140,7 @@ def _compare(
     @lru_cache(maxsize=1000)
     def picture(sha256: str) -> Image.Image | None:
         tile = previews.tile(sha256)
-        return _small(tile) if tile else None
+        return shrink(tile) if tile else None
 
     waiting = sorted(pairs - known)
     progress.step("versions", len(waiting))
@@ -148,7 +150,7 @@ def _compare(
             log.info("%s pairs of similar photos are not compared yet", len(waiting) - start)
             return
         results = [
-            (first, second, _same(one, other))
+            (first, second, same_shrunk(one, other))
             for first, second in waiting[start : start + _BATCH]
             if (one := picture(first)) and (other := picture(second))
         ]
@@ -158,15 +160,15 @@ def _compare(
 
 def same_picture(first: bytes, second: bytes) -> bool:
     """Compares two tiles."""
-    return _same(_small(first), _small(second))
+    return same_shrunk(shrink(first), shrink(second))
 
 
-def _small(tile: bytes) -> Image.Image:
+def shrink(tile: bytes) -> Image.Image:
     with Image.open(io.BytesIO(tile)) as image:
         return image.convert("L").resize((_EDGE, _EDGE), Image.Resampling.BOX)
 
 
-def _same(first: Image.Image, second: Image.Image) -> bool:
+def same_shrunk(first: Image.Image, second: Image.Image) -> bool:
     if min(ImageStat.Stat(image).stddev[0] for image in (first, second)) < _MIN_CONTRAST:
         return False
     difference = ImageChops.difference(first, second).convert("F")

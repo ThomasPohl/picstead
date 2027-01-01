@@ -271,6 +271,26 @@ sudo systemctl daemon-reload
 
 Mit `only = true` überlässt der Pi Personen, Bildinhalte und die Umwandlung alter Videos ganz dem PC. Auch dann braucht er einmal `picstead models`. Beide Geräte müssen dieselbe Version von Picstead haben. Nach einer Neuinstallation des Pi übergibt `picstead assist --again` alles noch einmal.
 
+## Vorab prüfen, was ein Import brächte
+
+Wer seine Bilder aus Google Fotos oder iCloud exportiert hat, kann den entpackten Ordner mit dem Bestand vergleichen. Der Befehl liest nur und übernimmt nichts:
+
+```sh
+picstead compare /mnt/export/takeout
+picstead compare /mnt/export/takeout --csv > vergleich.csv   # Tabelle mit jeder Datei
+```
+
+| Ergebnis | Bedeutung |
+| --- | --- |
+| `known` | Genau diese Datei ist schon da |
+| `version` | Das Bild ist schon da, gleich groß oder größer |
+| `better` | Das Bild ist da, aber kleiner als im Ordner |
+| `repeated` | Mehrfach im Ordner, bei Google etwa durch Alben |
+| `new` | Fehlt im Bestand |
+| `unreadable` | Lässt sich nicht öffnen |
+
+Der Ordner muss für den Benutzer `picstead-run` lesbar sein und darf nicht in einem Bereich liegen. Der Vergleich dauert je unbekanntem Bild etwa so lange wie das Einlesen, am besten beginnt man mit einem Monat. Verglichen wird mit allen Bereichen, auch privaten, deshalb gehört die Tabelle nicht in fremde Hände. Zugeschnittene oder stark bearbeitete Bilder gelten als neu, ebenso umgewandelte Videos.
+
 ## KI-Programme anbinden (MCP)
 
 Programme wie Claude können damit Bilder suchen und Angaben wie Datum, Ort, Album und Schlagwörter lesen. Ändern können sie nichts. Bilder, Koordinaten, Dateinamen und Namen von Personen gibt die Schnittstelle nicht heraus. Was sie liefert, geht an den Anbieter des Programms.
