@@ -21,9 +21,11 @@ import {
   visibleRanges,
 } from "./layout";
 import { type Library, PACK_SIZE, type PackKey } from "./library";
-import { Heart, Stack } from "./icons";
+import { Heart, Play, Stack } from "./icons";
 import { Scrubber } from "./scrubber";
 import type { StackTools } from "./stack-page";
+import { type Settings, storedSettings } from "./slideshow";
+import { Slideshow, SlideshowDialog } from "./slideshow-view";
 import { Viewer } from "./viewer";
 import { t } from "./i18n";
 
@@ -135,15 +137,17 @@ export function Timeline({ months, library, position, onProblem, stack, album, t
 
   const screen = window.innerHeight;
   const drawn = width ? visibleRanges(layout, top - screen / 2, top + screen * 1.5) : [];
-  const { open, setOpen, leave } = useOpenPhoto(library, layout);
+  const [show, setShow] = useState<{ settings: Settings; start: Position | null } | null>(null);
+  const [asking, setAsking] = useState(false);
+  const { open, setOpen, leave } = useOpenPhoto(library, layout, show !== null, () => setShow(null));
   const collecting = useCollecting({ album, tag, person });
   // The page of a stack has other uses for its photos.
   const selected = stack ? null : collecting.collected;
-  const close = () => {
-    if (!open) return;
-    const target = scrollTo(layout, open, top, screen);
+  const close = (shown = open) => {
+    const target = shown && scrollTo(layout, shown, top, screen);
     if (target !== null) window.scrollTo(0, target + start);
     setOpen(null);
+    setShow(null);
   };
   useLoading(library, layout, width ? top : null, open);
 
@@ -179,6 +183,11 @@ export function Timeline({ months, library, position, onProblem, stack, album, t
         >
           +
         </button>
+        {!stack && !selected && (
+          <button type="button" class="round play" aria-label={t("Slideshow")} onClick={() => setAsking(true)}>
+            <Play />
+          </button>
+        )}
         {!stack && (
           <button
             type="button"
@@ -211,14 +220,37 @@ export function Timeline({ months, library, position, onProblem, stack, album, t
           onJump={(y) => window.scrollTo(0, y + start)}
         />
       )}
+      {asking && (
+        <SlideshowDialog
+          onClose={() => setAsking(false)}
+          onStart={(settings) => {
+            setAsking(false);
+            setShow({ settings, start: null });
+          }}
+        />
+      )}
+      {show &&
+        createPortal(
+          <Slideshow
+            layout={layout}
+            library={library}
+            settings={show.settings}
+            start={show.start}
+            onClose={close}
+            onProblem={onProblem}
+          />,
+          document.body,
+        )}
       {open &&
+        !show &&
         createPortal(
           <Viewer
             layout={layout}
             library={library}
             position={open}
             onMove={setOpen}
-            onClose={close}
+            onClose={() => close()}
+            onSlideshow={() => setShow({ settings: storedSettings(), start: open })}
             onLeaving={leave}
             onProblem={onProblem}
             stack={stack}
@@ -230,15 +262,18 @@ export function Timeline({ months, library, position, onProblem, stack, album, t
 }
 
 /** The photo in the full-screen view. The back gesture of the device closes it. */
-function useOpenPhoto(library: Library, layout: Layout) {
+function useOpenPhoto(library: Library, layout: Layout, isShow: boolean, endShow: () => void) {
   const [open, setOpen] = useState<Position | null>(null);
   /** Where to go on when the open photo has left the timeline */
   const next = useRef<Position | null>(null);
   const latest = useRef(layout);
   latest.current = layout;
-  const isOpen = open !== null;
+  const isOpen = open !== null || isShow;
 
-  useBackToClose(isOpen, () => setOpen(null));
+  useBackToClose(isOpen, () => {
+    setOpen(null);
+    endShow();
+  });
 
   // A newer index may count differently, so the position would show another photo.
   useEffect(

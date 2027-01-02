@@ -28,6 +28,8 @@ interface Props {
   position: Position;
   onMove: (position: Position) => void;
   onClose: () => void;
+  /** Starts with the current photo */
+  onSlideshow: () => void;
   /** The photo is about to leave the timeline. The view then goes on with the next one. */
   onLeaving: (leaving: boolean) => void;
   /** A photo could not be loaded. The session may have ended. */
@@ -35,7 +37,7 @@ interface Props {
   stack?: StackTools | undefined;
 }
 
-export function Viewer({ layout, library, position, onMove, onClose, onLeaving, onProblem, stack }: Props) {
+export function Viewer({ layout, library, position, onMove, onClose, onSlideshow, onLeaving, onProblem, stack }: Props) {
   const dialog = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -287,6 +289,11 @@ export function Viewer({ layout, library, position, onMove, onClose, onLeaving, 
           {photo && photoDate(photo)}
           {photo?.[6] && <small>{photo[10] ? t("probably {name}", { name: townName(photo[6]) }) : townName(photo[6])}</small>}
         </p>
+        {!stack && (
+          <button type="button" class="round" aria-label={t("Slideshow from here")} onClick={onSlideshow}>
+            <Play />
+          </button>
+        )}
       </div>
       <div class="bar tools">
         {photo?.[9] === 1 && (

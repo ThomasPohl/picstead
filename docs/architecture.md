@@ -99,6 +99,10 @@ It is measured with 50,400 artificial entries without image files. Two rules are
 
 `gestures.ts` interprets fingers, mouse and trackpad, `zoom.ts` calculates. Both know nothing of the page and can be tested without a browser. The document only ever contains the shown photo and its neighbors.
 
+## Slideshow
+
+`slideshow-view.tsx` plays the photos of any timeline, so also those of an album, a trip or a search. `slideshow.ts` decides on the order. The next photo only appears when it is loaded. Videos play to their end, without sound unless somebody chose it, because browsers refuse sound without a tap. Where browsers support it, the show uses the whole screen and keeps it on. Order and time are stored on the device.
+
 ## Originals
 
 `/api/photos/{number}/file` delivers the original file unchanged and with its name. For sharing, however, the device itself creates a new JPEG version, see `export.ts`: rotated as in the app, with the valid date, but without location and camera. If the original cannot be reached, it takes the preview. This way, the service does not have to compute images.

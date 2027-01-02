@@ -694,6 +694,36 @@ input[type="radio"] {
   padding: 8px 12px max(8px, env(safe-area-inset-bottom));
 }
 
+.stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.stage img,
+.stage video {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  max-width: none;
+  object-fit: contain;
+  transition: opacity 1s;
+}
+
+.stage .gone {
+  opacity: 0;
+}
+
+.slideshow.bare {
+  cursor: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage img {
+    transition: none;
+  }
+}
+
 /* The controls of the video are there. */
 .playing .tools {
   display: none;
@@ -707,7 +737,7 @@ input[type="radio"] {
   max-width: 520px;
   max-height: 70%;
   margin: 0 auto;
-  padding: 8px 20px max(20px, env(safe-area-inset-bottom));
+  padding: 0 20px max(20px, env(safe-area-inset-bottom));
   overflow-y: auto;
   overscroll-behavior: contain;
   border-radius: 20px 20px 0 0;
@@ -718,6 +748,16 @@ input[type="radio"] {
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+/* The button to close stays in sight. */
+.sheet > header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding: 8px 20px;
+  margin: 0 -20px;
+  background: #1d1f27;
 }
 
 .sheet h2 {
@@ -973,8 +1013,11 @@ main.map > header {
   font-weight: 400;
 }
 
-.zoom .select {
+.zoom .play {
   margin-left: auto;
+}
+
+.zoom .select {
   /* Next to the scrubber */
   margin-right: 28px;
 }
@@ -1113,7 +1156,16 @@ dialog::backdrop {
 }
 
 dialog > div {
-  padding: 16px 20px 20px;
+  padding: 0 20px 20px;
+}
+
+dialog > div > header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding: 16px 20px 4px;
+  margin: 0 -20px;
+  background: var(--background);
 }
 
 dialog h2 {

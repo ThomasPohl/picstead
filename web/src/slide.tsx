@@ -192,7 +192,7 @@ function turnedSize({ width, height }: Size, rotation: number): Size {
 }
 
 /** The frame has the final shape. What is inside turns around its middle. */
-function turned(frame: Size, rotation: number) {
+export function turned(frame: Size, rotation: number) {
   const { width, height } = turnedSize(frame, rotation);
   return {
     width: `${width}px`,
