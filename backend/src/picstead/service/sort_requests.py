@@ -25,9 +25,10 @@ class RequestError(Exception):
     """Not possible. The text is a short code that the app translates."""
 
 
-def movable(moves: Iterable[Move], area: str) -> list[Move]:
-    """Those within an area. Moving between areas follows later."""
-    return [move for move in moves if move.area == move.new_area == area]
+def movable(moves: Iterable[Move], area: str, new_area: str | None = None) -> list[Move]:
+    """Those within an area, or from there to another one"""
+    way = area, new_area or area
+    return [move for move in moves if (move.area, move.new_area) == way]
 
 
 def digest(moves: Iterable[Move]) -> str:
@@ -44,6 +45,7 @@ def ask(
     id: str,
     user: str,
     area: str,
+    new_area: str | None = None,
     moves: Sequence[Move],
     skip: Collection[str],
 ) -> None:
@@ -55,7 +57,7 @@ def ask(
         )
     }
     rows = [(move.photo, move.path, move.new_path, contents[move.path]) for move in chosen]
-    _store(log, snapshot, settings, id, user, area, "sort", None, rows)
+    _store(log, snapshot, settings, id, user, (area, new_area or area), "sort", None, rows)
 
 
 def undo(
@@ -65,20 +67,30 @@ def undo(
     *,
     id: str,
     user: str,
-    area: str,
     request: str,
 ) -> None:
     """Moves back all files that are still where the request brought them."""
     if not _may_undo(log, snapshot, request):
         raise RequestError("undone")
+    areas = areas_of(log, request)
+    if areas is None:
+        raise RequestError("undone")
+    area, new_area = areas
     rows = snapshot.execute(
         """SELECT sort_move.photo, new_path, sort_move.path, sort_move.sha256
         FROM main.sort_move JOIN main.photo ON photo.area = ? AND photo.path = new_path
             AND photo.sha256 = sort_move.sha256 AND missing_since IS NULL
         WHERE request = ? AND state = 'done' ORDER BY number""",
-        (area, request),
+        (new_area, request),
     )
-    _store(log, snapshot, settings, id, user, area, "undo", request, [tuple(row) for row in rows])
+    back = [tuple(row) for row in rows]
+    if area != new_area:
+        # Only the files go back. In the app, the photos stay in the area where they are now.
+        log.executemany(
+            "INSERT OR IGNORE INTO photo_area (photo, area) VALUES (?, ?)",
+            [(photo, new_area) for photo, *_ in back],
+        )
+    _store(log, snapshot, settings, id, user, (new_area, area), "undo", request, back)
 
 
 def withdraw(
@@ -90,9 +102,13 @@ def withdraw(
         _export(log, snapshot, settings)
 
 
-def area_of(log: sqlite3.Connection, request: str) -> str | None:
-    row = log.execute("SELECT area FROM sort_change WHERE id = ?", (request,)).fetchone()
-    return row["area"] if row else None
+def areas_of(log: sqlite3.Connection, request: str) -> tuple[str, str] | None:
+    """Where the files come from and where they go"""
+    row = log.execute(
+        "SELECT area, coalesce(new_area, area) AS new_area FROM sort_change WHERE id = ?",
+        (request,),
+    ).fetchone()
+    return (row["area"], row["new_area"]) if row else None
 
 
 def latest(
@@ -100,10 +116,12 @@ def latest(
 ) -> list[dict[str, Any]]:
     """The latest requests in these areas and their results"""
     found = []
+    marks = ", ".join("?" * len(areas))
     for row in log.execute(
-        f"""SELECT * FROM sort_change WHERE area IN ({", ".join("?" * len(areas))})
+        f"""SELECT * FROM sort_change WHERE area IN ({marks})
+            AND coalesce(new_area, area) IN ({marks})
         ORDER BY number DESC LIMIT {_SHOWN}""",  # noqa: S608
-        areas,
+        (*areas, *areas),
     ).fetchall():
         result = snapshot.execute(
             "SELECT blocked, finished_at FROM main.sort_request WHERE id = ?", (row["id"],)
@@ -128,6 +146,7 @@ def latest(
                 "at": row["made_at"],
                 "user": row["user"],
                 "area": row["area"],
+                "to": row["new_area"] or row["area"],
                 "action": row["action"],
                 "files": files,
                 "finished": finished,
@@ -142,8 +161,8 @@ def latest(
     return found
 
 
-def waiting(log: sqlite3.Connection, snapshot: sqlite3.Connection, area: str) -> bool:
-    return any(row["area"] == area for row in _open(log, snapshot))
+def waiting(log: sqlite3.Connection, snapshot: sqlite3.Connection, areas: Collection[str]) -> bool:
+    return any(row["area"] in areas or row["new_area"] in areas for row in _open(log, snapshot))
 
 
 def _open(log: sqlite3.Connection, snapshot: sqlite3.Connection) -> list[sqlite3.Row]:
@@ -172,7 +191,7 @@ def _store(
     settings: Path,
     id: str,
     user: str,
-    area: str,
+    areas: tuple[str, str],
     action: str,
     undone: str | None,
     rows: Sequence[tuple[Any, ...]],
@@ -181,14 +200,14 @@ def _store(
     with transaction(log):
         if log.execute("SELECT 1 FROM sort_change WHERE id = ?", (id,)).fetchone():
             return
-        if waiting(log, snapshot, area):
+        if waiting(log, snapshot, areas):
             raise RequestError("waiting")
         if not rows:
             raise RequestError("nothing")
         log.execute(
-            """INSERT INTO sort_change (id, made_at, user, area, action, undone)
-            VALUES (?, ?, ?, ?, ?, ?)""",
-            (id, datetime.now(UTC).isoformat(timespec="seconds"), user, area, action, undone),
+            """INSERT INTO sort_change (id, made_at, user, area, new_area, action, undone)
+            VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (id, datetime.now(UTC).isoformat(timespec="seconds"), user, *areas, action, undone),
         )
         log.executemany(
             """INSERT INTO sort_move (request, number, photo, path, new_path, sha256)
@@ -204,6 +223,7 @@ def _export(log: sqlite3.Connection, snapshot: sqlite3.Connection, settings: Pat
         {
             "id": row["id"],
             "area": row["area"],
+            "new_area": row["new_area"] or row["area"],
             "moves": [
                 dict(move)
                 for move in log.execute(

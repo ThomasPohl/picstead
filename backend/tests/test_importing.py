@@ -264,17 +264,17 @@ def test_a_bad_copy_never_gets_its_name(
     trial: ImportTrial, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     trial.confirm()
-    write = importing._write
+    write = moving.write_copy
 
     def half(original: Path, part: Path, sha256: str) -> None:
         write(original, part, sha256)
         raise OSError(5, "Input/output error")
 
-    monkeypatch.setattr(importing, "_write", half)
+    monkeypatch.setattr(importing, "write_copy", half)
     trial.run()
     assert trial.result()["blocked"] == "unreachable"
     assert not (trial.folder / "Import").exists()
-    monkeypatch.setattr(importing, "_write", write)
+    monkeypatch.setattr(importing, "write_copy", write)
     file = trial.export / ALBUM / "new.jpg"
     time = file.stat().st_mtime_ns
     file.write_bytes(bytes(reversed(file.read_bytes())))  # the same size and time
@@ -286,7 +286,7 @@ def test_a_bad_copy_never_gets_its_name(
 
 def test_full_disk(trial: ImportTrial, monkeypatch: pytest.MonkeyPatch) -> None:
     trial.confirm()
-    monkeypatch.setattr(importing, "_FREE_SPACE", 1 << 62)
+    monkeypatch.setattr(moving, "_FREE_SPACE", 1 << 62)
     trial.run()
     assert trial.result()["blocked"] == "full"
     assert trial.imported() == set()

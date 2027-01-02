@@ -504,6 +504,10 @@ MIGRATIONS = (
     ) WITHOUT ROWID;
     INSERT INTO origin (id, own) VALUES (lower(hex(randomblob(16))), 1)
     """,
+    """
+    -- Files can also move to another area. Without one, they stay in theirs.
+    ALTER TABLE sort_change ADD COLUMN new_area TEXT
+    """,
 )
 
 
@@ -618,7 +622,9 @@ def attach(snapshot: sqlite3.Connection, folder: Path) -> None:
             folders, camera,
             CASE WHEN taken.value IS NULL THEN coalesce(ruled_date.source, taken_source)
                 ELSE 'hand' END AS taken_source,
-            duration, path, CASE WHEN photo_area.area IS NULL THEN album END AS album, live,
+            duration, path,
+            CASE WHEN coalesce(photo_area.area, timeline.area) = timeline.area THEN album END
+                AS album, live,
             conflict AND taken.value IS NULL AND ruled_date.value IS NULL AS conflict,
             estimated AND photo_place.town IS NULL AND near_place.town IS NULL AS estimated, artist
         FROM main.timeline LEFT JOIN log.taken ON taken.photo = timeline.id

@@ -168,16 +168,18 @@ def plan(
 
 def summary(plan: Plan) -> dict[str, Any]:
     """For the app: one entry for each new folder, the latest first"""
-    groups: defaultdict[tuple[str, str], list[Move]] = defaultdict(list)
+    groups: defaultdict[tuple[str, str, str], list[Move]] = defaultdict(list)
     for move in plan.moves:
-        groups[move.new_area, folder_of(move.new_path)].append(move)
+        groups[move.area, move.new_area, folder_of(move.new_path)].append(move)
     targets = []
-    for (area, folder), moves in groups.items():
+    for (source, area, folder), moves in groups.items():
         sources = Counter(folder_of(move.path) for move in moves)
         photos = list(dict.fromkeys(move.photo for move in moves if move.has_tile))
         step = max(1, len(photos) // _COVERS)
         targets.append(
             {
+                # The area where the files are now
+                "source": source,
                 "area": area,
                 "folder": folder,
                 "reason": moves[0].reason,
