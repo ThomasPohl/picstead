@@ -347,6 +347,7 @@ If camera, file name or folder name very different days, the photo waits for a d
 
 - **The trash is only a mark.** The service hides marked photos everywhere. The file stays in its place until somebody confirms deleting it for good.
 - **The last copy stays visible.** The service refuses to put it into the trash. Another version of the same photo counts as a copy. When sorting out, for selected photos and in the large view, it is possible nevertheless, because somebody chooses the photo themselves there. The large view then goes on with the next photo and only removes the shown one, also from a stack.
+- **Not everybody has to be allowed to delete.** Administrators can take the right from an account (`user.deletes` in `service.db`). The service then refuses to put photos into the trash, to empty it, and to move photos to an area that fewer people see. Restoring stays possible through the API. The app hides the trash, duplicates and suggestions for sorting out.
 - **Queries for photos use the view `visible`**, not the table `timeline`. Only this keeps the trash hidden.
 - The state that the app compares consists of the number of the run and the last change to trash, stacks or dates. If it changes, the app loads again.
 

@@ -132,6 +132,7 @@ If you do not want to open ports, get the certificate by DNS. Caddy needs an [ex
 Under “Account”, “Administration”, users and storage locations can be created, changed and removed. The state of indexing and the log of the runs are also there, and “Index now” starts a run at once. Before changes, the app asks for the password again.
 
 - **Storage locations** lie below the folders in `photo_roots`. If you remove one, only its photos disappear from the app. The files stay, and if you add the folder again, favorites and albums are back as well.
+- **Who may delete:** “May delete photos” can be switched off for each user. This person then cannot put photos into the trash, empty it, or hide photos from others by moving them to a private area.
 - **Another network share** has to be connected by the system first, because Picstead may not do that. For this, create a `.mount` file as in step 2, for example for `/mnt/photos2`, and add this folder to `photo_roots`. With `sudo systemctl edit picstead picstead-run`, enter `Wants=mnt-photos2.mount` and `After=mnt-photos2.mount` under `[Unit]` for both.
 - **Private areas stay private.** Administrators cannot add themselves to a storage location of other people. The log does not show file names from there either. However, whoever has administrator rights on the device itself or sets a new password for another person gets at their photos.
 

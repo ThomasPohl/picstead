@@ -22,6 +22,8 @@ export interface Overview {
   meters: boolean;
   /** Whether it reads meters at all */
   metersOffered: boolean;
+  /** Whether this account may delete photos */
+  deletes: boolean;
   /** Whether exports from a cloud may be imported into one of the areas */
   imports: boolean;
   /** The copy of everything entered by hand. null if none is set up. */
@@ -622,6 +624,8 @@ export interface Account {
   admin: boolean;
   /** Whether this person sees meter readings */
   meters: boolean;
+  /** Whether this person may delete photos */
+  deletes: boolean;
   lastSeen: string | null;
 }
 
@@ -807,12 +811,12 @@ export const api = {
   unlock: async (password: string): Promise<void> => {
     await request("POST", "admin/unlock", { body: { password } });
   },
-  addUser: async (user: { name: string; password: string; admin: boolean }): Promise<void> => {
+  addUser: async (user: { name: string; password: string; admin: boolean; deletes: boolean }): Promise<void> => {
     await request("POST", "admin/users", { body: user });
   },
   changeUser: async (
     name: string,
-    change: { password?: string; admin?: boolean; meters?: boolean },
+    change: { password?: string; admin?: boolean; meters?: boolean; deletes?: boolean },
   ): Promise<void> => {
     await request("PUT", `admin/users/${encodeURIComponent(name)}`, { body: change });
   },

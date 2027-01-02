@@ -26,6 +26,11 @@ test("duplicates and versions are one task with a few photos", () => {
   expect(tasks[0]?.photos).toEqual(["p0", "p1", "p2", "p3"]);
 });
 
+test("who may not delete has nothing to sort out", () => {
+  const found = { ...nothing, duplicates: { total: 1, groups: [] }, review: { screenshots: 2, blurry: 1 }, dates: 1 };
+  expect(tasksIn(found as unknown as Cleanup, false)).toHaveLength(1);
+});
+
 test("an export that somebody may confirm", () => {
   expect(tasksIn({ ...nothing, imports: 1 })[0]).toMatchObject({
     detail: "1 Export ist geprüft und enthält Neues",

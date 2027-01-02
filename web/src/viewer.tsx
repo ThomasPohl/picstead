@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { EditField } from "./api";
 import { useEdits } from "./edits-hook";
 import { useFaces } from "./face-names";
@@ -8,6 +8,7 @@ import { Heart, Info, Play, Rotate, Share, Stack, Trash } from "./icons";
 import { InfoSheet } from "./info";
 import { type Layout, type Position, neighbor } from "./layout";
 import type { Library } from "./library";
+import { MayDelete } from "./rights";
 import { ShareDialog } from "./share-dialog";
 import { Slide, needsOriginal, screenSize, sizeOf } from "./slide";
 import { useNotify } from "./notify";
@@ -87,10 +88,11 @@ export function Viewer({ layout, library, position, onMove, onClose, onLeaving, 
   }
 
   const notify = useNotify();
+  const mayDelete = useContext(MayDelete);
   const [deleting, setDeleting] = useState(false);
   /** Only this one photo, also if it is the cover of a stack */
   async function trash() {
-    if (!photo || deleting) return;
+    if (!photo || deleting || !mayDelete) return;
     const [id] = photo;
     const mark = async (value: 0 | 1) => {
       // Not `change`, which refuses the last copy. Here somebody has looked at the photo.
@@ -355,15 +357,17 @@ export function Viewer({ layout, library, position, onMove, onClose, onLeaving, 
         >
           <Heart filled={favorite === 1} />
         </button>
-        <button
-          type="button"
-          class="round"
-          aria-label={t("Move to trash")}
-          disabled={!photo || deleting}
-          onClick={() => void trash()}
-        >
-          <Trash />
-        </button>
+        {mayDelete && (
+          <button
+            type="button"
+            class="round"
+            aria-label={t("Move to trash")}
+            disabled={!photo || deleting}
+            onClick={() => void trash()}
+          >
+            <Trash />
+          </button>
+        )}
       </div>
       <p class="notice" role="status" hidden={!notice}>
         {notice?.text}
