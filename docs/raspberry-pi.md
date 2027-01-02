@@ -322,6 +322,7 @@ Under “Tasks”, “Sort into folders”, the app shows which photos would mov
 Then the preview can be confirmed, also for single folders only. The next run moves the files, `picstead run` does so at once. Until then, the request can be withdrawn, after that it can be undone.
 
 - **Nothing is overwritten or deleted.** If a name is taken at the destination or the file has changed, it stays, and the app gives the reason.
+- **Folders with a name** such as “Scans Grandma” stay as they are at first. If their photos should go into the folders for months too, open “Also sort folders with a name” in the preview and choose the folders.
 - **Old folders stay**, even if they are empty.
 - **Other programs** do not notice the move. If a phone backs up its photos into the same folder, it may upload them again afterwards. Try this with a few photos first.
 - **Switching it off again:** Remove the section `[sorting]` and restart the service.

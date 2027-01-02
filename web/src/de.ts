@@ -308,6 +308,7 @@ export const de = {
   " detected": " erkannt",
   " and more": " und weitere",
   View: "Ansehen",
+  People: "Personen",
   "All collections": "Alle Sammlungen",
 
   // compare.tsx
@@ -539,7 +540,6 @@ export const de = {
   "The details cannot be loaded at the moment.": "Die Angaben lassen sich gerade nicht laden.",
   "This is {name}.": "Das ist {name}.",
   "This face has no name.": "Dieses Gesicht hat keinen Namen.",
-  People: "Personen",
   "Name?": "Name?",
   "Who is this?": "Wer ist das?",
   "The name also applies to {others} with this face.":
@@ -899,6 +899,10 @@ export const de = {
   "other folders": "weiteren Ordnern",
   "Show more": "Mehr anzeigen",
   "Further folders are in the list.": "Weitere Ordner stehen in der Liste.",
+  "Also sort folders with a name": "Ordner mit Namen auch einsortieren",
+  "Photos in these folders stay where they are because somebody chose the name. Choose a folder to move its photos into folders for months, by date taken. The album with the name of the folder disappears then.":
+    "Bilder in diesen Ordnern bleiben, wo sie sind, weil jemand den Namen gewählt hat. Wähle einen Ordner aus, dann kommen seine Bilder nach Aufnahmedatum in die Monatsordner. Das Album mit dem Namen des Ordners verschwindet dann.",
+  "Show more folders": "Mehr Ordner anzeigen",
   "Sort {photos} in {area} into folders": "{photos} in {area} einsortieren",
   "Sort {photos} into folders": "{photos} einsortieren",
   "Really sort into folders?": "Wirklich einsortieren?",

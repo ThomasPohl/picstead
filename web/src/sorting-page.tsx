@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from "preact/hooks";
-import { type Overview, type SortRequest, type Sorting, api } from "./api";
+import { type Overview, type SortRequest, type Sorting, api, sortingQuery } from "./api";
 import { randomId } from "./edits";
 import { useEdits } from "./edits-hook";
 import { count } from "./format";
@@ -11,6 +11,7 @@ import { language, t } from "./i18n";
 
 export const SORTING = "#sorting";
 const AT_ONCE = 30;
+const NO_FOLDERS: ReadonlySet<string> = new Set();
 
 const REASONS = {
   album: t("From an own album"),
@@ -36,6 +37,8 @@ interface Props {
 export function SortingPage({ areas, state, onError }: Props) {
   const edits = useEdits();
   const [years, setYears] = useState(false);
+  /** Folders with a name whose photos are sorted as well, by number */
+  const [released, setReleased] = useState(NO_FOLDERS);
   const [found, setFound] = useState<Sorting | null>(null);
   const [shown, setShown] = useState(AT_ONCE);
   /** Targets that nobody wants, as area/folder */
@@ -43,7 +46,7 @@ export function SortingPage({ areas, state, onError }: Props) {
   useLayoutEffect(() => window.scrollTo(0, 0), []);
   const load = useCallback(() => {
     let current = true;
-    const loaded = api.sorting(years).then(
+    const loaded = api.sorting(years, [...released]).then(
       (answer) => {
         if (current) setFound(answer);
       },
@@ -52,7 +55,7 @@ export function SortingPage({ areas, state, onError }: Props) {
       },
     );
     return { loaded, stop: () => void (current = false) };
-  }, [years, onError]);
+  }, [years, released, onError]);
   useEffect(() => {
     if (state === undefined) return;
     return load().stop;
@@ -103,9 +106,18 @@ export function SortingPage({ areas, state, onError }: Props) {
               {t("Also move {folders} into folders for years", { folders: count(found.outside, t("existing event folder"), t("existing event folders")) })}
             </label>
           )}
+          <NamedFolders
+            found={found}
+            areas={areas}
+            released={released}
+            onChange={(next) => {
+              setSkipped(new Set());
+              setReleased(next);
+            }}
+          />
           {found.photos > 0 && (
             <p>
-              <a class="button" href={`/api/sorting/table?years=${years}&language=${language}`} download>
+              <a class="button" href={`/api/sorting/table?${sortingQuery(years, [...released])}&language=${language}`} download>
                 {t("Load list of all files")}
               </a>
             </p>
@@ -119,6 +131,7 @@ export function SortingPage({ areas, state, onError }: Props) {
                 area={area}
                 named={areas.length > 1}
                 years={years}
+                released={released}
                 skipped={skipped}
                 onDone={reload}
               />
@@ -190,18 +203,66 @@ const canMove = (found: Sorting, target: Target) => target.area in found.open &&
 const isWaiting = (found: Sorting, area: string) =>
   found.requests.some((request) => request.area === area && !request.finished);
 
+interface NamedProps {
+  found: Sorting;
+  areas: Overview["areas"];
+  released: ReadonlySet<string>;
+  onChange: (released: ReadonlySet<string>) => void;
+}
+
+/** Somebody chose the names of these folders, so their photos only move if that is wanted. */
+function NamedFolders({ found, areas, released, onChange }: NamedProps) {
+  const [shown, setShown] = useState(AT_ONCE);
+  if (!found.named.length) return null;
+  return (
+    <details class="named-folders">
+      <summary>{t("Also sort folders with a name")}</summary>
+      <p class="dim">
+        {t("Photos in these folders stay where they are because somebody chose the name. Choose a folder to move its photos into folders for months, by date taken. The album with the name of the folder disappears then.")}
+      </p>
+      {found.named.slice(0, shown).map(({ id, area, folder, photos }) => (
+        <label key={id} class="check">
+          <input
+            type="checkbox"
+            checked={released.has(id)}
+            onChange={(event) => {
+              const next = new Set(released);
+              if (event.currentTarget.checked) next.add(id);
+              else next.delete(id);
+              onChange(next);
+            }}
+          />
+          <span>
+            {folder}{" "}
+            <span class="dim">
+              {count(photos, t("photo"), t("photos"))}
+              {areas.length > 1 && `, ${areas.find((known) => known.id === area)?.name}`}
+            </span>
+          </span>
+        </label>
+      ))}
+      {shown < found.named.length && (
+        <button type="button" onClick={() => setShown(shown + AT_ONCE)}>
+          {t("Show more folders")}
+        </button>
+      )}
+    </details>
+  );
+}
+
 interface ConfirmProps {
   found: Sorting;
   area: Overview["areas"][number];
   /** Whether the button has to say which area it is about */
   named: boolean;
   years: boolean;
+  released: ReadonlySet<string>;
   skipped: ReadonlySet<string>;
   onDone: () => Promise<void>;
 }
 
 /** Asks once more before files move */
-function Confirm({ found, area, named, years, skipped, onDone }: ConfirmProps) {
+function Confirm({ found, area, named, years, released, skipped, onDone }: ConfirmProps) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
@@ -216,7 +277,7 @@ function Confirm({ found, area, named, years, skipped, onDone }: ConfirmProps) {
     setProblem("");
     try {
       const skip = left.map(({ folder }) => folder);
-      await api.sort({ id: randomId(), area: area.id, years, digest, skip });
+      await api.sort({ id: randomId(), area: area.id, years, release: [...released], digest, skip });
       await onDone();
       setAsking(false);
     } catch (error) {

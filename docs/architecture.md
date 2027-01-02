@@ -388,7 +388,7 @@ A video belongs to a Live Photo if it lies next to an image with the same name a
 
 - **Events:** An own album over at most 60 days becomes `2027/20270802_Urlaub_Hallstatt`. If a photo belongs to several, the shortest counts.
 - **Everything else** would move by date taken into a folder for the month such as `2027/2027-08`.
-- **These stay:** photos in event folders, in other folders with a name, and photos without a date. Folders such as “Eingang” or “MobileBackup” do not count as a name. If wanted, the preview also shows how existing event folders would move to their year.
+- **These stay:** photos in event folders, in other folders with a name, and photos without a date. Folders such as “Eingang” or “MobileBackup” do not count as a name. Single folders with a name can be released, then the same applies to their photos as to all others. Subfolders with a name of their own are offered separately. If wanted, the preview also shows how existing event folders would move to their year.
 - **If the file name exists already,** the file would get a number. Image and video of a Live Photo stay together.
 
 Only `nightly/moving.py` can move files, and only in areas under `[sorting]` in the configuration. The app cannot change this list.

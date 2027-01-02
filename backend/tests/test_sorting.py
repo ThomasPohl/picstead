@@ -37,8 +37,9 @@ def shared(library: Library) -> Path:
     return folder
 
 
-def moves(client: TestClient, years: bool = False) -> dict[str, str]:
-    answer = client.get(f"/api/sorting/table?years={years}")
+def moves(client: TestClient, years: bool = False, release: str = "") -> dict[str, str]:
+    query = f"years={years}" + (f"&release={release}" if release else "")
+    answer = client.get(f"/api/sorting/table?{query}")
     assert answer.headers["content-type"].startswith("text/csv")
     rows = csv.DictReader(io.StringIO(answer.content.decode("utf-8-sig")))
     return {row["File"]: f"{row['New area']}: {row['New place']}" for row in rows}
@@ -61,6 +62,35 @@ def test_where_photos_would_go(client: TestClient, library: Library, shared: Pat
         "Shared: ./2019/20190703_Zoo/Tiere/IMG_3.jpg"
     )
     assert sorted(shared.rglob("*")) == before
+
+
+def test_released_folders(client: TestClient, library: Library, shared: Path) -> None:
+    save(shared / "Handy Anna" / "IMG_6.jpg", "2021:02:03 10:00:00")
+    save(shared / "Handy Anna" / "Camera" / "IMG_6.jpg", "2021:02:04 10:00:00")
+    save(shared / "Handy Anna" / "ohne.jpg")
+    save(shared / "Handy Anna" / "Garten" / "IMG_8.jpg", "2021:02:05 10:00:00")
+    save(library.photos / "private-anna" / "Geheim" / "IMG_7.jpg", "2021:01:01 10:00:00")
+    run(library.config)
+    sign_in(client, "ben")
+    before = client.get("/api/sorting").json()
+    assert [(entry["folder"], entry["photos"]) for entry in before["named"]] == [
+        ("Handy Anna", 2),
+        ("Handy Anna/Garten", 1),
+        ("Scans Oma", 1),
+    ]
+    assert not any("Handy" in path for path in moves(client))
+    number = before["named"][0]["id"]
+    # Folders within that have a name of their own stay.
+    found = {path: to for path, to in moves(client, release=number).items() if "Handy" in path}
+    assert found == {
+        "./Handy Anna/IMG_6.jpg": "Shared: ./2021/2021-02/IMG_6.jpg",
+        "./Handy Anna/Camera/IMG_6.jpg": "Shared: ./2021/2021-02/IMG_6_2.jpg",
+    }
+    after = client.get(f"/api/sorting?release={number}").json()
+    # Still listed, so that it can be taken back.
+    assert after["named"] == before["named"]
+    assert after["photos"] == before["photos"] + 2
+    assert client.get("/api/sorting?release=../x").status_code == 422
 
 
 def test_albums_become_events(client: TestClient, library: Library, shared: Path) -> None:

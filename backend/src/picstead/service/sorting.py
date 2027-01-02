@@ -2,15 +2,16 @@
 
 The pattern is the one that albums.py understands: "2027/20270802_Urlaub_Hallstatt" for an
 event, otherwise a folder for the month. Folders that already have a name stay as they are,
-because somebody chose it.
+because somebody chose it. People can release such a folder, then its photos are sorted too.
 """
 
 import re
 import sqlite3
 from collections import Counter, defaultdict
-from collections.abc import Iterator, Sequence
+from collections.abc import Collection, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import date
+from hashlib import sha256
 from pathlib import PurePosixPath
 from typing import Any, Literal
 
@@ -47,6 +48,14 @@ class Move:
 
 
 @dataclass
+class NamedFolder:
+    area: str
+    path: str
+    # Photos with a date. The others stay even if the folder is released.
+    photos: int = 0
+
+
+@dataclass
 class Plan:
     moves: list[Move] = field(default_factory=list)
     # Photos that stay, by reason
@@ -55,6 +64,8 @@ class Plan:
     renamed: int = 0
     # Event folders that are not in the folder of their year
     outside: int = 0
+    # Folders with a name that hold photos, released or not, by number
+    named: dict[str, NamedFolder] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -63,8 +74,17 @@ class _Event:
     folder: str
 
 
-def plan(snapshot: sqlite3.Connection, areas: Sequence[str], *, years: bool) -> Plan:
-    """With `years`, existing event folders would move into the folder of their year."""
+def plan(
+    snapshot: sqlite3.Connection,
+    areas: Sequence[str],
+    *,
+    years: bool,
+    release: Collection[str] = (),
+) -> Plan:
+    """With `years`, existing event folders would move into the folder of their year.
+
+    `release` has the numbers of named folders whose photos are sorted like all others.
+    """
     marks = ", ".join("?" * len(areas))
     rows = snapshot.execute(
         f"""SELECT visible.id, photo.area, visible.area AS new_area, photo.path, visible.taken_at,
@@ -85,7 +105,16 @@ def plan(snapshot: sqlite3.Connection, areas: Sequence[str], *, years: bool) -> 
         event = event_folder(row["path"])
         if event and event[0][:4] != PurePosixPath(row["path"]).parts[max(event[1] - 1, 0)]:
             outside.add((row["area"], *PurePosixPath(row["path"]).parts[: event[1] + 1]))
-        target = _target(row, event, events.get(row["id"]), years)
+        own = events.get(row["id"])
+        named = None if event or own else _named(row["area"], row["path"])
+        if named:
+            number = _number(row["area"], named)
+            if row["taken_at"] != UNDATED:
+                known = result.named.setdefault(number, NamedFolder(row["area"], named))
+                known.photos += 1
+            if number in release:
+                named = None
+        target = _target(row, event, own, named, years)
         if target in ("event", "named", "sorted", "undated") and row["area"] == row["new_area"]:
             result.stays[target] += 1
             for path in filter(None, (row["path"], row["video"])):
@@ -153,6 +182,12 @@ def summary(plan: Plan) -> dict[str, Any]:
         "stays": dict(plan.stays),
         "renamed": plan.renamed,
         "outside": plan.outside,
+        "named": [
+            {"id": number, "area": folder.area, "folder": folder.path, "photos": folder.photos}
+            for number, folder in sorted(
+                plan.named.items(), key=lambda item: (-item[1].photos, item[1].path)
+            )
+        ],
     }
 
 
@@ -164,7 +199,11 @@ def table(plan: Plan) -> Iterator[tuple[str, str, str, str]]:
 
 
 def _target(
-    row: sqlite3.Row, event: tuple[str, int] | None, own: _Event | None, years: bool
+    row: sqlite3.Row,
+    event: tuple[str, int] | None,
+    own: _Event | None,
+    named: str | None,
+    years: bool,
 ) -> tuple[str, Reason] | Stay:
     """A new folder, or why the photo stays in its own"""
     parts = PurePosixPath(row["path"]).parts[:-1]
@@ -175,10 +214,7 @@ def _target(
         return ("/".join(new), "year") if years and new != parts else "event"
     if own:
         return own.folder, "album"
-    # An import keeps the albums of the cloud: Import/<export>/<album>
-    folders = parts[2:] if parts[:1] == ("Import",) else parts
-    named = album_of(row["area"], "/".join((*folders, "photo")))
-    if named and not any(map(_INBOX.fullmatch, folders)):
+    if named:
         return "named"
     taken_at = row["taken_at"]
     if taken_at == UNDATED:
@@ -186,6 +222,23 @@ def _target(
     year, month = taken_at[:4], taken_at[5:7]
     folder = year if month == "00" else f"{year}/{year}-{month}"
     return "sorted" if folder == "/".join(parts) else (folder, "date")
+
+
+def _named(area: str, path: str) -> str | None:
+    """The folder whose name somebody chose, if the photo is in one"""
+    parts = PurePosixPath(path).parts[:-1]
+    # An import keeps the albums of the cloud: Import/<export>/<album>
+    start = 2 if parts[:1] == ("Import",) else 0
+    folders = parts[start:]
+    album = album_of(area, "/".join((*folders, "photo")))
+    if album is None or any(map(_INBOX.fullmatch, folders)):
+        return None
+    return "/".join((*parts[:start], album.folder))
+
+
+def _number(area: str, folder: str) -> str:
+    """Short enough to send many of them in an address"""
+    return sha256(f"{area}\0{folder}".encode()).hexdigest()[:16]
 
 
 def _events(snapshot: sqlite3.Connection, areas: Sequence[str]) -> dict[str, _Event]:

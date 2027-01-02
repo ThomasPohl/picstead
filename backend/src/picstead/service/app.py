@@ -247,12 +247,18 @@ class PlaceChange(BaseModel):
         return self
 
 
+# Numbers of folders from the preview, see sorting.py
+ReleasedFolder = Annotated[str, Field(pattern=r"^[0-9a-f]{16}$")]
+ReleasedFolders = Annotated[list[ReleasedFolder], Query(max_length=1000)]
+
+
 class SortRequest(BaseModel):
     """Confirms the preview for one area. `digest` shows which one the person has seen."""
 
     id: str = Field(pattern=r"^[0-9a-f]{32}$")
     area: str = Field(max_length=50)
     years: bool = False
+    release: list[ReleasedFolder] = Field([], max_length=1000)
     digest: str = Field(max_length=64)
     # Folders of the preview that nobody wants
     skip: list[Annotated[str, Field(max_length=1000)]] = Field([], max_length=10_000)
@@ -1098,14 +1104,16 @@ def create_app(config: Config) -> FastAPI:
         snapshot: Library,
         log: Annotated[sqlite3.Connection, Depends(change_log)],
         years: bool = False,
+        release: ReleasedFolders = [],  # noqa: B006
     ) -> dict[str, Any]:
         """Where photos would go. Nothing is moved."""
         if snapshot is None:
             raise HTTPException(404, "Nothing indexed yet")
         ids = area_ids(current)
+        released = frozenset(release)
 
         def find() -> dict[str, Any]:
-            plan = sorting.plan(snapshot, ids, years=years)
+            plan = sorting.plan(snapshot, ids, years=years, release=released)
             open_areas = {}
             for area in config.sorting.intersection(ids):
                 moves = sort_requests.movable(plan.moves, area)
@@ -1117,7 +1125,7 @@ def create_app(config: Config) -> FastAPI:
 
         return {
             "run": current_state(snapshot),
-            **known_answers.get(("sorting", years, *ids), full_state(snapshot), find),
+            **known_answers.get(("sorting", years, released, *ids), full_state(snapshot), find),
             "requests": sort_requests.latest(log, snapshot, ids),
         }
 
@@ -1160,7 +1168,9 @@ def create_app(config: Config) -> FastAPI:
             raise HTTPException(404, "Unknown area")
         if body.area not in config.sorting:
             raise HTTPException(403, "Sorting is not allowed")
-        plan = sorting.plan(snapshot, area_ids(current), years=body.years)
+        plan = sorting.plan(
+            snapshot, area_ids(current), years=body.years, release=set(body.release)
+        )
         moves = sort_requests.movable(plan.moves, body.area)
         with request_errors():
             if sort_requests.digest(moves) != body.digest:
@@ -1216,6 +1226,7 @@ def create_app(config: Config) -> FastAPI:
         current: SignedIn,
         snapshot: Library,
         years: bool = False,
+        release: ReleasedFolders = [],  # noqa: B006
         language: Literal["en", "de"] = "en",
     ) -> Response:
         """The same with every file, for a spreadsheet in the language of the person"""
@@ -1231,7 +1242,7 @@ def create_app(config: Config) -> FastAPI:
             else ("Area", "File", "New area", "New place")
         )
         for area, path, new_area, new_path in sorting.table(
-            sorting.plan(snapshot, list(names), years=years)
+            sorting.plan(snapshot, list(names), years=years, release=set(release))
         ):
             table.writerow((names[area], path, names[new_area], new_path))
         return Response(

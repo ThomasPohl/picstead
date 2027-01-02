@@ -334,6 +334,8 @@ export interface Sorting {
   renamed: number;
   /** Event folders that are not in the folder of their year */
   outside: number;
+  /** Folders with a name. Their photos stay unless somebody releases the folder. Most photos first */
+  named: { id: string; area: string; folder: string; photos: number }[];
   /** Areas whose files may be moved. The digest stands for exactly this preview. */
   open: Record<string, { photos: number; digest: string }>;
   /** The latest first */
@@ -699,6 +701,10 @@ export function originalUrl([id]: Photo): string {
   return `/api/photos/${encodeURIComponent(id)}/original`;
 }
 
+/** Which preview of sorting: `release` has the numbers of named folders to sort as well. */
+export const sortingQuery = (years: boolean, release: readonly string[]): string =>
+  new URLSearchParams([["years", String(years)], ...release.map((id) => ["release", id])]).toString();
+
 export const api = {
   signIn: async (name: string, password: string): Promise<void> => {
     await request("POST", "session", { body: { name, password } });
@@ -801,15 +807,22 @@ export const api = {
     await request("POST", "places", { body: change });
   },
   /** Asks the run to move files as in the preview. Nothing moves before that. */
-  sort: async (sort: { id: string; area: string; years: boolean; digest: string; skip: string[] }): Promise<void> =>
+  sort: async (sort: {
+    id: string;
+    area: string;
+    years: boolean;
+    release: string[];
+    digest: string;
+    skip: string[];
+  }): Promise<void> =>
     void (await request("POST", "sorting", { body: sort })),
   undoSorting: async (id: string, undo: { id: string }): Promise<void> =>
     void (await request("POST", `sorting/${encodeURIComponent(id)}/undo`, { body: undo })),
   /** Only while the request still waits */
   withdrawSorting: async (id: string): Promise<void> =>
     void (await request("DELETE", `sorting/${encodeURIComponent(id)}`)),
-  sorting: async (years: boolean): Promise<Sorting> =>
-    (await request("GET", `sorting?years=${years}`)).json(),
+  sorting: async (years: boolean, release: readonly string[]): Promise<Sorting> =>
+    (await request("GET", `sorting?${sortingQuery(years, release)}`)).json(),
   imports: async (): Promise<Imports> => (await request("GET", "imports")).json(),
   startImport: async (wish: { id: string; area: string; export: string; digest: string }): Promise<void> =>
     void (await request("POST", "imports", { body: wish })),
