@@ -72,7 +72,7 @@ export function AreaDialog({ onArea, onClose }: Props) {
         ))}
       </ul>
       <p class="dim">
-        {t("This applies in the app at once, also to copies of the same photo. The file stays in its folder. Whoever can open the folder on the storage still sees it there. What another device has loaded already disappears there with its next update.")}
+        {t("This applies in the app at once, also to copies of the same photo. The file stays in its folder until somebody also moves it under “Sort into folders”, if this is allowed. Whoever can open the folder on the storage still sees it there. What another device has loaded already disappears there with its next update.")}
       </p>
     </Dialog>,
     document.body,

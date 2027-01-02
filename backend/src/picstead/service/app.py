@@ -280,6 +280,8 @@ class SortRequest(BaseModel):
 
     id: str = Field(pattern=r"^[0-9a-f]{32}$")
     area: str = Field(max_length=50)
+    # Another area for photos that belong there by now
+    to: str | None = Field(None, max_length=50)
     years: bool = False
     release: list[ReleasedFolder] = Field([], max_length=1000)
     digest: str = Field(max_length=64)
@@ -1187,7 +1189,19 @@ def create_app(config: Config) -> FastAPI:
                     "photos": len({move.photo for move in moves}),
                     "digest": sort_requests.digest(moves),
                 }
-            return {**sorting.summary(plan), "open": open_areas}
+            between = []
+            for area, new_area in sorted({(move.area, move.new_area) for move in plan.moves}):
+                if area != new_area and {area, new_area} <= config.sorting:
+                    moves = sort_requests.movable(plan.moves, area, new_area)
+                    between.append(
+                        {
+                            "area": area,
+                            "to": new_area,
+                            "photos": len({move.photo for move in moves}),
+                            "digest": sort_requests.digest(moves),
+                        }
+                    )
+            return {**sorting.summary(plan), "open": open_areas, "between": between}
 
         return {
             "run": current_state(snapshot),
@@ -1216,11 +1230,11 @@ def create_app(config: Config) -> FastAPI:
             ) as error:
                 raise HTTPException(409, str(error)) from error
 
-    def sort_area(current: Session, log: sqlite3.Connection, request: str) -> str:
-        area = sort_requests.area_of(log, request)
-        if area not in area_ids(current) or area is None:
+    def sort_areas(current: Session, log: sqlite3.Connection, request: str) -> set[str]:
+        areas = sort_requests.areas_of(log, request)
+        if areas is None or not {*areas} <= {*area_ids(current)}:
             raise HTTPException(404, "Unknown request")
-        return area
+        return {*areas}
 
     @app.post("/api/sorting", status_code=204)
     def sort(
@@ -1230,14 +1244,15 @@ def create_app(config: Config) -> FastAPI:
         log: Annotated[sqlite3.Connection, Depends(change_log)],
     ) -> None:
         """Leaves a request for the run. Nothing moves before that."""
-        if snapshot is None or body.area not in area_ids(current):
+        areas = {body.area, body.to or body.area}
+        if snapshot is None or not areas <= {*area_ids(current)}:
             raise HTTPException(404, "Unknown area")
-        if body.area not in config.sorting:
+        if not areas <= config.sorting:
             raise HTTPException(403, "Sorting is not allowed")
         plan = sorting.plan(
             snapshot, area_ids(current), years=body.years, release=set(body.release)
         )
-        moves = sort_requests.movable(plan.moves, body.area)
+        moves = sort_requests.movable(plan.moves, body.area, body.to)
         with request_errors():
             if sort_requests.digest(moves) != body.digest:
                 raise sort_requests.RequestError("outdated")
@@ -1248,6 +1263,7 @@ def create_app(config: Config) -> FastAPI:
                 id=body.id,
                 user=current.user,
                 area=body.area,
+                new_area=body.to,
                 moves=moves,
                 skip=set(body.skip),
             )
@@ -1260,8 +1276,8 @@ def create_app(config: Config) -> FastAPI:
         snapshot: Library,
         log: Annotated[sqlite3.Connection, Depends(change_log)],
     ) -> None:
-        area = sort_area(current, log, request)
-        if snapshot is None or area not in config.sorting:
+        areas = sort_areas(current, log, request)
+        if snapshot is None or not areas <= config.sorting:
             raise HTTPException(403, "Sorting is not allowed")
         with request_errors():
             sort_requests.undo(
@@ -1270,7 +1286,6 @@ def create_app(config: Config) -> FastAPI:
                 request_folder(),
                 id=body.id,
                 user=current.user,
-                area=area,
                 request=request,
             )
 
@@ -1282,7 +1297,7 @@ def create_app(config: Config) -> FastAPI:
         log: Annotated[sqlite3.Connection, Depends(change_log)],
     ) -> None:
         """Takes back a request that still waits for the run."""
-        sort_area(current, log, request)
+        sort_areas(current, log, request)
         if snapshot is not None:
             with request_errors():
                 sort_requests.withdraw(log, snapshot, request_folder(), request)

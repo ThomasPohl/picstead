@@ -130,6 +130,14 @@ def _renumber(log: sqlite3.Connection, snapshot: sqlite3.Connection) -> tuple[in
     for photo, (area, _, sha256) in lost.items():
         if photo not in found and free[area, sha256]:
             found[photo] = free[area, sha256].pop(next(iter(free[area, sha256])))
+    # The run may have moved the file to another area since.
+    for row in log.execute(
+        """SELECT photo, new_area, sha256 FROM sort_move JOIN sort_change ON id = request
+        WHERE new_area != area ORDER BY sort_change.number DESC"""
+    ):
+        others = free[row["new_area"], row["sha256"]]
+        if row["photo"] in lost and row["photo"] not in found and others:
+            found[row["photo"]] = others.pop(next(iter(others)))
     with transaction(log):
         _replace(log, found.items())
         # Made anew with the new numbers

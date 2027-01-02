@@ -4,7 +4,7 @@ import { ApiError, type SortRequest } from "./api";
 import { requestText, sortProblem } from "./sorting";
 
 const request: SortRequest = {
-  id: "a", at: "2027-01-02T10:00:00+00:00", user: "anna", area: "test", action: "sort", files: 12,
+  id: "a", at: "2027-01-02T10:00:00+00:00", user: "anna", area: "test", to: "test", action: "sort", files: 12,
   finished: null, blocked: null, moved: 0, problems: {}, canUndo: false,
 };
 

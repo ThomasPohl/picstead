@@ -225,8 +225,8 @@ export const de = {
   "Already in “{name}”.": "Schon in „{name}“.",
   "{changed} now in “{name}”.": "{changed} jetzt in „{name}“.",
   "Who should see this?": "Wer soll das sehen?",
-  "This applies in the app at once, also to copies of the same photo. The file stays in its folder. Whoever can open the folder on the storage still sees it there. What another device has loaded already disappears there with its next update.":
-    "Das gilt sofort in der App, auch für Kopien desselben Bilds. Die Datei bleibt in ihrem Ordner. Wer den Ordner auf dem Datenspeicher öffnen kann, sieht sie dort weiter. Was ein anderes Gerät schon geladen hat, verschwindet dort erst beim nächsten Abgleich.",
+  "This applies in the app at once, also to copies of the same photo. The file stays in its folder until somebody also moves it under “Sort into folders”, if this is allowed. Whoever can open the folder on the storage still sees it there. What another device has loaded already disappears there with its next update.":
+    "Das gilt sofort in der App, auch für Kopien desselben Bilds. Die Datei bleibt in ihrem Ordner, bis jemand sie unter „Einsortieren“ ebenfalls verschiebt, sofern das erlaubt ist. Wer den Ordner auf dem Datenspeicher öffnen kann, sieht sie dort weiter. Was ein anderes Gerät schon geladen hat, verschwindet dort erst beim nächsten Abgleich.",
 
   // cameras-page.tsx
   "{camera} saved.": "{camera} gespeichert.",
@@ -958,6 +958,13 @@ export const de = {
   "Show more folders": "Mehr Ordner anzeigen",
   "Sort {photos} in {area} into folders": "{photos} in {area} einsortieren",
   "Sort {photos} into folders": "{photos} einsortieren",
+  "The files are still in the area {area}.": "Die Dateien liegen noch im Bereich {area}.",
+  "From {area} to {to}": "Von {area} nach {to}",
+  "Move the files of {photos} from {area} to {to}": "{photos}: Dateien aus {area} nach {to} verschieben",
+  "Really move files to another area?": "Dateien wirklich in einen anderen Bereich verschieben?",
+  "Move files": "Dateien verschieben",
+  "These photos already belong to {to} in the app. The next run also moves the files of {photos} there on the storage. In the folders of {area}, they are gone then. Favorites, albums and everything else made by hand are kept.":
+    "Diese Fotos gehören in der App schon zu {to}. Der nächste Lauf verschiebt auch die Dateien auf dem Datenspeicher dorthin ({photos}). In den Ordnern von {area} sind sie dann weg. Favoriten, Alben und alles andere von Hand bleibt erhalten.",
   "Really sort into folders?": "Wirklich einsortieren?",
   "The next run moves {photos} in the area {area} into the folders shown, also on the storage. Favorites, albums and everything else made by hand are kept.":
     "Der nächste Lauf verschiebt {photos} im Bereich {area} in die gezeigten Ordner, auch auf dem Datenspeicher. Favoriten, Alben und alles andere von Hand bleibt erhalten.",

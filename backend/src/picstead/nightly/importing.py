@@ -9,11 +9,9 @@ What is new was found out before, see import_check.py. Requests reach the run li
 moving.py, see service/import_requests.py.
 """
 
-import hashlib
 import json
 import logging
 import os
-import shutil
 import sqlite3
 import time
 from collections import Counter
@@ -30,11 +28,13 @@ from picstead.nightly.moving import (
     Blocked,
     NotNowError,
     RefusedError,
+    check_space,
     is_safe,
     judge,
     make_folders,
     remove_made_folders,
     rename,
+    write_copy,
 )
 from picstead.nightly.progress import progress
 from picstead.nightly.requests import Requests
@@ -42,10 +42,6 @@ from picstead.nightly.scan import fingerprint
 from picstead.run_status import IMPORT_REQUESTS
 
 log = logging.getLogger(__name__)
-
-_CHUNK = 1 << 20
-# Stays free in the folder of the area
-_FREE_SPACE = 1_000_000_000
 
 
 def copy_all(connection: sqlite3.Connection, config: Config, deadline: float | None) -> None:
@@ -267,8 +263,7 @@ def _copy_file(
         found = original.stat()
         if (found.st_size, found.st_mtime_ns) != (row["size"], row["mtime_ns"]):
             raise RefusedError("changed")
-        if shutil.disk_usage(root).free < found.st_size + _FREE_SPACE:
-            raise NotNowError("full")
+        check_space(root, found.st_size)
         folder = PurePosixPath(target).parent
         connection.execute(
             "UPDATE import_file SET state = 'copying', new_path = ? WHERE number = ?",
@@ -278,7 +273,7 @@ def _copy_file(
         try:
             make_folders(connection, root, area, folder)
             part.unlink(missing_ok=True)
-            _write(original, part, row["sha256"])
+            write_copy(original, part, row["sha256"])
             os.utime(part, ns=(found.st_atime_ns, found.st_mtime_ns))
             rename(part, new)
         except BaseException:
@@ -298,30 +293,6 @@ def _copy_file(
 def _part(root: Path, target: str, row: sqlite3.Row) -> Path:
     """Hidden, so that no scan takes it for a photo"""
     return (root / target).with_name(f".picstead-{row['request'][:8]}-{row['number']}.part")
-
-
-def _write(original: Path, part: Path, sha256: str) -> None:
-    digest = hashlib.sha256()
-    with part.open("xb") as writer:
-        for chunk in _chunks(original):
-            digest.update(chunk)
-            writer.write(chunk)
-        writer.flush()
-        os.fsync(writer.fileno())
-    if digest.hexdigest() != sha256:
-        raise RefusedError("changed")
-
-
-def _chunks(original: Path) -> Iterator[bytes]:
-    try:
-        with original.open("rb") as reader:
-            while chunk := reader.read(_CHUNK):
-                yield chunk
-    except OSError as error:
-        if not original.parent.is_dir():
-            raise
-        # Only this file, so the others need not wait.
-        raise RefusedError("other") from error
 
 
 def _refuse(connection: sqlite3.Connection, row: sqlite3.Row, problem: str) -> None:

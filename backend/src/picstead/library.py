@@ -390,6 +390,12 @@ MIGRATIONS = (
         PRIMARY KEY (number, photo, x, y)
     ) WITHOUT ROWID
     """,
+    """
+    -- Sorting can also bring files to another area. Without one, they stay in theirs.
+    ALTER TABLE sort_request ADD COLUMN new_area TEXT;
+    -- Renaming was not possible, so the file is there twice for a moment. See moving.py.
+    ALTER TABLE sort_move ADD COLUMN copying INTEGER NOT NULL DEFAULT 0
+    """,
 )
 
 

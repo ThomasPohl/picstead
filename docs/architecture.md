@@ -245,7 +245,7 @@ In areas under `[entries]` in the configuration, the run writes `.picstead.json`
 
 ### A photo in another area
 
-`/api/areas` assigns photos to another area, for example a private one, see `service/area_changes.py`. This applies at once. The file stays where it is until the run may move it one day.
+`/api/areas` assigns photos to another area, for example a private one, see `service/area_changes.py`. This applies at once. The file stays where it is until somebody confirms to [move it as well](#sorting-into-folders).
 
 - **The valid area** is in the views `dated` and `visible`. Each query that decides who sees a photo has to use them. `timeline` and `photo` only know the area in which the file lies.
 - **Copies and other versions** of the same photo move along, otherwise it would stay visible for others.
@@ -416,10 +416,15 @@ Only `nightly/moving.py` can sort files, and only in areas under `[sorting]` in 
 
 1. **Request:** Somebody confirms the preview. A checksum makes sure that it is exactly the one shown. The service writes the request to the log (`sort_change`, `sort_move`) and leaves it for the run as `sorting.json` in the folder for settings.
 2. **Plan:** The run takes each file into its database one by one before anything moves. It does not trust the request: Paths have to stay within the area, and size, time and checksum have to fit the index.
-3. **Moving:** Files are only renamed, never copied, overwritten or deleted. What belongs together moves together or not at all.
+3. **Moving:** Within an area, files are only renamed, never copied, overwritten or deleted. What belongs together moves together or not at all.
 4. **Checking off:** Then the run changes the paths in the index. The numbers of the photos stay, and nothing has to be read again. If the last run was interrupted in between, the next one sees from the files how far it got.
 
-If the right to write or the folder is missing, the request waits. Undoing is a new request in the opposite direction and also removes the empty folders that were created for it. The run does not move anything between areas yet, and the trash stays a mark.
+If the right to write or the folder is missing, the request waits. Undoing is a new request in the opposite direction and also removes the empty folders that were created for it. The trash stays a mark.
+
+**Between areas** the same happens for photos whose area in the app is not the one of their file. Both areas have to be under `[sorting]`, and only members of both can confirm it. A request has one source and one destination (`new_area`).
+
+- If renaming is not possible because of another drive, the run copies under a hidden name, writes everything to the drive, compares the checksum of the copy, and gives it its name. The originals of a group only go when all of its copies are complete. `sort_move.copying` is set before, so that the next run knows what an interrupted one was doing. As soon as the first original is gone, the group can only go forward.
+- Undoing moves the files only. The service makes sure in `photo_area` that the photos stay where they are in the app, because otherwise others would see a private photo.
 
 ## Sorting out
 
