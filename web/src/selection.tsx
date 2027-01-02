@@ -1,5 +1,5 @@
 import type { ComponentChildren } from "preact";
-import { useContext, useEffect, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { type Album, ApiError, type Photo, api } from "./api";
 import { AreaDialog, AreasContext, useAreaChange } from "./area-dialog";
 import type { Place } from "./collecting";
@@ -433,10 +433,12 @@ interface NameFormProps {
   name?: string;
   longest?: number;
   busy: boolean;
+  /** Typing can start at once. Only where the dialog is about the name */
+  focus?: boolean;
   onSubmit: (name: string) => void;
 }
 
-export function NameForm({ label, action, name = "", longest = 100, busy, onSubmit }: NameFormProps) {
+export function NameForm({ label, action, name = "", longest = 100, busy, focus, onSubmit }: NameFormProps) {
   const [text, setText] = useState(name);
   const clean = text.trim();
   return (
@@ -450,6 +452,7 @@ export function NameForm({ label, action, name = "", longest = 100, busy, onSubm
         {label}
         <input
           autocomplete="off"
+          autofocus={focus}
           enterkeyhint="done"
           maxLength={longest}
           value={text}
@@ -471,7 +474,8 @@ interface FrameProps {
 
 export function Dialog({ title, onClose, children }: FrameProps) {
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(() => dialog.current?.showModal(), []);
+  // At once, because phones only open the keyboard as an answer to a tap.
+  useLayoutEffect(() => dialog.current?.showModal(), []);
   return (
     <dialog
       ref={dialog}
@@ -543,7 +547,7 @@ export function AlbumTools({ album, onDeleted }: { album: Album; onDeleted: () =
       </button>
       {renaming && (
         <Dialog title="Album umbenennen" onClose={() => setRenaming(false)}>
-          <NameForm label="Name" action="Speichern" name={album.name} busy={busy} onSubmit={rename} />
+          <NameForm label="Name" action="Speichern" name={album.name} busy={busy} focus onSubmit={rename} />
         </Dialog>
       )}
     </p>

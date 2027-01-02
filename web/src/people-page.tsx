@@ -191,7 +191,7 @@ export function PersonDialog(props: DialogProps) {
           <FaceTile key={id} id={id} />
         ))}
       </div>
-      <NameForm label="Name" action="Speichern" longest={50} busy={busy} onSubmit={onName} />
+      <NameForm label="Name" action="Speichern" longest={50} busy={busy} focus onSubmit={onName} />
       <p class="dim">{hint}</p>
       {first.length > 0 && <Names title="Vielleicht" names={first} busy={busy} onName={onName} />}
       {others.length > 0 && <Names title="Bekannt" names={others} busy={busy} onName={onName} />}
@@ -254,6 +254,7 @@ export function PersonTools({ name }: { name: string }) {
             name={name}
             longest={50}
             busy={busy}
+            focus
             onSubmit={(next) => void rename(next)}
           />
           <p class="dim">Gibt es den Namen schon, werden beide zu einer Person.</p>
