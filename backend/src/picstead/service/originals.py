@@ -12,6 +12,7 @@ from typing import Any
 from picstead.config import Area
 from picstead.previews import PreviewStore
 from picstead.service import albums, captions, tags
+from picstead.service.locations import FIRST_OWN
 
 _IMAGE_TYPES = {
     ".jpg": "image/jpeg",
@@ -123,6 +124,9 @@ def describe(
         "duration": row["duration"],
         "place": row["place_name"],
         "country": row["country"],
+        # The town around an own place
+        "placeNear": row["place_near"] or None,
+        "placeOwn": (row["place"] or 0) >= FIRST_OWN,
         "estimated": bool(row["estimated"]),
         "placeByHand": bool(
             snapshot.execute("SELECT 1 FROM log.photo_place WHERE photo = ?", (photo,)).fetchone()
@@ -166,7 +170,8 @@ def _row(snapshot: sqlite3.Connection, areas: Sequence[Area], photo: str) -> sql
     marks = ", ".join("?" * len(areas))
     row: sqlite3.Row | None = snapshot.execute(
         f"""SELECT timeline.*, file.path, file.size, file.playable,
-            place.name AS place_name, place.country, photo.area AS home
+            place.name AS place_name, place.country, photo.area AS home,
+            (SELECT near FROM log.town WHERE id = timeline.place) AS place_near
         FROM dated AS timeline JOIN photo ON photo.id = timeline.id
         JOIN file ON file.area = photo.area AND file.path = photo.path
         LEFT JOIN place ON place.id = timeline.place

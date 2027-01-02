@@ -19,7 +19,7 @@ const names = (values: Partial<Overview>) =>
   collections({ ...overview, ...values }).map(({ name }) => name);
 
 test("collections follow what is switched on", () => {
-  expect(names({})).toEqual(["Alben", "Karte", "Favoriten", "Videos", "Kameras"]);
+  expect(names({})).toEqual(["Alben", "Karte", "Eigene Orte", "Favoriten", "Videos", "Kameras"]);
   expect(names({ faces: true, meters: true })).toEqual(
     expect.arrayContaining(["Personen", "Zähler"]),
   );

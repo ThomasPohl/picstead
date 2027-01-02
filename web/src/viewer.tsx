@@ -2,14 +2,15 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { EditField } from "./api";
 import { useEdits } from "./edits-hook";
 import { useFaces } from "./face-names";
-import { photoDate, photoName } from "./format";
+import { errorText, photoDate, photoName } from "./format";
 import { Gestures } from "./gestures";
-import { Heart, Info, Play, Rotate, Share, Stack } from "./icons";
+import { Heart, Info, Play, Rotate, Share, Stack, Trash } from "./icons";
 import { InfoSheet } from "./info";
 import { type Layout, type Position, neighbor } from "./layout";
 import type { Library } from "./library";
 import { ShareDialog } from "./share-dialog";
 import { Slide, needsOriginal, screenSize, sizeOf } from "./slide";
+import { useNotify } from "./notify";
 import { type StackTools, stackAddress } from "./stack-page";
 import { fit } from "./zoom";
 import { t } from "./i18n";
@@ -26,12 +27,14 @@ interface Props {
   position: Position;
   onMove: (position: Position) => void;
   onClose: () => void;
+  /** The photo is about to leave the timeline. The view then goes on with the next one. */
+  onLeaving: (leaving: boolean) => void;
   /** A photo could not be loaded. The session may have ended. */
   onProblem: () => void;
   stack?: StackTools | undefined;
 }
 
-export function Viewer({ layout, library, position, onMove, onClose, onProblem, stack }: Props) {
+export function Viewer({ layout, library, position, onMove, onClose, onLeaving, onProblem, stack }: Props) {
   const dialog = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -81,6 +84,31 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem, 
     change("rotation", (rotation + 90) % 360);
     const undo = () => change("rotation", rotation);
     setNotice({ text: t("Rotated. The original remains unchanged."), undo });
+  }
+
+  const notify = useNotify();
+  const [deleting, setDeleting] = useState(false);
+  /** Only this one photo, also if it is the cover of a stack */
+  async function trash() {
+    if (!photo || deleting) return;
+    const [id] = photo;
+    const mark = async (value: 0 | 1) => {
+      // Not `change`, which refuses the last copy. Here somebody has looked at the photo.
+      await edits.changeMany([id], "trash", value);
+      onProblem();
+    };
+    const failed = (error: unknown) => notify({ text: errorText(error) });
+    setDeleting(true);
+    setDetails(false);
+    onLeaving(true);
+    try {
+      await mark(1);
+      notify({ text: t("Moved to the trash."), undo: () => void mark(0).catch(failed) });
+    } catch (error) {
+      onLeaving(false);
+      failed(error);
+    }
+    setDeleting(false);
   }
 
   /** The gestures live longer than one render and always need the latest values. */
@@ -183,12 +211,13 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem, 
       ArrowRight: () => step(1),
       f: toggleFavorite,
       r: rotate,
+      Delete: trash,
       "+": () => gestures.zoomTo(gestures.zoom.scale * 1.5),
       "-": () => gestures.zoomTo(gestures.zoom.scale / 1.5),
     }[event.key];
     if (!action || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
-    action();
+    void action();
   }
 
   return (
@@ -325,6 +354,15 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem, 
           onClick={toggleFavorite}
         >
           <Heart filled={favorite === 1} />
+        </button>
+        <button
+          type="button"
+          class="round"
+          aria-label={t("Move to trash")}
+          disabled={!photo || deleting}
+          onClick={() => void trash()}
+        >
+          <Trash />
         </button>
       </div>
       <p class="notice" role="status" hidden={!notice}>

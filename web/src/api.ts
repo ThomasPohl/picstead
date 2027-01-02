@@ -206,6 +206,20 @@ export type NewPlace = { name: string } & (
   /** With a radius in meters it also counts for photos taken around it. */
   | { latitude: number; longitude: number; radius?: number }
 );
+/** A place that somebody has named, see backend/service/locations.py */
+export interface OwnPlace {
+  id: number;
+  name: string;
+  /** The town around it, maybe empty */
+  near: string;
+  country: string;
+  /** In meters. Photos taken around it have the place too. null: only chosen photos */
+  radius: number | null;
+  /** The areas in which it counts, as far as this account sees them */
+  areas: string[];
+  photos: number;
+}
+
 export type PlaceRequest =
   | { photos: string[]; town: number | null }
   | { photos: string[]; new: NewPlace }
@@ -285,6 +299,9 @@ export interface Info {
   estimated: boolean;
   /** Somebody entered the place. */
   placeByHand: boolean;
+  /** Somebody made this place. `placeNear` is the town around it. */
+  placeOwn: boolean;
+  placeNear: string | null;
   /** It comes from an own place around the position. */
   placeNearby: boolean;
   /** Which of the claims about the time counts */
@@ -825,6 +842,14 @@ export const api = {
     change: { id: string } & ({ photos: string[]; area: string } | { undo: string }),
   ): Promise<number> =>
     (await (await request("POST", "areas", { body: change })).json()).changed,
+  ownPlaces: async (): Promise<OwnPlace[]> => (await request("GET", "places/own")).json(),
+  /** Without a name, the place is removed. */
+  changeOwnPlace: async (
+    place: number,
+    change: { id: string } & Partial<Pick<OwnPlace, "name" | "radius" | "areas">>,
+  ): Promise<void> => {
+    await request("POST", `places/own/${place}`, { body: change });
+  },
   changePlace: async (change: { id: string } & PlaceRequest): Promise<void> => {
     await request("POST", "places", { body: change });
   },

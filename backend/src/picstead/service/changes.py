@@ -466,6 +466,35 @@ MIGRATIONS = (
         withdrawn INTEGER NOT NULL DEFAULT 0
     )
     """,
+    """
+    -- Places with a name of somebody's own, and the areas in which they count, see locations.py.
+    -- They stay when the photo that they were made for is gone.
+    CREATE TABLE own_place (
+        town INTEGER NOT NULL,
+        area TEXT NOT NULL,
+        PRIMARY KEY (town, area)
+    ) WITHOUT ROWID;
+    INSERT OR IGNORE INTO own_place (town, area)
+        SELECT place_change.town, coalesce(photo_area.area, place_change.area) FROM place_change
+        JOIN photo_place ON photo_place.photo = place_change.photo
+            AND photo_place.town = place_change.town
+        LEFT JOIN photo_area ON photo_area.photo = place_change.photo
+        WHERE place_change.town >= 1099511627776;
+    -- The town around it, so that a search for the town still finds its photos
+    ALTER TABLE town ADD COLUMN near TEXT NOT NULL DEFAULT '';
+    CREATE TABLE own_place_change (
+        number INTEGER PRIMARY KEY AUTOINCREMENT,
+        id TEXT NOT NULL UNIQUE,
+        made_at TEXT NOT NULL,
+        user TEXT NOT NULL,
+        town INTEGER NOT NULL,
+        -- NULL: somebody has removed the place.
+        name TEXT,
+        radius INTEGER,
+        -- A JSON list
+        areas TEXT NOT NULL
+    )
+    """,
 )
 
 
@@ -636,6 +665,7 @@ LOGS = (
     "by_change",
     "owner_change",
     "place_change",
+    "own_place_change",
     "trip_change",
     "theme_change",
     "area_change",

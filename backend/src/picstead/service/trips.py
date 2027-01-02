@@ -88,8 +88,11 @@ class Cache:
         self._known: dict[tuple[str, ...], tuple[str, list[Trip]]] = {}
 
     def get(self, snapshot: sqlite3.Connection, state: str, areas: Sequence[str]) -> list[Trip]:
-        number = snapshot.execute("SELECT max(number) FROM log.place_change").fetchone()[0]
-        state = f"{state}/{number}"
+        numbers = snapshot.execute(
+            """SELECT (SELECT max(number) FROM log.place_change),
+                (SELECT max(number) FROM log.own_place_change)"""
+        ).fetchone()
+        state = f"{state}/{numbers[0]}/{numbers[1]}"
         key = tuple(areas)
         with self._lock:
             known = self._known.get(key)

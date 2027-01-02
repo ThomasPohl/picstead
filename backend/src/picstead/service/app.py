@@ -230,6 +230,23 @@ class NewPlace(BaseModel):
         return self
 
 
+class OwnPlaceChange(BaseModel):
+    """Another name, radius and areas for an own place, or no name to remove it"""
+
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    name: str | None = Field(None, max_length=100)
+    radius: int | None = Field(None, ge=100, le=20_000)
+    areas: list[Annotated[str, Field(max_length=50)]] = Field([], max_length=100)
+
+    @model_validator(mode="after")
+    def complete(self) -> Self:
+        if self.name is not None:
+            self.name = clean_name(self.name)
+            if not self.name or not self.areas:
+                raise ValueError("A name and an area are needed")
+        return self
+
+
 class PlaceChange(BaseModel):
     """A town or a new place for photos, None to remove it, or the number of a change to undo"""
 
@@ -1561,7 +1578,48 @@ def create_app(config: Config) -> FastAPI:
                 raise HTTPException(404, "Unknown town")
             spot = town["latitude"], town["longitude"]
         country = town["country"] if town else ""
-        return locations.create(log, new.name, country, *spot, radius=new.radius)
+        near = town["name"] if town else ""
+        return locations.create(log, new.name, country, *spot, radius=new.radius, near=near)
+
+    @app.get("/api/places/own")
+    def own_places(current: SignedIn, snapshot: Library) -> list[dict[str, Any]]:
+        return locations.overview(snapshot, area_ids(current)) if snapshot else []
+
+    @app.post("/api/places/own/{town}", status_code=204)
+    def change_own_place(
+        town: int,
+        body: OwnPlaceChange,
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> None:
+        ids = area_ids(current)
+        found = locations.own(snapshot, ids) if snapshot else []
+        place = next((row for row in found if row["id"] == town), None)
+        if snapshot is None or place is None or not set(body.areas) <= set(ids):
+            raise HTTPException(404, "Unknown place")
+        if body.name is None:
+            users = [
+                row["photo"]
+                for row in snapshot.execute(
+                    "SELECT photo FROM log.photo_place WHERE town = ?", (town,)
+                )
+            ]
+            photos = changes.find_photos(snapshot, ids, users)
+            locations.remove_own(
+                log, id=body.id, user=current.user, town=town, photos=photos, visible=ids
+            )
+            return
+        locations.change_own(
+            log,
+            id=body.id,
+            user=current.user,
+            place=place,
+            name=body.name,
+            radius=body.radius,
+            areas=body.areas,
+            visible=ids,
+        )
 
     @app.post("/api/places", status_code=204)
     def change_place(

@@ -23,8 +23,7 @@ export const de = {
   "It is as good as a password.": "Er gilt wie ein Passwort.",
   Key: "Schlüssel",
   "Command for Claude Code": "Befehl für Claude Code",
-  "The manual of Picstead describes the setup for Claude Desktop.":
-    "Die Einrichtung für Claude Desktop steht in der Anleitung zu Picstead.",
+  "Setup for Claude Desktop, in the manual": "Einrichtung für Claude Desktop in der Anleitung",
   Done: "Fertig",
   Copied: "Kopiert",
   "Tap to copy": "Zum Kopieren antippen",
@@ -41,8 +40,9 @@ export const de = {
   "Requested. The run is about to start.": "Angefordert. Der Lauf beginnt gleich.",
   "No run has finished yet.": "Noch kein Lauf beendet.",
   Progress: "Fortschritt",
-  "The requested run has not started. Maybe picstead-run.path is missing on the device, see the manual.":
-    "Der angeforderte Lauf hat nicht begonnen. Auf dem Gerät fehlt vielleicht picstead-run.path, siehe Anleitung.",
+  "The requested run has not started. Maybe picstead-run.path is missing on the device.":
+    "Der angeforderte Lauf hat nicht begonnen. Auf dem Gerät fehlt vielleicht picstead-run.path.",
+  "Open the manual": "Anleitung öffnen",
   "Index now": "Jetzt einlesen",
   "Earlier runs": "Frühere Läufe",
   Log: "Protokoll",
@@ -504,8 +504,8 @@ export const de = {
   "because somebody has withdrawn the request": "weil jemand den Auftrag zurückgezogen hat",
   "because the photo is in the trash": "weil das Bild im Papierkorb liegt",
   "because they are locked at the moment": "weil sie gerade gesperrt sind",
-  "The run may not write to this folder. The manual explains how to allow it.":
-    "Der Lauf darf in diesem Ordner nicht schreiben. Die Anleitung erklärt, wie das geht.",
+  "The run may not write to this folder.": "Der Lauf darf in diesem Ordner nicht schreiben.",
+  "How to allow it, in the manual": "So erlaubst du es (Anleitung)",
   "The folder or the export could not be reached.":
     "Der Ordner oder der Export war nicht erreichbar.",
   "The configuration does not allow the import here any more.":
@@ -559,6 +559,24 @@ export const de = {
   "Estimated from other photos": "Geschätzt nach anderen Bildern",
   "Own place nearby": "Eigener Ort in der Nähe",
   "Set place": "Ort festlegen",
+  "Name this place": "Diesen Ort benennen",
+  "e.g. Home, Grandma's or School": "z. B. Zuhause, bei Oma oder Schule",
+
+  // places-page.tsx
+  "My places": "Eigene Orte",
+  "Open a photo taken there and choose “Name this place” in its details. All photos around it then have this place.":
+    "Öffne ein Bild, das dort aufgenommen wurde, und wähle in den Details „Diesen Ort benennen“. Alle Bilder im Umkreis haben dann diesen Ort.",
+  "“{name}” saved.": "„{name}“ gespeichert.",
+  "“{name}” removed.": "„{name}“ entfernt.",
+  "Change {name}": "{name} ändern",
+  "within {distance}": "im Umkreis von {distance}",
+  "Remove “{name}”?": "„{name}“ entfernen?",
+  "The photos stay and show the town again.": "Die Bilder bleiben und zeigen wieder die Stadt an.",
+  "only photos chosen by hand": "nur von Hand ausgewählte Bilder",
+  "In the area {area}": "Im Bereich {area}",
+  "Moved to the trash.": "In den Papierkorb verschoben.",
+  "Afterwards, an import from Google Photos or iCloud does not bring them back.":
+    "Ein Import aus Google Fotos oder iCloud holt sie danach nicht zurück.",
   Area: "Bereich",
   "The file still lies in “{area}”.": "Die Datei liegt weiter in „{area}“.",
   "Description saved.": "Beschreibung gespeichert.",

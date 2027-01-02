@@ -5,6 +5,7 @@ import { useEdits } from "./edits-hook";
 import { count } from "./format";
 import { PageHeader } from "./page-header";
 import { Dialog } from "./selection";
+import { WriteHelp } from "./manual";
 import { requestText, sortProblem } from "./sorting";
 import { useTiles } from "./tiles-hook";
 import { Trips } from "./trips";
@@ -348,6 +349,7 @@ function Requests({ found, areas, onDone }: { found: Sorting; areas: Overview["a
           {text}
         </p>
       ))}
+      <WriteHelp blocked={request.finished ? null : request.blocked} />
       {areas.length > 1 && <p class="dim">{areas.find(({ id }) => id === request.area)?.name}</p>}
       {!request.finished && (
         <button type="button" disabled={busy} onClick={() => void act(() => api.withdrawSorting(request.id))}>

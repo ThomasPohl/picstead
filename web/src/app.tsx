@@ -26,6 +26,7 @@ import { COLLECTIONS, Navigation, TASKS } from "./navigation";
 import { Notices } from "./notify";
 import { ACCOUNT, AccountLink, PageHeader } from "./page-header";
 import { CAMERAS, CamerasPage } from "./cameras-page";
+import { PLACES, PlacesPage } from "./places-page";
 import { FacesPage } from "./faces-page";
 import { PEOPLE, PeoplePage, facesIn } from "./people-page";
 import { ReviewPage, reviewOf } from "./review-page";
@@ -232,6 +233,8 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
         <AlbumsPage overview={overview} onError={onError} />
       ) : page === CAMERAS ? (
         <CamerasPage state={run} onError={onError} />
+      ) : page === PLACES ? (
+        <PlacesPage areas={overview.areas} state={run} onError={onError} />
       ) : page === METERS && (overview.meters || !overview.metersOffered) ? (
         <MetersPage state={run} onChanged={onRefresh} onError={onError} />
       ) : page === PEOPLE ? (

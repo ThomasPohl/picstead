@@ -143,12 +143,13 @@ An estimate is marked as “probably” in the app, does not appear on the map a
 
 All 235,000 towns of GeoNames can be chosen. The run writes them to `towns.db` once, so that the service does not have to load the data. If several towns of a country have the same name, the app names a large city nearby. The backup of entries by hand contains the towns that are used.
 
-GeoNames only knows places from 500 inhabitants there, and some larger municipalities are also missing. Such places can be created, with a neighboring place or coordinates for the map. Other people only see an own place if it belongs to a photo that they may see.
+GeoNames only knows places from 500 inhabitants there, and some larger municipalities are also missing. Such places can be created, with a neighboring place or coordinates for the map. The same works for names of somebody's own such as “Home” or “School”. The town around them is kept in `town.near`, so the details show it and the search still finds the photos with it.
 
 If wanted, an own place with coordinates also applies to all photos around it, see `service/nearby.py`. The run cannot read entries by hand, so the service assigns them: once after each run and after each change to places or areas. The result is in `near_place`.
 
 - **Only in the same area:** The surroundings apply in the areas in which somebody has chosen the place for a photo. This way, the name from a private area does not appear at shared photos.
-- **The closest own place wins**, and a place by hand at the single photo counts more. If no photo has the place by hand any more, the surroundings end as well.
+- **The closest own place wins**, and a place by hand at the single photo counts more. If somebody takes a new place back, the surroundings end as well. They stay if the photo that the place was made for is deleted or gets another place.
+- **`own_place` names the areas** in which an own place counts. At first this is the area of the photo, so that nobody else reads the name. The page “My places” changes name, radius and areas or removes the place (`/api/places/own`). The log is `own_place_change`.
 - Estimated places of photos without a position still follow GeoNames.
 
 ## Administration
@@ -345,7 +346,7 @@ If camera, file name or folder name very different days, the photo waits for a d
 `/api/cleanup` names photos that are in the same area several times with exactly the same content. The suggestion is to keep a favorite, otherwise the copy in an event folder, then the one in a folder for a year or month.
 
 - **The trash is only a mark.** The service hides marked photos everywhere. The file stays in its place until somebody confirms deleting it for good.
-- **The last copy stays visible.** The service refuses to put it into the trash. Another version of the same photo counts as a copy. When sorting out and for selected photos, it is possible nevertheless, because somebody chooses the photo themselves there.
+- **The last copy stays visible.** The service refuses to put it into the trash. Another version of the same photo counts as a copy. When sorting out, for selected photos and in the large view, it is possible nevertheless, because somebody chooses the photo themselves there. The large view then goes on with the next photo and only removes the shown one, also from a stack.
 - **Queries for photos use the view `visible`**, not the table `timeline`. Only this keeps the trash hidden.
 - The state that the app compares consists of the number of the run and the last change to trash, stacks or dates. If it changes, the app loads again.
 

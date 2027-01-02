@@ -14,7 +14,7 @@ const PROBLEMS: Record<string, string> = {
 const OTHER = t("because they are locked at the moment");
 
 const BLOCKED: Record<NonNullable<TrashRequest["blocked"]>, string> = {
-  "read-only": t("The run may not write to this folder. The manual explains how to allow it."),
+  "read-only": t("The run may not write to this folder."),
   unreachable: t("The folder could not be reached."),
   full: t("There is no space left on the storage."),
   locked: t("The configuration does not allow deleting here any more."),

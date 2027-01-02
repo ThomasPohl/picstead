@@ -3,6 +3,7 @@ import { type Overview, type Trash, type TrashRequest, api } from "./api";
 import { randomId } from "./edits";
 import { count, fileSize } from "./format";
 import { Dialog } from "./selection";
+import { WriteHelp } from "./manual";
 import { lastText, trashProblem, trashText } from "./trash-text";
 import { t } from "./i18n";
 
@@ -55,6 +56,7 @@ export function EmptyTrash({ areas, state, total }: Props) {
           {text}
         </p>
       ))}
+      <WriteHelp blocked={request.finished ? null : request.blocked} />
       {name(request.area) && <p class="dim">{name(request.area)}</p>}
       {!request.finished && (
         <button type="button" disabled={busy} onClick={() => void act(() => api.keepTrash(request.id))}>

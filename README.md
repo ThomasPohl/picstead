@@ -8,7 +8,7 @@ Picstead shows your own photo collection in the browser and on the phone without
 - search by date, place, folder name, people and contents, with filters
 - favorites, tags, own descriptions, rotating, sharing and downloading
 - albums from folder names and by hand, suggested albums for detected trips, memories of earlier years and collages that change every day
-- setting date and place, clarifying conflicting dates, assigning cameras to people, assigning single photos to a private area
+- setting date and place, own names for places such as “Home”, clarifying conflicting dates, assigning cameras to people, assigning single photos to a private area
 - stacks of similar photos, hiding exact duplicates and smaller versions, suggestions for sorting out screenshots and blurry photos
 - reading electricity and gas meters
 - managing users, storage locations and runs in the app

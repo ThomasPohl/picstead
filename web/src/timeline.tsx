@@ -14,6 +14,8 @@ import {
   anchorAt,
   anchorTop,
   createLayout,
+  afterRemoval,
+  exists,
   neighbor,
   scrollTo,
   visibleRanges,
@@ -133,7 +135,7 @@ export function Timeline({ months, library, position, onProblem, stack, album, t
 
   const screen = window.innerHeight;
   const drawn = width ? visibleRanges(layout, top - screen / 2, top + screen * 1.5) : [];
-  const [open, setOpen] = useOpenPhoto(library);
+  const { open, setOpen, leave } = useOpenPhoto(library, layout);
   const collecting = useCollecting({ album, tag, person });
   // The page of a stack has other uses for its photos.
   const selected = stack ? null : collecting.collected;
@@ -217,6 +219,7 @@ export function Timeline({ months, library, position, onProblem, stack, album, t
             position={open}
             onMove={setOpen}
             onClose={close}
+            onLeaving={leave}
             onProblem={onProblem}
             stack={stack}
           />,
@@ -227,15 +230,29 @@ export function Timeline({ months, library, position, onProblem, stack, album, t
 }
 
 /** The photo in the full-screen view. The back gesture of the device closes it. */
-function useOpenPhoto(library: Library) {
+function useOpenPhoto(library: Library, layout: Layout) {
   const [open, setOpen] = useState<Position | null>(null);
+  /** Where to go on when the open photo has left the timeline */
+  const next = useRef<Position | null>(null);
+  const latest = useRef(layout);
+  latest.current = layout;
   const isOpen = open !== null;
 
   useBackToClose(isOpen, () => setOpen(null));
 
   // A newer index may count differently, so the position would show another photo.
-  useEffect(() => () => setOpen(null), [library]);
-  return [open, setOpen] as const;
+  useEffect(
+    () => () => {
+      const place = next.current;
+      next.current = null;
+      setOpen((old) => (old && place && exists(latest.current, place) ? place : null));
+    },
+    [library],
+  );
+  const leave = (leaving: boolean) => {
+    next.current = open && leaving ? afterRemoval(layout, open) : null;
+  };
+  return { open, setOpen, leave };
 }
 
 interface MonthProps {
