@@ -1,4 +1,16 @@
-# Picstead
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
+    <img src="docs/images/logo.svg" alt="Picstead" width="320">
+  </picture>
+</h1>
+
+<p align="center">
+  <a href="https://github.com/ThomasPohl/picstead/actions/workflows/ci.yml"><img src="https://github.com/ThomasPohl/picstead/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-3d4bb8" alt="License: Apache 2.0"></a>
+  <a href="backend/pyproject.toml"><img src="https://img.shields.io/badge/python-3.11%2B-3d4bb8" alt="Python 3.11 or newer"></a>
+  <a href="docs/raspberry-pi.md"><img src="https://img.shields.io/badge/runs%20on-Raspberry%20Pi%20%7C%20Linux%20%7C%20Windows-3d4bb8" alt="Runs on Raspberry Pi, Linux and Windows"></a>
+</p>
 
 Picstead shows your own photo collection in the browser and on the phone without giving it away. The originals stay on your own storage. A nightly run indexes them, a small service delivers the web app. Both are meant for frugal devices such as a Raspberry Pi and also run on Windows. The app speaks English and German.
 
