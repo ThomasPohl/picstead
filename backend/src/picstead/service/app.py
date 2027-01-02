@@ -628,6 +628,11 @@ def create_app(config: Config) -> FastAPI:
 
     WithMeters = Annotated[Session, Depends(with_meters)]
 
+    def check_trashing(current: Session, field: changes.Field, value: int) -> None:
+        """Everybody may restore photos, but not everybody may delete them."""
+        if field == "trash" and value == 1 and not current.deletes:
+            raise HTTPException(403, "This account may not delete photos")
+
     def library() -> Iterator[sqlite3.Connection | None]:
         with open_snapshot(config.library_dir) as snapshot:
             if snapshot is not None:
@@ -719,6 +724,7 @@ def create_app(config: Config) -> FastAPI:
             "meters": config.meters is not None and current.meters,
             # Whether the account can switch them on and off
             "metersOffered": config.meters is not None,
+            "deletes": current.deletes,
             "imports": bool(importable(current)),
             "backup": backup and backup.state(),
             "runLate": run is not None
@@ -1330,7 +1336,7 @@ def create_app(config: Config) -> FastAPI:
         """Leaves a request for the run. Nothing is deleted before that."""
         if snapshot is None or body.area not in area_ids(current):
             raise HTTPException(404, "Unknown area")
-        if body.area not in config.trash:
+        if body.area not in config.trash or not current.deletes:
             raise HTTPException(403, "Deleting is not allowed")
         with trashing, request_errors():
             trash_requests.ask(
@@ -1434,6 +1440,7 @@ def create_app(config: Config) -> FastAPI:
     ) -> None:
         if body.value not in changes.ALLOWED[body.field]:
             raise HTTPException(422, "Value not allowed")
+        check_trashing(current, body.field, body.value)
         photo = snapshot and changes.find_photo(snapshot, area_ids(current), body.photo)
         if not snapshot or not photo:
             raise HTTPException(404, "Unknown photo")
@@ -1456,6 +1463,7 @@ def create_app(config: Config) -> FastAPI:
         """Somebody selected these photos, so even the last copy may go to the trash."""
         if body.value not in changes.ALLOWED[body.field]:
             raise HTTPException(422, "Value not allowed")
+        check_trashing(current, body.field, body.value)
         if snapshot is None:
             raise HTTPException(404, "Nothing indexed yet")
         photos = known_photos(snapshot, current, body.photos)
@@ -1675,6 +1683,12 @@ def create_app(config: Config) -> FastAPI:
         chosen = known_photos(snapshot, current, body.photos)
         photos = changes.find_photos(snapshot, ids, area_changes.with_copies(snapshot, chosen))
         leaving = {photo["id"] for photo in photos if photo["shown_in"] != body.area}
+        members = {area.id: area.members for area in area_store.for_user(current.user)}
+        if not current.deletes and any(
+            not members[photo["shown_in"]] <= members[body.area] for photo in photos
+        ):
+            # For the others, the photo would be as good as deleted.
+            raise HTTPException(403, "This account may not hide photos from others")
         if leaving:
             # Before the move, so that nobody sees a face without its name in between.
             entries = people.before_move(faces.get(snapshot), leaving)

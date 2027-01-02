@@ -49,12 +49,14 @@ class NewUser(BaseModel):
     name: Name
     password: Password
     admin: bool = False
+    deletes: bool = True
 
 
 class UserChange(BaseModel):
     password: Password | None = None
     admin: bool | None = None
     meters: bool | None = None
+    deletes: bool | None = None
 
 
 class AreaChange(BaseModel):
@@ -122,6 +124,7 @@ def routes(
                     "name": row["name"],
                     "admin": bool(row["admin"]),
                     "meters": bool(row["meters"]),
+                    "deletes": bool(row["deletes"]),
                     "lastSeen": row["last_seen"],
                 }
                 for row in accounts.all_accounts(connection)
@@ -164,6 +167,9 @@ def routes(
         with account_errors():
             accounts.add_user(connection, name, body.password, admin=body.admin)
         log_change(connection, current.user, "user-add", name)
+        if not body.deletes:
+            accounts.set_deletes(connection, name, allowed=False)
+            log_change(connection, current.user, "deletes-off", name)
 
     @router.put("/users/{name:path}", status_code=204)
     def change_user(name: str, body: UserChange, current: Confirmed, connection: Database) -> None:
@@ -176,6 +182,10 @@ def routes(
         if body.meters is not None:
             accounts.set_meters(connection, name, body.meters)
             action = "meters-on" if body.meters else "meters-off"
+            log_change(connection, current.user, action, name)
+        if body.deletes is not None:
+            accounts.set_deletes(connection, name, body.deletes)
+            action = "deletes-on" if body.deletes else "deletes-off"
             log_change(connection, current.user, action, name)
         if body.password is not None:
             with account_errors():

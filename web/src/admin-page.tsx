@@ -266,6 +266,7 @@ function Users({ admin, user, open, onChanged, onError }: ListProps) {
               <b>{one.name}</b>
               <small class="dim">
                 {one.admin && t("May manage. ")}
+                {!one.deletes && t("May not delete. ")}
                 {one.lastSeen ? t("Last active: {date}", { date: dateTime(one.lastSeen) }) : t("Not signed in")}
               </small>
             </span>
@@ -332,6 +333,7 @@ function NewUser({ onDone, onClose, onError }: FormProps & { onClose: () => void
             name: String(data.get("name")),
             password: String(data.get("password")),
             admin: data.has("admin"),
+            deletes: data.has("deletes"),
           }),
         );
       }}
@@ -344,6 +346,10 @@ function NewUser({ onDone, onClose, onError }: FormProps & { onClose: () => void
       <label class="check">
         <input type="checkbox" name="admin" />
         {t("May manage Picstead")}
+      </label>
+      <label class="check">
+        <input type="checkbox" name="deletes" defaultChecked />
+        {t("May delete photos")}
       </label>
       <p class="dim">
         {t("Afterwards, you choose at the storage locations which photos this person sees. They can change their password themselves under “Account”.")}
@@ -362,7 +368,7 @@ function NewUser({ onDone, onClose, onError }: FormProps & { onClose: () => void
 }
 
 function UserForm({
-  account: { name, admin, meters },
+  account: { name, admin, meters, deletes },
   offersMeters,
   onDone,
   onError,
@@ -375,12 +381,14 @@ function UserForm({
         const data = new FormData(event.currentTarget);
         const password = String(data.get("password"));
         const wanted = data.has("admin");
+        const allowed = data.has("deletes");
         const shown = offersMeters ? data.has("meters") : meters;
         void start(() =>
           api.changeUser(name, {
             ...(password ? { password } : {}),
             ...(wanted !== admin ? { admin: wanted } : {}),
             ...(shown !== meters ? { meters: shown } : {}),
+            ...(allowed !== deletes ? { deletes: allowed } : {}),
           }),
         );
       }}
@@ -390,6 +398,10 @@ function UserForm({
       <label class="check">
         <input type="checkbox" name="admin" defaultChecked={admin} />
         {t("May manage Picstead")}
+      </label>
+      <label class="check">
+        <input type="checkbox" name="deletes" defaultChecked={deletes} />
+        {t("May delete photos")}
       </label>
       {offersMeters && (
         <label class="check">

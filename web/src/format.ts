@@ -142,6 +142,7 @@ export function errorText(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 0) return t("Picstead cannot be reached at the moment.");
     if (error.status === 401) return t("The name or password is wrong.");
+    if (error.status === 403) return t("Your account may not do this.");
     if (error.status === 429) {
       return t("Too many attempts. Please wait {count}.", { count: count(error.retryAfter || 30, t("second"), t("seconds")) });
     }

@@ -12,6 +12,7 @@ import { Album as AlbumIcon, Heart, Pencil, Share, Trash } from "./icons";
 import { useNotify } from "./notify";
 import { PhotographerDialog, usePhotographerChange } from "./photographer-dialog";
 import { PlaceDialog, usePlaceChange } from "./place-dialog";
+import { MayDelete } from "./rights";
 import { ShareDialog } from "./share-dialog";
 import { TagDialog, changeTags } from "./tag-dialog";
 import { useTiles } from "./tiles-hook";
@@ -44,6 +45,7 @@ export function SelectionBar({ run, photos, album, tag, person, onRemove, onDone
   const [comparing, setComparing] = useState(false);
   const [looking, setLooking] = useState(false);
   const areas = useContext(AreasContext);
+  const mayDelete = useContext(MayDelete);
   const changeArea = useAreaChange(onChanged);
   const changePlace = usePlaceChange();
   const changePhotographer = usePhotographerChange();
@@ -210,15 +212,17 @@ export function SelectionBar({ run, photos, album, tag, person, onRemove, onDone
       >
         <Pencil />
       </button>
-      <button
-        type="button"
-        class="round"
-        aria-label={t("Move to trash")}
-        disabled={unusable}
-        onClick={() => trash()}
-      >
-        <Trash />
-      </button>
+      {mayDelete && (
+        <button
+          type="button"
+          class="round"
+          aria-label={t("Move to trash")}
+          disabled={unusable}
+          onClick={() => trash()}
+        >
+          <Trash />
+        </button>
+      )}
       {photos.length === 2 && photos.every(([, , color, isVideo]) => color && !isVideo) && (
         <button type="button" disabled={busy} onClick={() => setComparing(true)}>
           {t("Compare")}

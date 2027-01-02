@@ -19,9 +19,9 @@ export interface Task {
 const PREVIEWS = 4;
 
 /** What waits for a decision. New kinds of decisions only need an entry here. */
-export function tasksIn({ duplicates, versions, review, dates, imports }: Cleanup): Task[] {
+export function tasksIn({ duplicates, versions, review, dates, imports }: Cleanup, mayDelete = true): Task[] {
   const tasks: Task[] = [];
-  if (duplicates.total + versions.total) {
+  if (mayDelete && duplicates.total + versions.total) {
     const parts = [
       duplicates.total && t("{total} present more than once", { total: count(duplicates.total, t("photo"), t("photos")) }),
       versions.total && t("{total} in several versions", { total: count(versions.total, t("photo"), t("photos")) }),
@@ -54,7 +54,7 @@ export function tasksIn({ duplicates, versions, review, dates, imports }: Cleanu
       photos: [],
     });
   }
-  if (review.blurry) {
+  if (mayDelete && review.blurry) {
     tasks.push({
       title: t("Blurry photos"),
       detail: count(review.blurry, t("suggestion"), t("suggestions")) + t(" to sort out"),
@@ -63,7 +63,7 @@ export function tasksIn({ duplicates, versions, review, dates, imports }: Cleanu
       photos: [],
     });
   }
-  if (review.screenshots) {
+  if (mayDelete && review.screenshots) {
     tasks.push({
       title: t("Screenshots"),
       detail: count(review.screenshots, t("suggestion"), t("suggestions")) + t(" to sort out"),

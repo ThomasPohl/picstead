@@ -55,7 +55,7 @@ interface Props {
 export function TasksPage({ overview, cleanup: { found, failed } }: Props) {
   const edits = useEdits();
   useLayoutEffect(() => window.scrollTo(0, 0), []);
-  const tasks = found ? tasksIn(found) : [];
+  const tasks = found ? tasksIn(found, overview.deletes) : [];
   const tiles = useTiles(
     found?.run,
     tasks.flatMap(({ photos }) => photos),
@@ -117,14 +117,16 @@ export function TasksPage({ overview, cleanup: { found, failed } }: Props) {
           </p>
         </section>
       )}
-      <section>
-        <h2>{t("Trash")}</h2>
-        <p>
-          <a class="button" href={TRASH}>
-            {t("View {what}", { what: found ? count(found.trash.total, t("photo"), t("photos")) : t("Trash") })}
-          </a>
-        </p>
-      </section>
+      {overview.deletes && (
+        <section>
+          <h2>{t("Trash")}</h2>
+          <p>
+            <a class="button" href={TRASH}>
+              {t("View {what}", { what: found ? count(found.trash.total, t("photo"), t("photos")) : t("Trash") })}
+            </a>
+          </p>
+        </section>
+      )}
     </main>
   );
 }

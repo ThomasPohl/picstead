@@ -4,6 +4,7 @@ import { ProgramAccess } from "./access";
 import { ADMIN, AdminPage, OwnPassword } from "./admin-page";
 import { ALBUMS, AlbumsPage } from "./albums-page";
 import { AreasContext } from "./area-dialog";
+import { MayDelete } from "./rights";
 import { ApiError, api, type Device, type Overview } from "./api";
 import { themeOf } from "./collage";
 import { CollagePage, HiddenThemes } from "./collage-page";
@@ -210,7 +211,8 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
   return (
     <EditsContext.Provider value={edits}>
       <AreasContext.Provider value={overview.areas}>
-      <Navigation page={page || "#"} overview={overview} waiting={cleanup.found ? tasksIn(cleanup.found).length : 0} />
+      <MayDelete.Provider value={overview.deletes}>
+      <Navigation page={page || "#"} overview={overview} waiting={cleanup.found ? tasksIn(cleanup.found, overview.deletes).length : 0} />
       <Notices>
       <CollectingProvider run={run} onChanged={() => void onRefresh()}>
       {page === ACCOUNT ? (
@@ -221,7 +223,7 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
         <CollectionsPage overview={overview} onError={onError} />
       ) : page === TASKS ? (
         <TasksPage overview={overview} cleanup={cleanup} />
-      ) : page === CLEANUP || page === TRASH ? (
+      ) : overview.deletes && (page === CLEANUP || page === TRASH) ? (
         <CleanupPage areas={overview.areas} state={run} atTrash={page === TRASH} onChanged={onRefresh} onError={onError} />
       ) : page === DATE_CONFLICTS ? (
         <DateConflictsPage areas={overview.areas} state={run} onChanged={onRefresh} onError={onError} />
@@ -243,7 +245,7 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
         <FacesPage key={person} name={person} state={run} onError={onError} />
       ) : theme ? (
         <CollagePage key={theme} theme={theme} onError={onError} />
-      ) : review ? (
+      ) : overview.deletes && review ? (
         <ReviewPage
           key={review}
           kind={review}
@@ -279,6 +281,7 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
       )}
       </CollectingProvider>
       </Notices>
+      </MayDelete.Provider>
       </AreasContext.Provider>
     </EditsContext.Provider>
   );

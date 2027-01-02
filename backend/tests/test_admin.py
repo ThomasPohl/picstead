@@ -1,4 +1,5 @@
 import json
+import random
 import time
 from collections.abc import Iterator
 from dataclasses import replace
@@ -84,7 +85,13 @@ def test_accounts(admin: TestClient) -> None:
     assert problem(admin.post("/api/admin/users", json=short)) == (409, "account")
 
     users = {user["name"]: user for user in admin.get("/api/admin").json()["users"]}
-    assert users["carla"] == {"name": "carla", "admin": False, "meters": True, "lastSeen": None}
+    assert users["carla"] == {
+        "name": "carla",
+        "admin": False,
+        "meters": True,
+        "deletes": True,
+        "lastSeen": None,
+    }
     assert users["anna"]["admin"]
     assert users["anna"]["lastSeen"]
 
@@ -230,3 +237,38 @@ def test_first_account_may_manage(
     capsys.readouterr()
     cli.main(["--config", config, "user", "list"])
     assert capsys.readouterr().out.split("\n")[:3] == ["anna (admin)", "ben (admin)", "carla"]
+
+
+def test_users_who_may_not_delete(managed: Library, admin: TestClient) -> None:
+    run(managed.config)
+    private_area_of_ben(managed, admin)
+    config = replace(managed.config, trash=frozenset({"shared"}))
+    with TestClient(create_app(config), headers=GUARD) as ben:
+        assert sign_in(ben, "ben") == 204
+        photos = ben.get("/api/search?area=shared").json()["photos"]
+        photo, other = photos[0][0], photos[1][0]
+
+        def put(client: TestClient, value: int, path: str = "", field: str = "trash") -> int:
+            body = {"id": random.randbytes(16).hex(), "field": field, "value": value}
+            which = {"photos": [photo]} if path else {"photo": photo, "last_copy": True}
+            return client.post(f"/api/changes{path}", json={**body, **which}).status_code
+
+        assert ben.get("/api/overview").json()["deletes"] is True
+        assert admin.put("/api/admin/users/ben", json={"deletes": False}).status_code == 204
+        assert ben.get("/api/overview").json()["deletes"] is False
+        assert put(ben, 1) == put(ben, 1, "/many") == 403
+        assert put(ben, 1, field="favorite") == 204
+        body = {"id": random.randbytes(16).hex(), "area": "shared", "digest": "0" * 16}
+        assert ben.post("/api/trash", json=body).status_code == 403
+
+        # Nobody else would see the photo any more.
+        areas = {area["name"]: area["id"] for area in ben.get("/api/overview").json()["areas"]}
+        alone = areas["Privat Ben"]
+        move = {"id": random.randbytes(16).hex(), "photos": [other], "area": alone}
+        assert ben.post("/api/areas", json=move).status_code == 403
+
+        assert put(admin, 1, "/many") == 204
+        # Restoring does no harm.
+        assert put(ben, 0) == 204
+        assert admin.put("/api/admin/users/ben", json={"deletes": True}).status_code == 204
+        assert put(ben, 1, "/many") == 204
