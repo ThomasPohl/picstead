@@ -80,6 +80,16 @@ class Helper:
     only: bool = False
 
 
+@dataclass(frozen=True)
+class Notifications:
+    """Messages to phones, see service/notifications.py"""
+
+    # Whom the makers of the browsers can ask if something is wrong
+    contact: str
+    # The service leaves them here, and `picstead send` has access to the internet.
+    outbox: Path
+
+
 # Home networks. Addresses from the internet are never in them.
 _HOME = (
     "127.0.0.0/8",
@@ -152,6 +162,7 @@ class Config:
     imports: Imports | None = None
     # Areas where entries by hand are also written next to the photos, see nightly/entries.py
     entries: frozenset[str] = frozenset()
+    notifications: Notifications | None = None
 
     def own_folders(self) -> list[Path]:
         folders = [self.library_dir, self.service_dir, self.log_copy_dir, self.settings_dir]
@@ -216,6 +227,7 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
     trash = _Table("trash", root.take("trash", dict, {}))
     imports = _Table("import", root.take("import", dict, {}))
     entries = _Table("entries", root.take("entries", dict, {}))
+    notifications = _Table("notifications", root.take("notifications", dict, {}))
     area_tables = root.take("areas", list, [])
     root.done()
 
@@ -252,10 +264,11 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
         trash=_parse_open(trash),
         imports=_parse_imports(imports, path),
         entries=_parse_open(entries),
+        notifications=_parse_notifications(notifications, path),
         areas=tuple(_parse_area(_Table("areas", item), path) for item in area_tables),
     )
     own = (storage, server, run, faces, contents, meters, mcp, helper, backup)
-    for table in (*own, sorting, trash, imports, entries):
+    for table in (*own, sorting, trash, imports, entries, notifications):
         table.done()
     _check(config)
     return config
@@ -337,6 +350,19 @@ def _parse_imports(table: _Table, path: Any) -> Imports | None:
     if areas and not folder:
         raise ConfigError("import.areas needs import.folder")
     return Imports(path(folder), areas) if areas else None
+
+
+def _parse_notifications(table: _Table, path: Any) -> Notifications | None:
+    enabled = table.take("enabled", bool, False)
+    contact = table.take("contact", str, "")
+    outbox = table.take("outbox", str, "")
+    if not enabled:
+        return None
+    if not re.fullmatch(r"mailto:[^@\s]+@[^@\s]+\.[^@\s]+|https://[^/\s]+\S*", contact):
+        raise ConfigError('notifications.contact must be like "mailto:you@example.org"')
+    if not outbox:
+        raise ConfigError("notifications.outbox is missing")
+    return Notifications(contact, path(outbox))
 
 
 def _parse_area(table: _Table, path: Any) -> Area:

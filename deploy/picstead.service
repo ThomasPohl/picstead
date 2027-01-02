@@ -23,6 +23,8 @@ StateDirectoryMode=0700
 ReadWritePaths=-/mnt/entries -/mnt/handangaben
 # Storage locations that were set up in the app. The run reads them.
 ReadWritePaths=-/var/lib/picstead/settings
+# Notifications. Only picstead-send.service may use the internet.
+ReadWritePaths=-/var/lib/picstead/outbox
 IPAddressDeny=any
 IPAddressAllow=localhost
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX

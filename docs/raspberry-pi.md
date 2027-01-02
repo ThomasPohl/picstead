@@ -499,6 +499,32 @@ Programs such as Claude can use this to search for photos and read details such 
 
 **Only in the home network:** The service refuses requests whose address is not from a private network. A VPN into your own router usually belongs to it. `networks` can narrow this down. Access does not work in the Claude app on the phone and on claude.ai, because they connect from the internet. If there is a tunnel or another proxy in front of Caddy, the service only sees its address. In this case, block `/mcp` there.
 
+## Notifications on the phone
+
+Picstead can report on phones and computers if the run has problems or the backup of the photos is too old. Only administrators get these two. Everybody can get a hint in the morning if there are photos of this day from earlier years.
+
+The notifications pass through the service of the maker of the browser, that is Google, Apple, Mozilla or Microsoft. They are encrypted and only say what they are about, without names, places or photos. The maker sees when a device gets one, and the contact from the configuration.
+
+1. In the configuration, `contact` needs an address of yours:
+
+   ```toml
+   [notifications]
+   enabled = true
+   contact = "mailto:you@example.org"
+   outbox = "/var/lib/picstead/outbox"
+   ```
+
+2. Start sending and the service:
+
+   ```sh
+   sudo systemctl enable --now picstead-send.path picstead-send.timer
+   sudo systemctl restart picstead
+   ```
+
+3. On each device, open “Account”, choose the kinds under “Notifications” and switch them on. On an iPhone or iPad, add Picstead to the Home Screen first and open it from there. “Send a test” shows whether it works.
+
+The service itself still has no access to the internet. It leaves the notifications in the folder `outbox`, and `picstead-send.service` takes them from there. This program sees neither photos nor accounts. Without a connection, it tries again every 15 minutes for twelve hours. If the Pi is switched off or the service does not run, no notification can come.
+
 ## Backup
 
 Previews can be created again. Accounts, configuration, numbers of photos and everything entered by hand, for example favorites, cannot.
@@ -579,6 +605,7 @@ Do not let the folder lead to the originals in a second way, such as another sha
 | An old video has no playable version yet | Videos are converted at the end of the run. `journalctl -u picstead-run` shows the state. |
 | “Account” says that the copy does not work | `sudo systemctl start mnt-entries.mount`. Then the service tries again within ten minutes. |
 | The app cannot be reached | `systemctl status picstead` and `journalctl -u picstead -n 50` |
+| A test notification does not arrive | `journalctl -u picstead-send -n 20`. Without any lines, `systemctl status picstead-send.path` shows whether sending is switched on. |
 | Signing in works, but the form appears again | The page was opened without HTTPS. |
 
 ## What the services may do
@@ -595,12 +622,15 @@ Do not let the folder lead to the originals in a second way, such as another sha
 | Password of the share | no access | no access |
 | Network | only on the Pi itself | none |
 
+If [notifications](#notifications-on-the-phone) are switched on, `picstead-send.service` may use the internet. It runs as `picstead-service`, but of all data it only sees the folder with the encrypted notifications.
+
 Programs for images and FFmpeg run within the nightly run and therefore have no network either. The system connects the share, not the run.
 
 ## Removing
 
 ```sh
-sudo systemctl disable --now picstead.service picstead-run.timer picstead-run.path
+sudo systemctl disable --now picstead.service picstead-run.timer picstead-run.path \
+  picstead-send.timer picstead-send.path
 sudo rm -r /opt/picstead /usr/local/bin/picstead /etc/systemd/system/picstead*
 sudo systemctl daemon-reload
 ```

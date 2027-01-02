@@ -39,6 +39,7 @@ Code, comments, addresses, commits and documentation are English. The app speaks
 
 - **Texts:** In the code, each text is written as `t("English text")`. The German one is in `web/src/de.ts` under the same words, and the build fails if it is missing. `rich()` does the same for texts that contain elements. `i18n.ts` chooses the language: the choice on the page “Account”, otherwise the language of the browser.
 - **Service:** It answers with codes, numbers and English messages for developers, never with texts for the page.
+- **Exception:** The service worker has to be a single file, so `push-text.ts` contains the texts of notifications in both languages itself.
 - **Names:** Contents, towns and countries have German names in the databases. They also serve as keys there and do not change. `web/src/names.ts` shows English ones, which `backend/tools/build_english_names.py` collects in `english.json`.
 - **Search:** It understands dates and words in both languages, no matter which one the app speaks.
 - **Old addresses:** The pages used to have German addresses. `web/src/addresses.ts` leads them to the new ones.
@@ -170,6 +171,16 @@ The routes are in `service/admin.py`, the page in `web/src/admin-page.tsx`.
 ### Warnings
 
 Administrators see above the timeline if no run has finished for two and a half days, if entries by hand cannot be copied or if the backup of the photos is too old. Another program makes the backup. Picstead only knows the time of a file of it (`service/backup.py`) and looks at it every ten minutes in a thread of its own, so that a hanging storage does not hold up the app.
+
+### Notifications
+
+Phones and computers can report the same, and photos “On this day”. This is Web Push: The browser registers with the service of its maker, and Picstead sends each message there.
+
+- **The service stays without internet.** `service/notifications.py` looks every minute what is new, encrypts a message for each device (`service/web_push.py`, RFC 8291 and 8292) and leaves it in the folder `outbox`. `picstead send` (`outbox.py`) carries it on in a systemd unit of its own, which sees neither photos nor accounts.
+- **Only known services.** The address comes from the browser of a user. `outbox.py` only accepts those of Google, Mozilla, Apple and Microsoft and follows no redirects, so that nobody can reach devices in the home network with it.
+- **Only the subject.** A message contains a code such as `run-late` and the language. The words are in `web/src/push-text.ts`.
+- **Everything once.** `push_sent` remembers what a device knows. A problem is reported again when it was solved in between. Memories come from nine in the morning.
+- **A device belongs to a session.** Signing out ends its notifications, and so does the browser if it withdraws the address.
 
 ## Help from another computer
 

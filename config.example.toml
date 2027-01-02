@@ -96,6 +96,14 @@ minutes = 30
 # folder = "/mnt/import"
 # areas = ["test"]
 
+# Notifications on phones and computers, for example if the run fails. Everybody switches them on for
+# each device on the page "Account". They pass through the service of the maker of the browser, which
+# can write to the contact if something is wrong. Needs two more units, see docs/raspberry-pi.md.
+[notifications]
+enabled = false
+contact = "mailto:you@example.org"
+outbox = "/var/lib/picstead/outbox"
+
 # Access for AI programs such as Claude (MCP). They only read details of the photos, and each
 # person creates their own access on the page "Account". Only devices in the home network get in.
 [mcp]

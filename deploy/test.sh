@@ -9,7 +9,8 @@ fail() {
 	exit 1
 }
 
-sudo systemd-analyze verify /etc/systemd/system/picstead{.service,-run.service,-run.timer,-run.path}
+sudo systemd-analyze verify /etc/systemd/system/picstead{,-run,-send}.service \
+	/etc/systemd/system/picstead-{run,send}.{timer,path}
 
 photos=$(mktemp -d)
 (cd backend && uv run --quiet --no-default-groups picstead testdata "$photos/test" \
@@ -157,6 +158,30 @@ done
 [ -n "$copy" ] || fail "The entries were not copied."
 sudo umount /mnt/entries
 
+# Notifications: the service leaves them, another program without access to the rest sends them.
+sudo sed -i '/^\[notifications\]/,/^enabled/s/^enabled = false/enabled = true/' /etc/picstead/config.toml
+sudo systemctl restart picstead.service
+curl -sS --fail --retry 20 --retry-delay 1 --retry-all-errors "$server/api/health"
+# The example of RFC 8291. This device does not exist.
+curl -sS --fail -b "$cookies" -X PUT -H 'X-Picstead: 1' -H 'Content-Type: application/json' -d '{
+	"address": "https://fcm.googleapis.com/fcm/send/example", "auth": "BTBZMqHH6r4Tts7J_aSIgg",
+	"p256dh": "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+	"kinds": ["run"], "language": "en"}' "$server/api/notifications"
+curl -sS --fail -b "$cookies" -X POST -H 'X-Picstead: 1' "$server/api/notifications/test"
+outbox=/var/lib/picstead/outbox
+waiting() { sudo find "$outbox/waiting" -name '*.json'; }
+[ -n "$(waiting)" ] || fail "The service has not left a notification."
+# Damaged, so that nothing really goes out from here
+sudo truncate -s 0 "$(waiting)"
+sudo systemctl start picstead-send.path
+sudo -u picstead-service touch "$outbox/ready"
+for _ in $(seq 30); do
+	[ -n "$(waiting)" ] || break
+	sleep 1
+done
+[ -z "$(waiting)" ] || fail "The notification was not picked up."
+sudo systemctl stop picstead-send.path
+
 # The same limits as the run, but with a program that tries to exceed them.
 probe=/opt/picstead/probe.py
 override=/run/systemd/system/picstead-run.service.d
@@ -190,4 +215,27 @@ sudo systemctl daemon-reload
 if sudo -u picstead-service touch /mnt/photos/shared/new 2>/dev/null; then
 	fail "The service can change photos."
 fi
+sudo tee "$probe" >/dev/null <<'PYTHON'
+import os
+import socket
+
+assert os.listdir("/var/lib/picstead") == ["outbox"]
+try:
+    photos = os.listdir("/mnt")
+except OSError:
+    photos = []
+assert not photos
+open("/var/lib/picstead/outbox/probe", "w").close()
+socket.socket(socket.AF_INET).close()
+PYTHON
+override=/run/systemd/system/picstead-send.service.d
+sudo mkdir -p "$override"
+printf '[Service]\nExecStart=\nExecStart=/usr/bin/python3 %s\n' "$probe" |
+	sudo tee "$override/test.conf" >/dev/null
+sudo systemctl daemon-reload
+sudo -u picstead-service touch "$outbox/waiting/probe"
+sudo systemctl start picstead-send.service || fail "The sending of notifications sees too much."
+sudo test -e "$outbox/probe" || fail "The program for notifications did not start."
+sudo rm -r "$override" "$probe" "$outbox/probe" "$outbox/waiting/probe"
+sudo systemctl daemon-reload
 echo "Everything is fine."

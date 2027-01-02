@@ -1,0 +1,45 @@
+[Unit]
+Description=Picstead: send waiting notifications to phones
+# Nothing to do most of the time
+ConditionDirectoryNotEmpty=/var/lib/picstead/outbox/waiting
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=picstead-service
+Group=picstead
+UMask=0077
+Environment=PICSTEAD_CONFIG=/etc/picstead/config.toml
+ExecStart=/opt/picstead/venv/bin/picstead send
+TimeoutStartSec=5min
+MemoryMax=256M
+
+# The only part of Picstead with access to the internet. So it sees neither photos nor accounts,
+# only the notifications, which the service has encrypted.
+TemporaryFileSystem=/var/lib/picstead:ro
+BindPaths=/var/lib/picstead/outbox
+InaccessiblePaths=-/mnt -/media -/srv
+ProtectSystem=strict
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+CapabilityBoundingSet=
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged

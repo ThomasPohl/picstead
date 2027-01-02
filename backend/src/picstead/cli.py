@@ -1,5 +1,5 @@
 """Command line: `picstead serve`, `run`, `assist`, `models`, `user`, `restore`, `read-entries`,
-`compare`, `check-backup` and `testdata`."""
+`send`, `compare`, `check-backup` and `testdata`."""
 
 import argparse
 import csv
@@ -48,6 +48,8 @@ def _parser() -> argparse.ArgumentParser:
 
     commands.add_parser("read-entries", help="read back the entries that lie next to the photos")
 
+    commands.add_parser("send", help="send waiting notifications to phones")
+
     compare = commands.add_parser(
         "compare", help="show what an import of a folder would bring, without changing anything"
     )
@@ -89,6 +91,8 @@ def main(arguments: list[str] | None = None) -> int:
                 return _restore(options)
             case "read-entries":
                 return _read_entries(options)
+            case "send":
+                return _send(options)
             case "compare":
                 return _compare(options)
             case "check-backup":
@@ -245,6 +249,16 @@ def _read_entries(options: argparse.Namespace) -> int:
             f"{report.waiting} photos with entries are not in the index yet."
             " Execute this again after the next complete run."
         )
+    return 0
+
+
+def _send(options: argparse.Namespace) -> int:
+    from picstead.outbox import send_all
+
+    config = load_config(options.config)
+    if config.notifications:
+        # What is left waits for the next call.
+        send_all(config.notifications.outbox)
     return 0
 
 
