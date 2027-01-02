@@ -122,6 +122,19 @@ picstead run
 [ "$(sorting | field '["requests"][0]["moved"]')" -gt 0 ] || fail "Nothing was sorted."
 [ "$(contents)" = "$before" ] || fail "Files have changed while sorting."
 
+# Entries by hand reach the copy, even if the folder is only connected after the start.
+sudo mount -t tmpfs -o "uid=$(id -u picstead-service),mode=0700" tmpfs /mnt/entries
+curl -sS --fail -b "$cookies" -H 'X-Picstead: 1' -H 'Content-Type: application/json' \
+	-d "{\"id\":\"$(printf '%032d' 1)\",\"photo\":\"$photo\",\"field\":\"favorite\",\"value\":1}" \
+	"$server/api/changes"
+for _ in $(seq 90); do
+	copy=$(sudo find /mnt/entries -name 'changes-*.db')
+	[ -z "$copy" ] || break
+	sleep 1
+done
+[ -n "$copy" ] || fail "The entries were not copied."
+sudo umount /mnt/entries
+
 # Entries by hand lie next to the photos and can be read back.
 curl -sS --fail -b "$cookies" -H 'X-Picstead: 1' -H 'Content-Type: application/json' \
 	-d "{\"id\":\"$(printf '%032d' 8)\",\"photos\":[\"$photo\"],\"tag\":\"Deployed\",\"present\":true}" \
@@ -143,19 +156,6 @@ sudo systemctl start picstead.service
 curl -sS --fail --retry 20 --retry-delay 1 --retry-all-errors "$server/api/health"
 sudo rm -r "$writable"
 sudo systemctl daemon-reload
-
-# Entries by hand reach the copy, even if the folder is only connected after the start.
-sudo mount -t tmpfs -o "uid=$(id -u picstead-service),mode=0700" tmpfs /mnt/entries
-curl -sS --fail -b "$cookies" -H 'X-Picstead: 1' -H 'Content-Type: application/json' \
-	-d "{\"id\":\"$(printf '%032d' 1)\",\"photo\":\"$photo\",\"field\":\"favorite\",\"value\":1}" \
-	"$server/api/changes"
-for _ in $(seq 90); do
-	copy=$(sudo find /mnt/entries -name 'changes-*.db')
-	[ -z "$copy" ] || break
-	sleep 1
-done
-[ -n "$copy" ] || fail "The entries were not copied."
-sudo umount /mnt/entries
 
 # The same limits as the run, but with a program that tries to exceed them.
 probe=/opt/picstead/probe.py

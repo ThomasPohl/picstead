@@ -24,6 +24,7 @@ import logging
 import os
 import shutil
 import sqlite3
+import sys
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass
@@ -487,9 +488,10 @@ def write_copy(original: Path, part: Path, sha256: str) -> None:
             writer.write(chunk)
         writer.flush()
         os.fsync(writer.fileno())
-        with suppress(AttributeError, OSError):  # not on every system
+        if sys.platform == "linux":
             # Whoever reads it now gets it from the drive and not from memory.
-            os.posix_fadvise(writer.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
+            with suppress(OSError):
+                os.posix_fadvise(writer.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
     if digest.hexdigest() != sha256:
         raise RefusedError("changed")
 
