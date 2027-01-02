@@ -1,0 +1,46 @@
+[Unit]
+Description=Picstead: pass meter readings on to home automation
+# Nothing to do most of the time
+ConditionPathExists=/var/lib/picstead/readings/waiting.json
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=picstead-service
+Group=picstead
+UMask=0077
+Environment=PICSTEAD_CONFIG=/etc/picstead/config.toml
+ExecStart=/opt/picstead/venv/bin/picstead publish
+TimeoutStartSec=5min
+MemoryMax=256M
+
+# Of all data, it only sees the newest readings. It reaches the home network, not the internet.
+TemporaryFileSystem=/var/lib/picstead:ro
+BindPaths=/var/lib/picstead/readings
+InaccessiblePaths=-/mnt -/media -/srv
+ProtectSystem=strict
+IPAddressDeny=any
+IPAddressAllow=localhost 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 fc00::/7 fe80::/10
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+CapabilityBoundingSet=
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged

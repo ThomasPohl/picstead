@@ -357,6 +357,7 @@ This is also off until `[meters]` switches it on. It needs `[contents]`, because
 - **Water meters** with wheels behind curved glass are not read reliably. Their reading is entered by hand. Once the kind is known for a meter number, it applies to all photos of this meter.
 - **Off for single accounts:** The column `meters` of `user` in `service.db` switches the whole function off for one person, under “Account” or in the administration. `/api/meters` then answers with 404, and the details of a photo say nothing about a reading. Readings and entries stay, also the choice to hide photos of meters in the timeline.
 - **Histories** are arranged by `service/meters.py` by kind, meter number and register. A meter never runs backwards: Readings that do not fit into the longest rising row are marked and do not count for the consumption.
+- **Home automation** gets the newest reading of each meter through MQTT. The service has no access to other devices, so `service/meter_export.py` only writes `waiting.json`, and `picstead publish` (`publish.py`) hands it to the broker in a unit of its own. Afterwards, `sent.json` says what the broker knows. Values that are gone, for example after correcting a meter number, are removed there.
 - **Hiding** is up to each account. It only affects photos with a known reading. They stay in search and albums.
 
 ## Dates by hand

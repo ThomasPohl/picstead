@@ -22,7 +22,7 @@ Picstead shows your own photo collection in the browser and on the phone without
 - albums from folder names and by hand, suggested albums for detected trips, memories of earlier years and collages that change every day
 - setting date and place, own names for places such as “Home”, clarifying conflicting dates, assigning cameras to people, assigning single photos to a private area
 - stacks of similar photos, hiding exact duplicates and smaller versions, suggestions for sorting out screenshots and blurry photos
-- reading electricity and gas meters
+- reading electricity and gas meters, also for home automation through MQTT
 - a review of the year with the best photos, as a PDF for printing
 - links to single albums for people without an account
 - notifications on the phone if the nightly run or the backup has problems, and for memories
@@ -65,6 +65,7 @@ The service can only be reached on its own device. For other devices in the home
 | `picstead run` | Index all areas once. With `--max-minutes 120`, the run stops in time and continues the next time. |
 | `picstead serve` | Start the service |
 | `picstead share` | Show shared albums to guests, see the [guide](docs/raspberry-pi.md#sharing-albums-by-link) |
+| `picstead publish` | Pass [meter readings](docs/raspberry-pi.md#passing-readings-on-to-home-automation) on through MQTT |
 | `picstead send` | Send waiting [notifications](docs/raspberry-pi.md#notifications-on-the-phone) |
 | `picstead assist` | Do the expensive steps in advance on a faster computer, see the [guide](docs/raspberry-pi.md#moving-expensive-steps-elsewhere) |
 | `picstead models` | Download the models for the search for people and contents and for meters, see the [guide](docs/raspberry-pi.md#finding-people-and-contents) |

@@ -257,6 +257,48 @@ Whoever does not need this can switch it off under “Account”. An administrat
 
 It works best straight from the front, without reflections on the display and so close that the meter fills the photo. For meters with several displays, each needs a photo of its own.
 
+### Passing readings on to home automation
+
+Picstead can send the newest reading of each meter to an MQTT broker in the home network. Most home automation systems contain one or an adapter for it. The adapter may have to run as a server (broker) for this.
+
+1. If the broker needs a password, put it into a file that only the service can read. The command waits for the password, then press Enter and Ctrl+D:
+
+   ```sh
+   sudo install -m 0400 -o picstead-service /dev/stdin /etc/picstead/mqtt-password
+   ```
+
+2. In the configuration:
+
+   ```toml
+   [mqtt]
+   enabled = true
+   host = "192.168.1.10"
+   user = "picstead"
+   password_file = "/etc/picstead/mqtt-password"
+   areas = ["shared"]
+   folder = "/var/lib/picstead/readings"
+   ```
+
+   Leave out `user` and `password_file` if the broker needs none. `areas` names the areas whose meters are passed on. Everybody with access to the broker can read them.
+
+3. Start sending and the service:
+
+   ```sh
+   sudo systemctl enable --now picstead-publish.path picstead-publish.timer
+   sudo systemctl restart picstead
+   ```
+
+Each meter gets two topics, which the broker keeps:
+
+| Topic | Content |
+| --- | --- |
+| `picstead/meters/power/12345678/1_8_0/value` | Reading, in kWh for electricity and m³ for gas and water |
+| `picstead/meters/power/12345678/1_8_0/date` | When the photo was taken, as `2027-08-14T15:30:00` |
+
+The parts are the kind (`power`, `gas` or `water`), the number of the meter, and for bidirectional meters the register. Uncertain readings and those that do not fit to the others are only sent after somebody has confirmed or corrected them under “Meters”. Older readings are not sent. Home automation records the time when a value arrives, not that of the photo, which is why the date has a topic of its own.
+
+`journalctl -u picstead-publish` shows whether it works. If the broker cannot be reached, Picstead tries again every 15 minutes.
+
 ## Moving expensive steps elsewhere
 
 A PC can compute previews, people, contents and videos much faster than the Pi. This is worthwhile above all when indexing for the first time. The PC only reads the originals and puts finished results into a handover folder on the storage. The next run on the Pi checks and uses them. If the PC is off, the Pi computes them itself.
@@ -658,13 +700,16 @@ If [notifications](#notifications-on-the-phone) are switched on, `picstead-send.
 
 If [sharing by link](#sharing-albums-by-link) is switched on, `picstead-share.service` shows the copies of shared previews to guests. It has the user `picstead-share`, can read only these copies and the program itself, and change nothing.
 
+If [meter readings are passed on](#passing-readings-on-to-home-automation), `picstead-publish.service` may reach the home network, but not the internet. Of all data, it only sees the newest readings.
+
 Programs for images and FFmpeg run within the nightly run and therefore have no network either. The system connects the share, not the run.
 
 ## Removing
 
 ```sh
 sudo systemctl disable --now picstead.service picstead-run.timer picstead-run.path \
-  picstead-send.timer picstead-send.path picstead-share.service
+  picstead-send.timer picstead-send.path picstead-share.service \
+  picstead-publish.timer picstead-publish.path
 sudo rm -r /opt/picstead /usr/local/bin/picstead /etc/systemd/system/picstead*
 sudo systemctl daemon-reload
 ```
