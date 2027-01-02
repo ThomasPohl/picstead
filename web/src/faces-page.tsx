@@ -112,10 +112,10 @@ export function FacesPage({ name, state, onError }: Props) {
           <div class="selection" role="toolbar" aria-label={t("Selection")}>
             <p role="status">{chosenText}</p>
             <button type="button" disabled={busy} onClick={() => void correct(null)}>
-              {t("Not {name}", { name })}
+              {t("Remove name")}
             </button>
             <button type="button" disabled={busy} onClick={ask}>
-              {t("Someone else")}
+              {t("Assign to another person")}
             </button>
             <button
               type="button"

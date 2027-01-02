@@ -247,7 +247,7 @@ export function SelectionBar({ run, photos, album, tag, person, onRemove, onDone
       )}
       {mayChange && person && (
         <button type="button" disabled={unusable} onClick={() => notThis(person)}>
-          {t("Not {name}", { name: person })}
+          {t("Remove the name {name}", { name: person })}
         </button>
       )}
       {tagging && (

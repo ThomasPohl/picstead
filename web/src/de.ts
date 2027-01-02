@@ -761,7 +761,7 @@ export const de = {
   "Face {number}": "Gesicht {number}",
   "{faces} without {name}.": "{faces} ohne {name}.",
   "{faces} with {name}.": "{faces} mit {name}.",
-  "Someone else": "Jemand anderes",
+  "Assign to another person": "Anderer Person zuordnen",
   "The name applies only to {faces}. From the next run on, similar ones can follow.":
     "Der Name gilt nur für {faces}. Ab dem nächsten Lauf können ähnliche folgen.",
 
@@ -877,7 +877,8 @@ export const de = {
   "Change details": "Angaben ändern",
   "Remove from album": "Aus Album",
   "Remove tag": "Schlagwort entfernen",
-  "Not {name}": "Nicht {name}",
+  "Remove name": "Name entfernen",
+  "Remove the name {name}": "Name „{name}“ entfernen",
   "Who may see this": "Wer das sehen darf",
   "{count}. Tap a photo to take it out. The selection stays when you go to other pages.":
     "{count}. Antippen nimmt ein Bild heraus. Die Auswahl bleibt, wenn du zu anderen Seiten gehst.",
