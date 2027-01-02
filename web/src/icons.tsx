@@ -100,6 +100,14 @@ export function Play() {
   );
 }
 
+export function Pause() {
+  return (
+    <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true">
+      <path d="M7 5.5h3.5v13H7ZM13.5 5.5H17v13h-3.5Z" fill="currentColor" />
+    </svg>
+  );
+}
+
 export function Rotate() {
   return (
     <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true">
