@@ -19,7 +19,7 @@ from .test_import_preview import save
 @pytest.fixture
 def backup(library: Library, tmp_path: Path) -> Path:
     """A copy of all files as they were before the run"""
-    shared = library.photos / "gemeinsam"
+    shared = library.photos / "shared"
     for number in range(3):
         save(shared / "2001" / f"{number}.jpg", (400 + number, 300))
     save(shared / "2002" / "a" / "x.jpg", (500, 300))
@@ -35,7 +35,7 @@ def test_one_folder_brought_back(library: Library, backup: Path, tmp_path: Path)
         report = check(library.config, folder)
         assert report.passed
         assert (report.same, report.missing, report.unknown) == (3, [], [])
-        assert report.areas == ["gemeinsam"]
+        assert report.areas == ["shared"]
         shutil.rmtree(folder)
 
 
@@ -61,11 +61,11 @@ def test_problems(library: Library, backup: Path, tmp_path: Path) -> None:
     report = check(library.config, folder)
     assert not report.passed
     assert report.different == ["2001/0.jpg"]
-    assert report.missing == ["gemeinsam/2001/1.jpg"]
+    assert report.missing == ["shared/2001/1.jpg"]
     assert report.unknown == ["2001/new.jpg", "2001/other.jpg"]
     assert report.same == 2
     text = summary(report)
-    assert "Compared with gemeinsam/2001" in text
+    assert "Compared with shared/2001" in text
     assert "2001/new.jpg" in text and "Not passed" in text
 
 
@@ -114,7 +114,7 @@ def test_only_other_folders(library: Library, tmp_path: Path) -> None:
     with pytest.raises(CheckError, match="picstead run"):
         check(library.config, empty)
     with pytest.raises(CheckError, match="somewhere else"):
-        check(library.config, library.photos / "gemeinsam")
+        check(library.config, library.photos / "shared")
     with pytest.raises(CheckError, match="no folder"):
         check(library.config, empty / "missing")
 
@@ -141,5 +141,5 @@ def test_command_and_app(
     assert "Passed" in capsys.readouterr().out
     answer = client.get("/api/admin").json()["restoreTest"]
     assert answer["passed"] and answer["same"] == answer["files"]
-    assert answer["areas"] == ["Gemeinsam"]
+    assert answer["areas"] == ["Shared"]
     assert "jpg" not in json.dumps(answer)

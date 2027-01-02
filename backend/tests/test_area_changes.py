@@ -48,7 +48,7 @@ def everything(client: TestClient, photo: str) -> set[int]:
     return answers | {200 if photo in found or len(tile.content) > 4 else 404}
 
 
-def newest(client: TestClient, area: str = "gemeinsam") -> list[Any]:
+def newest(client: TestClient, area: str = "shared") -> list[Any]:
     """Of those that a browser can show as they are"""
     photos = client.get("/api/search", params={"area": area, "media": "image"}).json()["photos"]
     row: list[Any] = next(
@@ -69,24 +69,24 @@ def test_hidden_from_everybody_else(library: Library, client: TestClient) -> Non
     sign_in(client, "anna")
     photo, taken_at, *_ = newest(client)
     before = counts(client)
-    moved, number = move(client, [photo], "privat-anna")
+    moved, number = move(client, [photo], "private-anna")
     assert number == 1
     assert everything(client, photo) == {200, 204}
     info = client.get(f"/api/photos/{photo}/info").json()
-    assert (info["area"], info["home"]) == ("Privat Anna", "Gemeinsam")
+    assert (info["area"], info["home"]) == ("Private Anna", "Shared")
     after = counts(client)
-    assert after["gemeinsam"] == before["gemeinsam"] - 1
-    assert after["privat-anna"] == before["privat-anna"] + 1
+    assert after["shared"] == before["shared"] - 1
+    assert after["private-anna"] == before["private-anna"] + 1
     year = client.get(f"/api/years/{taken_at[:4]}").json()["photos"]
     assert photo in [row[0] for row in year]
 
     sign_in(client, "ben")
     assert everything(client, photo) == {404}
-    assert counts(client)["gemeinsam"] == before["gemeinsam"] - 1
+    assert counts(client)["shared"] == before["shared"] - 1
     year = client.get(f"/api/years/{taken_at[:4]}").json()
     assert photo not in [row[0] for row in year.get("photos", [])]
     assert undo(client, moved) == 0, "only whoever moved it"
-    body = {"id": random.randbytes(16).hex(), "photos": [photo], "area": "gemeinsam"}
+    body = {"id": random.randbytes(16).hex(), "photos": [photo], "area": "shared"}
     assert client.post("/api/areas", json=body).status_code == 404
 
     # The next run does not know about it, and it still counts.
@@ -103,15 +103,15 @@ def test_hidden_from_everybody_else(library: Library, client: TestClient) -> Non
 def test_sharing_a_private_photo(library: Library, client: TestClient) -> None:
     run(library.config)
     sign_in(client, "anna")
-    photo = newest(client, "privat-anna")[0]
+    photo = newest(client, "private-anna")[0]
     sign_in(client, "ben")
     assert everything(client, photo) == {404}
     sign_in(client, "anna")
-    move(client, [photo], "gemeinsam")
+    move(client, [photo], "shared")
     sign_in(client, "ben")
     assert everything(client, photo) == {200, 204}
     info = client.get(f"/api/photos/{photo}/info").json()
-    assert (info["area"], info["home"], info["folder"]) == ("Gemeinsam", None, "")
+    assert (info["area"], info["home"], info["folder"]) == ("Shared", None, "")
     assert info["albums"] == []
 
 
@@ -120,13 +120,13 @@ def test_only_own_areas(library: Library, client: TestClient) -> None:
     sign_in(client, "ben")
     photo = newest(client)[0]
     for body in (
-        {"photos": [photo], "area": "privat-anna"},
+        {"photos": [photo], "area": "private-anna"},
         {"photos": [photo], "area": "unknown"},
-        {"photos": ["x"], "area": "gemeinsam"},
+        {"photos": ["x"], "area": "shared"},
     ):
         answer = client.post("/api/areas", json={"id": random.randbytes(16).hex(), **body})
         assert answer.status_code == 404
-    both = {"id": "0" * 32, "photos": [photo], "area": "gemeinsam", "undo": "1" * 32}
+    both = {"id": "0" * 32, "photos": [photo], "area": "shared", "undo": "1" * 32}
     assert client.post("/api/areas", json=both).status_code == 422
 
 
@@ -138,7 +138,7 @@ def test_copies_go_along(library: Library, client: TestClient) -> None:
     shutil.copy2(path, path.with_name("Kopie.jpg").with_suffix(path.suffix))
     run(library.config)
     copies = client.get("/api/cleanup").json()["duplicates"]["total"]
-    _, number = move(client, [photo], "privat-anna")
+    _, number = move(client, [photo], "private-anna")
     assert number == 2
     assert client.get("/api/cleanup").json()["duplicates"]["total"] == copies
     sign_in(client, "ben")
@@ -160,7 +160,7 @@ def test_albums(library: Library, client: TestClient) -> None:
     number = "a" * 32
     body = {"id": "1" * 32, "action": "create", "name": "Meins", "photos": [photo]}
     assert client.post(f"/api/albums/{number}", json=body).status_code == 204
-    moved, _ = move(client, [photo], "privat-anna")
+    moved, _ = move(client, [photo], "private-anna")
     info = client.get(f"/api/photos/{photo}/info").json()
     assert info["albums"] == []
     assert client.get("/api/search", params={"album": number}).json()["total"] == 0
@@ -183,7 +183,7 @@ def test_people_keep_their_names(album: Library, monkeypatch: pytest.MonkeyPatch
         # The only face that carries the name of the whole group
         change(client, faces=[faces[0]], whole=True, name="Oma")
         assert people(client) == {"Oma": 5}
-        moved, _ = move(client, [photos[0]], "privat-anna")
+        moved, _ = move(client, [photos[0]], "private-anna")
         assert people(client) == {"Oma": 5}
         sign_in(client, "ben")
         assert people(client) == {"Oma": 4}
@@ -207,7 +207,7 @@ def test_service_restarts(library: Library, client: TestClient) -> None:
     run(library.config)
     sign_in(client, "anna")
     photo = newest(client)[0]
-    move(client, [photo], "privat-anna")
+    move(client, [photo], "private-anna")
     with closing(TestClient(create_app(library.config), headers=GUARD)) as other:
         sign_in(other, "ben")
         assert other.get(f"/api/photos/{photo}/preview").status_code == 404

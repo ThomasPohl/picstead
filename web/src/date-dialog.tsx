@@ -6,13 +6,14 @@ import { useEdits } from "./edits-hook";
 import { count, errorText, monthNames, takenAt } from "./format";
 import { useNotify } from "./notify";
 import { Dialog } from "./selection";
+import { t } from "./i18n";
 
 /** Sources that somebody may prefer for several photos at once, with their names */
 const SOURCES: [source: TakenSource, name: string][] = [
-  ["folder", "Aus dem Ordnernamen"],
-  ["filename", "Aus dem Dateinamen"],
-  ["exif", "Von der Kamera"],
-  ["file", "Änderungsdatum der Datei"],
+  ["folder", t("From the folder name")],
+  ["filename", t("From the file name")],
+  ["exif", t("From the camera")],
+  ["file", t("Modification date of the file")],
 ];
 const DAYS = Array.from({ length: 31 }, (_, index) => String(index + 1));
 
@@ -34,21 +35,21 @@ export function useDateChange(onChanged: () => void) {
       const back = () =>
         undo().then(onChanged, (error: unknown) => notify({ text: errorText(error) }));
       if (changed) {
-        const what = count(changed, "Aufnahme", "Aufnahmen");
+        const what = count(changed, t("item"), t("items"));
         const text =
           "value" in change
-            ? `${what} mit Datum ${takenAt(change.value)}.`
+            ? t("{what} with date {date}.", { what, date: takenAt(change.value) })
             : "shift" in change
               ? `${what}: ${shiftText(change.shift)}.`
-              : `Datum von ${what} geändert.`;
+              : t("Date of {what} changed.", { what });
         notify({ text, undo: () => void back() });
         onChanged();
       } else {
         notify({
           text:
             "shift" in change
-              ? "Das ergibt bei keiner dieser Aufnahmen ein mögliches Datum."
-              : "Dort steht bei diesen Bildern kein Datum.",
+              ? t("This gives no possible date for any of these items.")
+              : t("There is no date there for these photos."),
         });
       }
       return changed > 0;
@@ -80,7 +81,7 @@ export function DateDialog({ photos, sources, onChange, onClose }: Props) {
   }
 
   return createPortal(
-    <Dialog title="Datum festlegen" onClose={onClose}>
+    <Dialog title={t("Set date")} onClose={onClose}>
       <form
         class="date"
         onSubmit={(event) => {
@@ -89,20 +90,20 @@ export function DateDialog({ photos, sources, onChange, onClose }: Props) {
         }}
       >
         <label>
-          Jahr
+          {t("Year")}
           <input
             inputMode="numeric"
             autocomplete="off"
             maxLength={4}
-            placeholder="z. B. 1998"
+            placeholder={t("e.g. 1998")}
             value={parts.year}
             onInput={(event) => set({ year: event.currentTarget.value })}
           />
         </label>
         <label>
-          Monat
+          {t("Month")}
           <select value={parts.month} onChange={(event) => set({ month: event.currentTarget.value })}>
-            <option value="">unbekannt</option>
+            <option value="">{t("unknown")}</option>
             {monthNames().map((name, index) => (
               <option key={name} value={String(index + 1)}>
                 {name}
@@ -111,20 +112,20 @@ export function DateDialog({ photos, sources, onChange, onClose }: Props) {
           </select>
         </label>
         <label>
-          Tag
+          {t("Day")}
           <select
             value={parts.month && parts.day}
             disabled={!parts.month}
             onChange={(event) => set({ day: event.currentTarget.value })}
           >
-            <option value="">unbekannt</option>
+            <option value="">{t("unknown")}</option>
             {DAYS.map((day) => (
               <option key={day}>{day}</option>
             ))}
           </select>
         </label>
         <label>
-          Uhrzeit
+          {t("Time")}
           <input
             type="time"
             value={parts.month && parts.day && parts.time}
@@ -133,15 +134,15 @@ export function DateDialog({ photos, sources, onChange, onClose }: Props) {
           />
         </label>
         <p class="dim">
-          Nur das Jahr ist nötig. Die Dateien selbst bleiben unverändert.
+          {t("Only the year is needed. The files themselves remain unchanged.")}
         </p>
         <button type="submit" class="primary" disabled={busy || !value}>
-          Speichern
+          {t("Save")}
         </button>
       </form>
       {sources && (
         <>
-          <h3>Oder übernehmen</h3>
+          <h3>{t("Or use")}</h3>
           <p class="choices">
             {SOURCES.map(([source, name]) => (
               <button key={source} type="button" disabled={busy} onClick={() => void save({ source })}>
@@ -154,7 +155,7 @@ export function DateDialog({ photos, sources, onChange, onClose }: Props) {
       )}
       <p class="choices">
         <button type="button" disabled={busy} onClick={() => void save({ reset: true })}>
-          Eigenes Datum entfernen
+          {t("Remove own date")}
         </button>
       </p>
     </Dialog>,
@@ -182,12 +183,12 @@ function ShiftForm({
         if (minutes) onShift(minutes);
       }}
     >
-      <h3>Oder Uhrzeit verschieben</h3>
+      <h3>{t("Or shift the time")}</h3>
       <p class="dim">
-        Falls die Uhr der Kamera falsch ging. Die früheste Aufnahme hat {takenAt(first)}.
+        {t("In case the clock of the camera was wrong. The earliest item has")} {takenAt(first)}.
       </p>
       <label>
-        Richtig wäre
+        {t("Right would be")}
         <input
           type="datetime-local"
           value={right}
@@ -196,7 +197,7 @@ function ShiftForm({
       </label>
       <p class="choices">
         <button type="submit" disabled={busy || !minutes}>
-          {minutes ? `Alle ${shiftText(minutes)}` : "Verschieben"}
+          {minutes ? t("All {minutes}", { minutes: shiftText(minutes) }) : t("Shift")}
         </button>
       </p>
     </form>

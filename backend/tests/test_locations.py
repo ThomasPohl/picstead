@@ -78,7 +78,7 @@ def test_changes_are_checked(photo: str, client: TestClient) -> None:
     change(client, 422, photos=[photo], town=-1)
     change(client, 422, photos=[photo], undo="a" * 32)
     sign_in(client, "anna")
-    [private, *_] = client.get("/api/search?area=privat-anna&media=image").json()["photos"]
+    [private, *_] = client.get("/api/search?area=private-anna&media=image").json()["photos"]
     sign_in(client, "ben")
     change(client, 404, photos=[private[0]], town=1)
 
@@ -140,7 +140,7 @@ def test_a_place_that_is_not_in_the_list(photo: str, client: TestClient) -> None
 def test_private_places_stay_private(library: Library, client: TestClient) -> None:
     run(library.config)
     sign_in(client, "anna")
-    found = client.get("/api/search?area=privat-anna").json()["photos"]
+    found = client.get("/api/search?area=private-anna").json()["photos"]
     change(client, photos=[found[0][0]], new={"name": "Geheimort", "near": 1})
     [town] = client.get("/api/towns?q=geheim").json()
     sign_in(client, "ben")

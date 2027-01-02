@@ -4,6 +4,7 @@ import { DATE_CONFLICTS } from "./date-conflicts";
 import { count } from "./format";
 import { IMPORT } from "./import-text";
 import { reviewAddress } from "./review-page";
+import { t } from "./i18n";
 
 export interface Task {
   title: string;
@@ -22,13 +23,13 @@ export function tasksIn({ duplicates, versions, review, dates, imports }: Cleanu
   const tasks: Task[] = [];
   if (duplicates.total + versions.total) {
     const parts = [
-      duplicates.total && `${count(duplicates.total, "Bild", "Bilder")} mehrfach vorhanden`,
-      versions.total && `${count(versions.total, "Bild", "Bilder")} in mehreren Fassungen`,
+      duplicates.total && t("{total} present more than once", { total: count(duplicates.total, t("photo"), t("photos")) }),
+      versions.total && t("{total} in several versions", { total: count(versions.total, t("photo"), t("photos")) }),
     ];
     tasks.push({
-      title: "Doppelte Bilder",
+      title: t("Duplicate photos"),
       detail: parts.filter(Boolean).join(", "),
-      action: "Vergleichen",
+      action: t("Compare"),
       address: CLEANUP,
       photos: [...duplicates.groups, ...versions.groups]
         .flatMap(([first]) => first?.id ?? [])
@@ -37,36 +38,36 @@ export function tasksIn({ duplicates, versions, review, dates, imports }: Cleanu
   }
   if (imports) {
     tasks.push({
-      title: "Bilder übernehmen",
-      detail: `${count(imports, "Export ist", "Exporte sind")} geprüft und ${imports === 1 ? "enthält" : "enthalten"} Neues`,
-      action: "Ansehen",
+      title: t("Import photos"),
+      detail: t("{imports} checked and {value} something new", { imports: count(imports, t("export is"), t("exports are")), value: imports === 1 ? t("contains") : t("contain") }),
+      action: t("View"),
       address: IMPORT,
       photos: [],
     });
   }
   if (dates) {
     tasks.push({
-      title: "Widersprüchliches Datum",
-      detail: `Bei ${count(dates, "Aufnahme", "Aufnahmen")} passen Kamera, Dateiname oder Ordner nicht zusammen`,
-      action: "Klären",
+      title: t("Conflicting date"),
+      detail: t("For {dates}, camera, file name or folder do not agree", { dates: count(dates, t("item"), t("items")) }),
+      action: t("Clarify"),
       address: DATE_CONFLICTS,
       photos: [],
     });
   }
   if (review.blurry) {
     tasks.push({
-      title: "Unscharfe Bilder",
-      detail: count(review.blurry, "Vorschlag", "Vorschläge") + " zum Aussortieren",
-      action: "Durchsehen",
+      title: t("Blurry photos"),
+      detail: count(review.blurry, t("suggestion"), t("suggestions")) + t(" to sort out"),
+      action: t("Look through"),
       address: reviewAddress("blurry"),
       photos: [],
     });
   }
   if (review.screenshots) {
     tasks.push({
-      title: "Screenshots",
-      detail: count(review.screenshots, "Vorschlag", "Vorschläge") + " zum Aussortieren",
-      action: "Durchsehen",
+      title: t("Screenshots"),
+      detail: count(review.screenshots, t("suggestion"), t("suggestions")) + t(" to sort out"),
+      action: t("Look through"),
       address: reviewAddress("screenshots"),
       photos: [],
     });

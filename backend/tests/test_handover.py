@@ -191,7 +191,7 @@ def test_old_results_are_removed(pair: tuple[Library, Library]) -> None:
 @needs_ffmpeg
 def test_converted_videos(pair: tuple[Library, Library], monkeypatch: pytest.MonkeyPatch) -> None:
     fast, slow = pair
-    path = film(slow.photos / "gemeinsam" / "alt.avi", "-c:v", "mpeg4")
+    path = film(slow.photos / "shared" / "alt.avi", "-c:v", "mpeg4")
     past = time.time() - 1000
     os.utime(path, (past, past))
     work(fast)

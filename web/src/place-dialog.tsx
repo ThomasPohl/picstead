@@ -7,6 +7,8 @@ import { count, errorText } from "./format";
 import { useNotify } from "./notify";
 import { positionOf } from "./position";
 import { Dialog } from "./selection";
+import { t } from "./i18n";
+import { countryName, townName } from "./names";
 
 /** Numbers of places made by hand start here, see backend/service/locations.py */
 const FIRST_OWN = 2 ** 40;
@@ -27,11 +29,11 @@ export function usePlaceChange() {
     try {
       const all = await withStacks(photos);
       const undo = await edits.changePlace(all, town && "id" in town ? town.id : town);
-      const what = count(all.length, "Aufnahme", "Aufnahmen");
+      const what = count(all.length, t("item"), t("items"));
       notify({
         text: town
-          ? `${what} mit Ort ${town.name}.${"radius" in town ? " Er gilt auch im Umkreis." : ""}`
-          : `Eigener Ort bei ${what} entfernt.`,
+          ? t("{what} with place {name}.{value}", { what, name: "id" in town ? townName(town.name) : town.name, value: "radius" in town ? t(" It also applies to the surroundings.") : "" })
+          : t("Own place of {what} removed.", { what }),
         undo: () => void undo().then(refresh, failed),
       });
       refresh();
@@ -102,32 +104,32 @@ export function PlaceDialog({ position, onTown, onClose }: Props) {
     );
   }
   return createPortal(
-    <Dialog title="Ort festlegen" onClose={onClose}>
+    <Dialog title={t("Set place")} onClose={onClose}>
       <form onSubmit={(event) => event.preventDefault()}>
         <label>
-          Stadt oder Gemeinde
+          {t("Town or municipality")}
           <input
             type="search"
             autocomplete="off"
             maxLength={100}
-            placeholder="z. B. Hallstatt"
+            placeholder={t("e.g. Hallstatt")}
             value={text}
             onInput={(event) => setText(event.currentTarget.value)}
           />
         </label>
       </form>
       <p role="status" class={problem ? "warning" : "dim"}>
-        {problem || (towns && !towns.length && "Keinen Ort mit diesem Namen gefunden.")}
+        {problem || (towns && !towns.length && t("No place with this name found."))}
       </p>
       <TownList towns={towns} busy={busy} onTown={save} />
       <p class="choices">
         {towns && (
           <button type="button" disabled={busy} onClick={() => setCreating(true)}>
-            „{wanted}“ neu anlegen
+            {t("Add “{name}”", { name: wanted })}
           </button>
         )}
         <button type="button" disabled={busy} onClick={() => void save(null)}>
-          Eigenen Ort entfernen
+          {t("Remove own place")}
         </button>
       </p>
     </Dialog>,
@@ -145,8 +147,8 @@ function TownList({
       {towns?.map((town) => (
         <li key={town.id}>
           <button type="button" disabled={busy} onClick={() => void onTown(town)}>
-            {town.name}
-            <small class="dim">{[town.near && `bei ${town.near}`, town.country].filter(Boolean).join(", ")}</small>
+            {townName(town.name)}
+            <small class="dim">{[town.near && t("near {near}", { near: townName(town.near) }), countryName(town.country)].filter(Boolean).join(", ")}</small>
           </button>
         </li>
       ))}
@@ -171,7 +173,7 @@ function NewPlaceDialog({ start, position: taken, busy, onPlace, onClose }: NewP
   const { towns, problem } = useTowns(position ? "" : where.trim());
   const own = name.trim();
   return createPortal(
-    <Dialog title="Neuer Ort" onClose={onClose}>
+    <Dialog title={t("New place")} onClose={onClose}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -179,7 +181,7 @@ function NewPlaceDialog({ start, position: taken, busy, onPlace, onClose }: NewP
         }}
       >
         <label>
-          Name
+          {t("Name")}
           <input
             autocomplete="off"
             maxLength={100}
@@ -188,32 +190,32 @@ function NewPlaceDialog({ start, position: taken, busy, onPlace, onClose }: NewP
           />
         </label>
         <label>
-          Nachbarort oder Koordinaten
+          {t("Neighboring place or coordinates")}
           <input
             type="search"
             autocomplete="off"
             maxLength={100}
-            placeholder="z. B. Hallstatt oder 47.56, 13.65"
+            placeholder={t("e.g. Hallstatt or 47.56, 13.65")}
             value={where}
             onInput={(event) => setWhere(event.currentTarget.value)}
           />
         </label>
         <p class="dim">
           {taken && where === taken
-            ? "Das sind die Koordinaten dieser Aufnahme."
-            : "Dort erscheint der Ort auf der Karte. Koordinaten sind genauer, Karten-Apps zeigen sie meist nach langem Drücken auf die Stelle."}
+            ? t("These are the coordinates of this item.")
+            : t("The place appears there on the map. Coordinates are more precise, map apps usually show them after a long press on the spot.")}
         </p>
         {position && (
           <label>
-            Gilt für
+            {t("Applies to")}
             <select
               value={radius}
               onChange={(event) => setRadius(Number(event.currentTarget.value))}
             >
-              <option value={0}>nur diese Auswahl</option>
+              <option value={0}>{t("only this selection")}</option>
               {RADII.map(([meters, text]) => (
                 <option key={meters} value={meters}>
-                  alle im Umkreis von {text}
+                  {t("all within")} {text}
                 </option>
               ))}
             </select>
@@ -221,18 +223,17 @@ function NewPlaceDialog({ start, position: taken, busy, onPlace, onClose }: NewP
         )}
         {position && radius > 0 && (
           <p class="dim">
-            Auch künftige Aufnahmen bekommen diesen Ort, wenn ihre Koordinaten passen und sie im
-            selben Bereich liegen.
+            {t("Future items also get this place if their coordinates fit and they are in the same area.")}
           </p>
         )}
         {position && (
           <button type="submit" class="primary" disabled={busy || !own}>
-            Speichern
+            {t("Save")}
           </button>
         )}
       </form>
       <p role="status" class={problem ? "warning" : "dim"}>
-        {problem || (towns && !towns.length && "Keinen Ort mit diesem Namen gefunden.")}
+        {problem || (towns && !towns.length && t("No place with this name found."))}
       </p>
       <TownList
         // Places made by hand are no good neighbors, their position may be a guess.

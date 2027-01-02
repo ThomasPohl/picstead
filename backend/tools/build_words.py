@@ -102,11 +102,17 @@ def main(visual: str, textual: str, parts: str, photos: str) -> None:
     for line in lines:
         if not line or line.startswith("#"):
             continue
-        german, english = line.split("|")
+        german, english, descriptions = line.split("|")
         name, *others = (word.strip() for word in german.split(","))
-        words.append({"name": name, "others": others})
+        words.append(
+            {
+                "name": name,
+                "others": others,
+                "english": [word.strip() for word in english.split(",")],
+            }
+        )
         texts.append(
-            [form.format(part.strip()) for part in english.split(";") for form in SENTENCES]
+            [form.format(part.strip()) for part in descriptions.split(";") for form in SENTENCES]
         )
     flat = [text for group in texts for text in group]
     found = describe_texts(Path(textual), Tokens(Path(parts)), flat)

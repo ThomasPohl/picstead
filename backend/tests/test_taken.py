@@ -52,7 +52,7 @@ def change(client: TestClient, photos: list[str], id: str = "", **how: Any) -> t
 
 
 def test_dates_by_hand(client: TestClient, library: Library) -> None:
-    folder = library.photos / "gemeinsam" / "Scans"
+    folder = library.photos / "shared" / "Scans"
     folder.mkdir()
     for name in ("b", "a"):
         Image.new("RGB", (40, 30), "red").save(folder / f"{name}.png")
@@ -107,9 +107,7 @@ def test_date_changes_are_checked(client: TestClient, library: Library) -> None:
     photos = [photo[0] for photo in client.get(f"/api/years/{year}").json()["photos"]]
     own = [
         photo[0]
-        for photo in client.get(f"/api/search?area={(areas - {'gemeinsam'}).pop()}").json()[
-            "photos"
-        ]
+        for photo in client.get(f"/api/search?area={(areas - {'shared'}).pop()}").json()["photos"]
     ]
     done = random.randbytes(16).hex()
     assert change(client, own[:1], done, value="1990-01")[0] == 200
@@ -126,7 +124,7 @@ def test_date_changes_are_checked(client: TestClient, library: Library) -> None:
 
 
 def test_conflicts_end_with_a_decision(client: TestClient, library: Library) -> None:
-    folder = library.photos / "gemeinsam" / "20100814_Garten"
+    folder = library.photos / "shared" / "20100814_Garten"
     folder.mkdir()
     exif = Image.Exif()
     exif.get_ifd(0x8769)[0x9003] = "2004:01:01 00:00:00"
@@ -149,7 +147,7 @@ def test_conflicts_end_with_a_decision(client: TestClient, library: Library) -> 
 
 
 def test_a_wrong_clock(client: TestClient, library: Library) -> None:
-    folder = library.photos / "gemeinsam" / "Uhr"
+    folder = library.photos / "shared" / "Uhr"
     folder.mkdir()
     for number, taken_at in enumerate(("2004:12:31 23:30:00", "2005:01:01 00:10:05", "")):
         exif = Image.Exif()

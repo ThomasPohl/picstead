@@ -168,8 +168,8 @@ class Photos:
             AND id NOT IN (SELECT photo FROM stack) AND file.sha256 IN
                 (SELECT sha256 FROM file GROUP BY sha256 HAVING count(*) = 1) ORDER BY id"""
         connection = open_library(self.config.library_dir)
-        self.shared = [row["id"] for row in connection.execute(alone, ("gemeinsam",))]
-        self.private = [row["id"] for row in connection.execute(alone, ("privat-anna",))]
+        self.shared = [row["id"] for row in connection.execute(alone, ("shared",))]
+        self.private = [row["id"] for row in connection.execute(alone, ("private-anna",))]
         connection.close()
 
     def show(self, readings: dict[str, tuple[str, Reading]]) -> None:
@@ -323,7 +323,7 @@ def test_hidden_in_the_timeline(shown: Photos, client: TestClient) -> None:
     assert client.get("/api/overview").json()["run"]["id"] != run_id
     after, less = visible()
     assert (set(before) - set(after), less) == ({one}, count - 1)
-    assert one in [row[0] for row in client.get("/api/search?area=gemeinsam").json()["photos"]]
+    assert one in [row[0] for row in client.get("/api/search?area=shared").json()["photos"]]
     assert client.get("/api/meters").json()["hidden"] is True
     assert client.get("/api/highlights/hidden").json() == []
     sign_in(client, "anna")

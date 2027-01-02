@@ -1,16 +1,17 @@
 /** Readings of meters as text and numbers, without any page */
 import type { MeterKind, MeterSeries } from "./api";
+import { LOCALE, language, t } from "./i18n";
 
-export const KINDS: Record<MeterKind, string> = { power: "Strom", gas: "Gas", water: "Wasser" };
+export const KINDS: Record<MeterKind, string> = { power: t("Electricity"), gas: t("Gas"), water: t("Water") };
 export const UNITS: Record<MeterKind, string> = { power: "kWh", gas: "m³", water: "m³" };
 /** The codes that electricity meters show next to their numbers */
 export const REGISTERS: Record<string, string> = {
-  "1.8.0": "Bezug",
-  "1.8.1": "Bezug, Tarif 1",
-  "1.8.2": "Bezug, Tarif 2",
-  "2.8.0": "Einspeisung",
-  "2.8.1": "Einspeisung, Tarif 1",
-  "2.8.2": "Einspeisung, Tarif 2",
+  "1.8.0": t("Consumption"),
+  "1.8.1": t("Consumption, tariff 1"),
+  "1.8.2": t("Consumption, tariff 2"),
+  "2.8.0": t("Feed-in"),
+  "2.8.1": t("Feed-in, tariff 1"),
+  "2.8.2": t("Feed-in, tariff 2"),
 };
 const DAY = 86_400_000;
 
@@ -21,7 +22,7 @@ export function seriesName({ kind, register }: Pick<MeterSeries, "kind" | "regis
 /** With as many decimals as the meter shows */
 export function amount(value: string | number, kind: MeterKind, decimals?: number): string {
   const digits = decimals ?? String(value).split(".")[1]?.length ?? 0;
-  const text = Number(value).toLocaleString("de-DE", {
+  const text = Number(value).toLocaleString(LOCALE, {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   });
@@ -29,12 +30,14 @@ export function amount(value: string | number, kind: MeterKind, decimals?: numbe
 }
 
 /**
- * The number as the service wants it, or null. Points between groups of three digits are
- * only for reading, so that "24.315" is the same as on the page.
+ * The number as the service wants it, or null. In German, points between groups of three
+ * digits are only for reading, so that "24.315" is the same as on the page. In English, these
+ * are commas.
  */
 export function parseAmount(text: string): string | null {
   let clean = text.replace(/\s/g, "");
-  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(clean)) clean = clean.replaceAll(".", "");
+  const grouped = language === "de" ? /^\d{1,3}(\.\d{3})+(,\d+)?$/ : /^\d{1,3}(,\d{3})+(\.\d+)?$/;
+  if (grouped.test(clean)) clean = clean.replaceAll(language === "de" ? "." : ",", "");
   const parts = /^(\d{1,9})(?:[.,](\d{1,3}))?$/.exec(clean);
   if (!parts) return null;
   const whole = parts[1]?.replace(/^0+(?=\d)/, "");
@@ -43,7 +46,7 @@ export function parseAmount(text: string): string | null {
 
 /** For the field in which somebody corrects it */
 export function editable(value: string | null): string {
-  return value?.replace(".", ",") ?? "";
+  return (language === "de" ? value?.replace(".", ",") : value) ?? "";
 }
 
 /** What was used between two readings */
@@ -82,12 +85,12 @@ function timeOf(taken: string): number | null {
   return new Date(taken.length > 10 ? taken : `${taken}T12:00:00`).getTime();
 }
 
-/** "3,9 kWh" per day. Small amounts need more digits. */
+/** "3.9 kWh" per day. Small amounts need more digits. */
 export function rate(perDay: number, kind: MeterKind): string {
   return amount(perDay, kind, perDay < 1 ? 2 : perDay < 100 ? 1 : 0);
 }
 
-/** A table for programs such as Excel, in the form they expect in German */
+/** A table for programs such as Excel, in the form they expect in each language */
 export function table(series: MeterSeries[]): string {
   const rows = series.flatMap(({ kind, register, meter, readings }) =>
     readings.map(({ photo, value, sure, fits }) => [
@@ -97,10 +100,12 @@ export function table(series: MeterSeries[]): string {
       meter ?? "",
       editable(value),
       UNITS[kind],
-      sure && fits ? "" : "bitte prüfen",
+      sure && fits ? "" : t("please check"),
     ]),
   );
-  const head = ["Datum", "Art", "Zählwerk", "Zählernummer", "Stand", "Einheit", "Hinweis"];
+  const head = [t("Date"), t("Kind"), t("Register"), t("Meter number"), t("Reading"), t("Unit"), t("Note")];
   // The mark at the start tells Excel that this is UTF-8.
-  return `\uFEFF${[head, ...rows].map((row) => `${row.join(";")}\r\n`).join("")}`;
+  const line = (row: string[]) =>
+    language === "de" ? row.join(";") : row.map((cell) => (cell.includes(",") ? `"${cell}"` : cell)).join(",");
+  return `\uFEFF${[head, ...rows].map((row) => `${line(row)}\r\n`).join("")}`;
 }

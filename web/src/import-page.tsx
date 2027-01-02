@@ -5,6 +5,7 @@ import { count, fileSize } from "./format";
 import { importProblem, importText, resultLines, unknownText, wanted } from "./import-text";
 import { PageHeader } from "./page-header";
 import { Dialog } from "./selection";
+import { t } from "./i18n";
 
 interface Props {
   areas: Overview["areas"];
@@ -39,10 +40,9 @@ export function ImportPage({ areas, state, onError }: Props) {
     ) ?? false;
   return (
     <main class="tasks" aria-busy={!found && state !== undefined}>
-      <PageHeader title="Import" back={["#aufgaben", "Aufgaben"]} />
+      <PageHeader title={t("Import")} back={["#tasks", t("Tasks")]} />
       <p class="dim">
-        Picstead vergleicht Exporte aus Google Fotos oder iCloud mit deinen Bildern. Erst wenn du es
-        bestätigst, kopiert der nächste Lauf, was fehlt. Der Export selbst bleibt, wie er ist.
+        {t("Picstead compares exports from Google Photos or iCloud with your photos. Only when you confirm it does the next run copy what is missing. The export itself stays as it is.")}
       </p>
       {problem && (
         <p role="alert" class="warning">
@@ -59,7 +59,7 @@ export function ImportPage({ areas, state, onError }: Props) {
           {areas.length > 1 && <p class="dim">{areaName(request.area)}</p>}
           {!request.finished && !request.withdrawn && (
             <button type="button" disabled={busy} onClick={() => void stop(request.id)}>
-              {request.copied ? "Anhalten" : "Zurückziehen"}
+              {request.copied ? t("Pause") : t("Withdraw")}
             </button>
           )}
         </section>
@@ -67,25 +67,24 @@ export function ImportPage({ areas, state, onError }: Props) {
       {found && !found.exports.length && (
         <p role="status">
           {found.areas.length
-            ? `Kein Export gefunden. Lege ihn entpackt in einen eigenen Ordner unter ${found.areas
-                .map((area) => `„${area}“`)
-                .join(" oder ")} im Ordner für Importe. Der nächste Lauf prüft ihn.`
-            : "Die Konfiguration erlaubt in deinen Bereichen keinen Import."}
+            ? t("No export found. Unpack it into a folder of its own in {names} within the folder for imports. The next run checks it.", { names: found.areas
+                .map((area) => t("“{text}”", { text: area }))
+                .join(t(" or ")) })
+            : t("The configuration does not allow imports into your areas.")}
         </p>
       )}
       {found?.exports.map((one) => (
         <section key={`${one.area}/${one.name}`} class="task">
           <h2>{one.name}</h2>
           <p class="dim">
-            {areas.length > 1 && `Für ${areaName(one.area)}. `}
+            {areas.length > 1 && t("For {area}. ", { area: areaName(one.area) })}
             {one.checked < one.total
-              ? `${one.checked} von ${count(one.total, "Datei", "Dateien")} geprüft. Der nächste Lauf macht weiter.`
-              : `${count(one.total, "Datei", "Dateien")} geprüft.`}
+              ? t("{checked} of {total} checked. The next run continues.", { checked: one.checked, total: count(one.total, t("file"), t("files")) })
+              : t("{total} checked.", { total: count(one.total, t("file"), t("files")) })}
           </p>
           {one.packed > 0 && (
             <p class="warning">
-              {count(one.packed, "Archiv ist", "Archive sind")} noch nicht entpackt und{" "}
-              {one.packed === 1 ? "fehlt" : "fehlen"} hier.
+              {count(one.packed, t("archive is not unpacked yet and is missing here."), t("archives are not unpacked yet and are missing here."))}
             </p>
           )}
           <ul>
@@ -112,7 +111,7 @@ function Confirm({ one, area, onDone }: ConfirmProps) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const { files, size } = wanted(one);
-  const what = count(files, "Datei", "Dateien");
+  const what = count(files, t("file"), t("files"));
   if (!files) return null;
 
   async function start() {
@@ -131,19 +130,17 @@ function Confirm({ one, area, onDone }: ConfirmProps) {
   return (
     <p>
       <button type="button" class="primary" onClick={() => setAsking(true)}>
-        {what} übernehmen
-        <span class="hidden"> aus {one.name}</span>
+        {t("Import {files}", { files: what })}
+        <span class="hidden"> {t("from {name}", { name: one.name })}</span>
       </button>
       {asking && (
-        <Dialog title="Wirklich übernehmen?" onClose={() => setAsking(false)}>
+        <Dialog title={t("Really import?")} onClose={() => setAsking(false)}>
           <p>
-            Der nächste Lauf kopiert {what} ({fileSize(size)}) in den Bereich {area}, in den Ordner
-            „Import/{one.name}“. Vorhandene Dateien bleiben, wie sie sind.
+            {t("The next run copies {files} ({size}) to the area {area}, into the folder “Import/{name}”. Existing files stay as they are.", { files: what, size: fileSize(size), area, name: one.name })}
           </p>
           {one.results.better && (
             <p class="dim">
-              Ist eine Fassung größer als die vorhandene, liegen danach beide da. Unter „Doppelte Bilder“
-              entscheidest du, welche bleibt.
+              {t("If a version is larger than the existing one, both are there afterwards. Under “Duplicate photos” you decide which one stays.")}
             </p>
           )}
           {problem && (
@@ -153,7 +150,7 @@ function Confirm({ one, area, onDone }: ConfirmProps) {
           )}
           <p class="choices">
             <button type="button" class="primary" disabled={busy} onClick={() => void start()}>
-              Übernehmen
+              {t("Import now")}
             </button>
           </p>
         </Dialog>

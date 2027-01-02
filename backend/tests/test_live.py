@@ -12,7 +12,7 @@ _VIDEO = ("-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "use_metadata_t
 
 @needs_ffmpeg
 def test_picture_and_video_are_one(client: TestClient, library: Library) -> None:
-    folder = library.photos / "gemeinsam" / "2001" / "20010203_Zoo"
+    folder = library.photos / "shared" / "2001" / "20010203_Zoo"
 
     def picture(name: str, color: str, clock: str = "12:00:00") -> None:
         exif = Image.Exif()
@@ -62,7 +62,7 @@ def test_picture_and_video_are_one(client: TestClient, library: Library) -> None
 
 @needs_ffmpeg
 def test_private_videos_stay_private(client: TestClient, library: Library) -> None:
-    folder = library.photos / "privat-anna" / "2001" / "20010203_Zoo"
+    folder = library.photos / "private-anna" / "2001" / "20010203_Zoo"
     film(folder / "a.mov", *_VIDEO)
     Image.new("RGB", (60, 40), "red").save(folder / "a.png")
     run(library.config)
@@ -77,7 +77,7 @@ def test_without_ffmpeg_videos_stay_visible(
     client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr("picstead.nightly.videos.available", lambda: False)
-    folder = library.photos / "gemeinsam" / "2001" / "20010203_Zoo"
+    folder = library.photos / "shared" / "2001" / "20010203_Zoo"
     folder.mkdir(parents=True)
     Image.new("RGB", (60, 40), "red").save(folder / "a.png")
     (folder / "a.mov").write_bytes(b"video")

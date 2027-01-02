@@ -1,3 +1,4 @@
+import "./german";
 import { expect, test } from "vitest";
 import type { DateConflict } from "./api";
 import { datesText, ruleText, rulesFor, settledBy } from "./date-conflicts";

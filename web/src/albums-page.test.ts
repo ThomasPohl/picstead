@@ -1,3 +1,4 @@
+import "./german";
 import { expect, test } from "vitest";
 import { groups, matching } from "./albums-page";
 import type { Album } from "./api";

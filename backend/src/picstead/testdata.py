@@ -80,15 +80,15 @@ secure_cookies = false
 settle_seconds = 0
 
 [[areas]]
-id = "gemeinsam"
-name = "Gemeinsam"
-path = "fotos/gemeinsam"
+id = "shared"
+name = "Shared"
+path = "photos/shared"
 members = ["anna", "ben"]
 
 [[areas]]
-id = "privat-anna"
-name = "Privat Anna"
-path = "fotos/privat-anna"
+id = "private-anna"
+name = "Private Anna"
+path = "photos/private-anna"
 members = ["anna"]
 """
 
@@ -120,7 +120,7 @@ def create(folder: Path, *, count: int, size: int, seed: int = 1, heic: bool = T
 
 class _Builder:
     def __init__(self, folder: Path, size: int, rng: random.Random, heic: bool) -> None:
-        self.photos = folder / "fotos"
+        self.photos = folder / "photos"
         self.size, self.rng, self.heic = size, rng, heic
         self.entries: list[Entry] = []
         self.number = 1000
@@ -129,7 +129,7 @@ class _Builder:
 
     def build(self, count: int) -> list[Entry]:
         for folder, day, place, camera in self._albums(count):
-            self._photo("gemeinsam", folder, "ordinary", day, place, camera)
+            self._photo("shared", folder, "ordinary", day, place, camera)
         self._special_cases()
         return self.entries
 
@@ -152,49 +152,47 @@ class _Builder:
         lake = PLACES[0]
         noon = datetime(2027, 8, 3, 12)
 
-        original = self._photo("gemeinsam", event, "duplicate", noon, lake, OLD_PHONE)
-        self._copy(original, "gemeinsam/Eingang/IMG_kopie.JPG")
+        original = self._photo("shared", event, "duplicate", noon, lake, OLD_PHONE)
+        self._copy(original, "shared/Eingang/IMG_kopie.JPG")
         # The same file in a private area must stay a separate photo.
-        self._copy(original, "privat-anna/2027/2027-08/IMG_kopie.JPG")
+        self._copy(original, "private-anna/2027/2027-08/IMG_kopie.JPG")
 
         scene = self.rng.getrandbits(32)
         for step in range(4):
             when = noon + timedelta(minutes=5, seconds=step)
-            self._photo("gemeinsam", event, "series", when, lake, PHONE, scene=scene, shift=step)
+            self._photo("shared", event, "series", when, lake, PHONE, scene=scene, shift=step)
 
         for orientation in (3, 6, 8):
-            self._photo(
-                "gemeinsam", event, "rotated", noon, lake, OLD_PHONE, orientation=orientation
-            )
-        self._photo("gemeinsam", event, "wrong-clock", datetime(2020, 1, 1), None, COMPACT)
-        self._photo("gemeinsam", "Eingang", "inbox", datetime(2027, 8, 14, 15, 30), lake, PHONE)
-        self._photo("privat-anna", "2027/2027-08", "private", noon, PLACES[2], PHONE)
+            self._photo("shared", event, "rotated", noon, lake, OLD_PHONE, orientation=orientation)
+        self._photo("shared", event, "wrong-clock", datetime(2020, 1, 1), None, COMPACT)
+        self._photo("shared", "Eingang", "inbox", datetime(2027, 8, 14, 15, 30), lake, PHONE)
+        self._photo("private-anna", "2027/2027-08", "private", noon, PLACES[2], PHONE)
 
         # Messengers remove all metadata, so only names are left.
-        self._bare("gemeinsam/2027/2027-07/IMG-20270711-WA0003.jpg", "messenger", "2027-07-11")
+        self._bare("shared/2027/2027-07/IMG-20270711-WA0003.jpg", "messenger", "2027-07-11")
         self._bare(
-            "gemeinsam/2027/2027-07/Screenshot_20270712-081530.png",
+            "shared/2027/2027-07/Screenshot_20270712-081530.png",
             "screenshot",
             "2027-07-12T08:15:30",
         )
-        self._bare(f"gemeinsam/{event}/ohne Daten & 'ß'.jpg", "folder-date", "2027-08-02", "folder")
+        self._bare(f"shared/{event}/ohne Daten & 'ß'.jpg", "folder-date", "2027-08-02", "folder")
 
-        live = self._photo("gemeinsam", event, "live-photo", noon, lake, PHONE)
+        live = self._photo("shared", event, "live-photo", noon, lake, PHONE)
         movie = Path(live.path).with_suffix(".MOV").as_posix()
         # Placeholders: right names and signature, but not playable.
         self._raw(movie, "live-photo-video", b"\0\0\0\x14ftypqt  \0\0\0\0qt  ")
-        self._raw(f"gemeinsam/{event}/P1000999.MP4", "video", b"\0\0\0\x14ftypisom\0\0\0\0isom")
-        self._raw("gemeinsam/2012/20120505_Ausflug/MOV01.AVI", "video", b"RIFF\4\0\0\0AVI ")
+        self._raw(f"shared/{event}/P1000999.MP4", "video", b"\0\0\0\x14ftypisom\0\0\0\0isom")
+        self._raw("shared/2012/20120505_Ausflug/MOV01.AVI", "video", b"RIFF\4\0\0\0AVI ")
 
         intact = (self.photos / original.path).read_bytes()
-        self._raw(f"gemeinsam/{event}/kaputt.jpg", "damaged", b"not an image at all")
-        self._raw(f"gemeinsam/{event}/leer.jpg", "damaged", b"")
-        self._raw(f"gemeinsam/{event}/abgeschnitten.jpg", "truncated", intact[: len(intact) // 2])
+        self._raw(f"shared/{event}/kaputt.jpg", "damaged", b"not an image at all")
+        self._raw(f"shared/{event}/leer.jpg", "damaged", b"")
+        self._raw(f"shared/{event}/abgeschnitten.jpg", "truncated", intact[: len(intact) // 2])
 
         for name in ("Thumbs.db", ".picasa.ini", "Notizen.pdf"):
-            self._raw(f"gemeinsam/{event}/{name}", "other", b"placeholder")
-        self._raw(f"gemeinsam/{event}/@eaDir/IMG_1.JPG/SYNOPHOTO_THUMB_M.jpg", "ignored", intact)
-        self._raw("gemeinsam/#recycle/alt.jpg", "ignored", intact)
+            self._raw(f"shared/{event}/{name}", "other", b"placeholder")
+        self._raw(f"shared/{event}/@eaDir/IMG_1.JPG/SYNOPHOTO_THUMB_M.jpg", "ignored", intact)
+        self._raw("shared/#recycle/alt.jpg", "ignored", intact)
 
     def _photo(
         self,

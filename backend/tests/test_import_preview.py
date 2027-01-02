@@ -23,7 +23,7 @@ def save(path: Path, size: tuple[int, int], taken: str = "2001:02:03 12:00:00") 
 
 @pytest.fixture
 def export(library: Library, tmp_path: Path) -> Path:
-    shared = library.photos / "gemeinsam"
+    shared = library.photos / "shared"
     save(shared / "2001" / "medium.jpg", (1000, 750))
     run(library.config)
     folder = tmp_path / "export"
@@ -44,9 +44,9 @@ def test_what_an_import_would_bring(library: Library, export: Path) -> None:
     before = {path: path.stat().st_mtime_ns for path in export.iterdir()}
     checked = list(compare(library.config, export))
     assert [(one.path[2], one.result, one.same_as) for one in checked] == [
-        ("a", "known", "gemeinsam/2001/medium.jpg"),
-        ("b", "version", "gemeinsam/2001/medium.jpg"),
-        ("c", "better", "gemeinsam/2001/medium.jpg"),
+        ("a", "known", "shared/2001/medium.jpg"),
+        ("b", "version", "shared/2001/medium.jpg"),
+        ("c", "better", "shared/2001/medium.jpg"),
         ("d", "new", ""),
         ("e", "repeated", "./d-later.jpg"),
         ("f", "repeated", "./d-later.jpg"),
@@ -63,7 +63,7 @@ def test_command(library: Library, export: Path, capsys: pytest.CaptureFixture[s
     out, err = capsys.readouterr()
     rows = list(csv.DictReader(io.StringIO(out.removeprefix("\ufeff")), delimiter=";"))
     assert len(rows) == 8
-    assert rows[0]["same as"] == "gemeinsam/2001/medium.jpg"
+    assert rows[0]["same as"] == "shared/2001/medium.jpg"
     assert "already there" in err
     assert main(["--config", config, "compare", str(export / "missing")]) == 1
 
@@ -73,7 +73,7 @@ def test_only_other_folders(library: Library, tmp_path: Path) -> None:
     other.mkdir()
     with pytest.raises(PreviewError, match="picstead run"):
         compare(library.config, other)
-    for folder in (library.photos, library.photos / "gemeinsam" / "2001"):
+    for folder in (library.photos, library.photos / "shared" / "2001"):
         folder.mkdir(exist_ok=True)
         with pytest.raises(PreviewError, match="belongs to"):
             compare(library.config, folder)

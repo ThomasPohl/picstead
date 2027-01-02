@@ -2,6 +2,7 @@
 
 import { UNDATED } from "./api";
 import { count } from "./format";
+import { t } from "./i18n";
 
 export interface DateParts {
   year: string;
@@ -53,19 +54,19 @@ export function minutesBetween(from: string, to: string): number | null {
   return Number.isNaN(difference) ? null : difference;
 }
 
-/** "1 Tag und 2 Stunden später" */
+/** "1 day and 2 hours later" */
 export function shiftText(minutes: number): string {
   const size = Math.abs(minutes);
   const parts = (
     [
-      [Math.floor(size / 1440), "Tag", "Tage"],
-      [Math.floor(size / 60) % 24, "Stunde", "Stunden"],
-      [size % 60, "Minute", "Minuten"],
+      [Math.floor(size / 1440), t("day"), t("days")],
+      [Math.floor(size / 60) % 24, t("hour"), t("hours")],
+      [size % 60, t("minute"), t("minutes")],
     ] as const
   )
     .filter(([amount]) => amount)
     .map(([amount, one, many]) => count(amount, one, many));
   const last = parts.pop();
-  const text = parts.length ? `${parts.join(", ")} und ${last}` : last;
-  return `${text} ${minutes > 0 ? "später" : "früher"}`;
+  const text = parts.length && last ? t("{names} and {last}", { names: parts.join(", "), last }) : last;
+  return `${text} ${minutes > 0 ? t("later") : t("earlier")}`;
 }

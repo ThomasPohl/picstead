@@ -1,3 +1,4 @@
+import "./german";
 import { expect, test } from "vitest";
 import type { MeterSeries, Photo } from "./api";
 import { amount, editable, parseAmount, rate, seriesName, table, uses } from "./meters";

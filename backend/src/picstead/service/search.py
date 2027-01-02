@@ -2,6 +2,7 @@
 
 Every word has to match, but a word may be several things at once: "Mai" is a
 month and the start of "Mainz", and "Sommer" is a season and part of "Sommerfest".
+Months, seasons and other words of the search itself are known in German and English.
 """
 
 import json
@@ -23,20 +24,35 @@ _MONTHS = (
     "januar", "februar", "maerz", "april", "mai", "juni",
     "juli", "august", "september", "oktober", "november", "dezember",
 )  # fmt: skip
+_ENGLISH_MONTHS = (
+    "january", "february", "march", "april", "may", "june",
+    "july", "august", "september", "october", "november", "december",
+)  # fmt: skip
 _SEASONS = {
     "fruehling": (3, 4, 5),
     "fruehjahr": (3, 4, 5),
     "sommer": (6, 7, 8),
     "herbst": (9, 10, 11),
     "winter": (12, 1, 2),
+    "spring": (3, 4, 5),
+    "summer": (6, 7, 8),
+    "autumn": (9, 10, 11),
+    "fall": (9, 10, 11),
 }
-_IGNORED = frozenset({"am", "an", "aus", "der", "die", "im", "in", "und", "von"})
+_IGNORED = frozenset(
+    {"am", "an", "aus", "der", "die", "im", "in", "und", "von"}
+    | {"and", "at", "from", "of", "on", "the", "to"}
+)
+_FAVORITES = frozenset({"favorit", "favoriten", "favorite", "favorites", "favourite", "favourites"})
 
-_YEARS = re.compile(r"\b((?:19|20)\d\d)\s*(?:-|–|bis)\s*((?:19|20)\d\d)\b")
+_YEARS = re.compile(r"\b((?:19|20)\d\d)\s*(?:-|–|bis|to)\s*((?:19|20)\d\d)\b")
 _ISO = re.compile(r"\b((?:19|20)\d\d)-(\d\d)(?:-(\d\d))?\b")
 _DAY_MONTH = re.compile(r"\b(\d{1,2})\.\s?(\d{1,2})\.(?:\s?((?:19|20)\d\d))?(?!\d)")
 _MONTH_YEAR = re.compile(r"\b(\d{1,2})[./]((?:19|20)\d\d)\b")
-_DAY_NAME = re.compile(r"\b(\d{1,2})\.\s*([a-z]{3,})")
+# "14. August", "14 August" or "14th of August"
+_DAY_NAME = re.compile(r"\b(\d{1,2})(?:\.|st|nd|rd|th)?\s*(?:of\s+)?\b([a-z]{3,})")
+# "August 14, 2027"
+_NAME_DAY = re.compile(r"\b([a-z]{3,})\s+(\d{1,2})(?:st|nd|rd|th)?\b(?![.:/-]?\d)")
 
 # "IMG_1234.JPG" or "dsc01234". Could also be a folder such as "Sommer2027".
 _FILE = re.compile(r"(?<![\w-])(?=[\w-]*[a-z_])([\w-]*\d{3,}[\w-]*)(\.[a-z0-9]{3,4})?(?![\w-])")
@@ -210,6 +226,7 @@ def parse(query: str, people: Callable[[str], Sequence[str]] | None = None) -> l
     take(_DAY_MONTH, lambda day, month, year: _date(year, month, day))
     take(_MONTH_YEAR, lambda month, year: _date(year, month, None))
     take(_DAY_NAME, _day_and_name)
+    take(_NAME_DAY, lambda name, day: _day_and_name(day, name))
 
     def file(name: str, ending: str | None) -> Condition:
         whole = [_word(word, people(word) if people else ()) for word in fold(name).split()]
@@ -248,7 +265,8 @@ def _months(word: str) -> tuple[int, ...]:
             return season
     # "mrz" and "sept" are common, everything else is the start of the name.
     word = {"mrz": "maerz", "marz": "maerz", "mar": "maerz"}.get(word, word)
-    return tuple(number for number, name in enumerate(_MONTHS, 1) if name.startswith(word))
+    names = enumerate(zip(_MONTHS, _ENGLISH_MONTHS, strict=True), 1)
+    return tuple(number for number, both in names if any(name.startswith(word) for name in both))
 
 
 def known_word(search: str, word: str) -> bool:
@@ -292,7 +310,7 @@ def _word(word: str, photos: Sequence[str]) -> Condition:
     elif re.fullmatch(r"\d{3,}", word):
         sql += f" OR instr({_NAME}, ?) > 0"
         values.append(word)
-    if word in ("favorit", "favoriten"):
+    if word in _FAVORITES:
         sql += """ OR timeline.id IN
             (SELECT photo FROM log.edit WHERE field = 'favorite' AND value = 1)"""
     if photos:

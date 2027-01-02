@@ -9,6 +9,7 @@ import { AccountLink, PageHeader } from "./page-header";
 import { SORTING } from "./sorting-page";
 import { tasksIn } from "./tasks";
 import { useTiles } from "./tiles-hook";
+import { t } from "./i18n";
 
 /** The timeline comes first, so the number at the navigation waits this long. */
 const DELAY = 1500;
@@ -61,14 +62,14 @@ export function TasksPage({ overview, cleanup: { found, failed } }: Props) {
   );
   return (
     <main class="tasks" aria-busy={!found && !failed && overview.run !== null}>
-      <PageHeader title="Aufgaben">
+      <PageHeader title={t("Tasks")}>
         <AccountLink user={overview.user} />
       </PageHeader>
       <p class={overview.run?.state === "failed" ? "warning" : "dim"}>{runSummary(overview.run)}</p>
       <p role="status" class={failed && !found ? "warning" : undefined}>
         {found
-          ? !tasks.length && "Nichts zu entscheiden."
-          : failed && "Die Aufgaben lassen sich gerade nicht laden."}
+          ? !tasks.length && t("Nothing to decide.")
+          : failed && t("The tasks cannot be loaded at the moment.")}
       </p>
       {tasks.map((task) => (
         <section key={task.address} class="task">
@@ -97,30 +98,30 @@ export function TasksPage({ overview, cleanup: { found, failed } }: Props) {
       ))}
       <GapsList areas={overview.areas} state={overview.run?.id} />
       <section>
-        <h2>Ordner</h2>
-        <p class="dim">Welches Bild käme beim Einsortieren wohin? Verschoben wird noch nichts.</p>
+        <h2>{t("Folders")}</h2>
+        <p class="dim">{t("Which photo would move where when sorting into folders? Nothing is moved yet.")}</p>
         <p>
           <a class="button" href={SORTING}>
-            Vorschau ansehen
+            {t("View preview")}
           </a>
         </p>
       </section>
       {overview.imports && !found?.imports && (
         <section>
-          <h2>Import</h2>
-          <p class="dim">Bilder aus Google Fotos oder iCloud übernehmen.</p>
+          <h2>{t("Import")}</h2>
+          <p class="dim">{t("Import photos from Google Photos or iCloud.")}</p>
           <p>
             <a class="button" href={IMPORT}>
-              Import ansehen
+              {t("View import")}
             </a>
           </p>
         </section>
       )}
       <section>
-        <h2>Papierkorb</h2>
+        <h2>{t("Trash")}</h2>
         <p>
           <a class="button" href={TRASH}>
-            {found ? count(found.trash.total, "Bild", "Bilder") : "Papierkorb"} ansehen
+            {t("View {what}", { what: found ? count(found.trash.total, t("photo"), t("photos")) : t("Trash") })}
           </a>
         </p>
       </section>

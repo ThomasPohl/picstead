@@ -12,7 +12,7 @@ from picstead.service.app import create_app
 
 from .conftest import GUARD, Library, sign_in
 
-HOME = "https://fotos.example.org"
+HOME = "https://photos.example.org"
 VERSION = "io.modelcontextprotocol/protocolVersion"
 
 
@@ -69,14 +69,14 @@ def use(client: TestClient, token: str, tool: str, **arguments: Any) -> Any:
 @pytest.fixture
 def token(library: Library, client: TestClient) -> str:
     run(library.config)
-    return new_token(library, "anna", ["gemeinsam"])
+    return new_token(library, "anna", ["shared"])
 
 
 def test_switched_off_by_default(client: TestClient) -> None:
     assert client.post("/mcp", json={}).status_code == 404
     sign_in(client, "ben")
     assert client.get("/api/access").json()["address"] is None
-    body = {"name": "Claude", "areas": ["gemeinsam"]}
+    body = {"name": "Claude", "areas": ["shared"]}
     assert client.post("/api/access", json=body).status_code == 404
 
 
@@ -106,12 +106,12 @@ def test_needs_a_token(library: Library, token: str) -> None:
 def test_tools(library: Library, token: str) -> None:
     client = app(library)
     overview = use(client, token, "overview")
-    assert overview["areas"] == ["Gemeinsam"]
+    assert overview["areas"] == ["Shared"]
     assert sum(year["image"] for year in overview["years"].values())
     found = use(client, token, "search_photos", query="hallstatt", limit=2)
     assert found["total"] > 2 and len(found["photos"]) == 2
     photo = found["photos"][0]
-    assert photo["link"] == f"{HOME}/#stapel?foto={photo['id']}"
+    assert photo["link"] == f"{HOME}/#stack?photo={photo['id']}"
     details = use(client, token, "get_photo", id=photo["id"])
     assert details["taken"] == photo["taken"]
     [album] = use(client, token, "list_albums", name="hallstatt")["albums"]
@@ -138,7 +138,7 @@ def test_wrong_questions_get_helpful_answers(library: Library, token: str) -> No
 
 def test_private_areas_need_a_choice(library: Library, token: str) -> None:
     client = app(library)
-    both = new_token(library, "anna", ["gemeinsam", "privat-anna"])
+    both = new_token(library, "anna", ["shared", "private-anna"])
     total = {
         name: use(client, name, "search_photos", media="image")["total"] for name in (token, both)
     }
@@ -146,11 +146,11 @@ def test_private_areas_need_a_choice(library: Library, token: str) -> None:
     browser = app(library)
     browser.headers.update(GUARD)
     sign_in(browser, "anna")
-    private = browser.get("/api/search?area=privat-anna&media=image").json()["photos"][0][0]
+    private = browser.get("/api/search?area=private-anna&media=image").json()["photos"][0][0]
     assert "no photo" in use(client, token, "get_photo", id=private)
-    assert use(client, both, "get_photo", id=private)["area"] == "Privat Anna"
+    assert use(client, both, "get_photo", id=private)["area"] == "Private Anna"
     sign_in(browser, "ben")
-    body = {"name": "Claude", "areas": ["privat-anna"]}
+    body = {"name": "Claude", "areas": ["private-anna"]}
     assert browser.post("/api/access", json=body).status_code == 404
 
 

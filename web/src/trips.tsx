@@ -7,6 +7,8 @@ import { useNotify } from "./notify";
 import { EMPTY, searchAddress } from "./search";
 import { enumerate, period, tripName } from "./trip-names";
 import { useTiles } from "./tiles-hook";
+import { t } from "./i18n";
+import { townName } from "./names";
 
 const FIRST = 2;
 const MOST_STOPS = 6;
@@ -48,7 +50,7 @@ export function Trips({ state, areas, onError }: Props) {
   async function save(trip: Trip, name: string) {
     const album = randomId();
     await edits.changeAlbum(album, "create", { name, photos: await api.tripPhotos(trip.id) });
-    notify({ text: `Album „${name}“ angelegt.`, undo: () => void undo(() => edits.changeAlbum(album, "delete")) });
+    notify({ text: t("Album “{name}” created.", { name }), undo: () => void undo(() => edits.changeAlbum(album, "delete")) });
     location.hash = searchAddress({ ...EMPTY, album });
   }
 
@@ -59,7 +61,7 @@ export function Trips({ state, areas, onError }: Props) {
       await api.refuseTrip(trip.id, { id: randomId(), refused: false });
       await load();
     };
-    notify({ text: "Diese Reise wird nicht mehr vorgeschlagen.", undo: () => void undo(back) });
+    notify({ text: t("This trip will not be suggested any more."), undo: () => void undo(back) });
   }
 
   async function undo(action: () => Promise<void>) {
@@ -72,7 +74,7 @@ export function Trips({ state, areas, onError }: Props) {
 
   return (
     <section class="trips">
-      <h2>Reisen erkannt</h2>
+      <h2>{t("Trips detected")}</h2>
       {shown.map((trip) => (
         <Suggestion
           key={trip.id}
@@ -86,7 +88,7 @@ export function Trips({ state, areas, onError }: Props) {
       {trips.length > shown.length && (
         <p>
           <button type="button" onClick={() => setAll(true)}>
-            {count(trips.length - shown.length, "weitere Reise", "weitere Reisen")} zeigen
+            {t("Show {trips}", { trips: count(trips.length - shown.length, t("more trip"), t("more trips")) })}
           </button>
         </p>
       )}
@@ -106,10 +108,10 @@ function Suggestion({ trip, area, tiles, onSave, onRefuse }: SuggestionProps) {
   const edits = useEdits();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
-  const towns = trip.stops.map(([town]) => town);
+  const towns = trip.stops.map(([town]) => townName(town));
   const more = towns.length - MOST_STOPS;
   const route =
-    more > 0 ? `${towns.slice(0, MOST_STOPS).join(", ")} und ${more} weitere` : enumerate(towns);
+    more > 0 ? t("{names} and {more} more", { names: towns.slice(0, MOST_STOPS).join(", "), more }) : enumerate(towns);
 
   async function run(action: () => Promise<void>) {
     setBusy(true);
@@ -147,11 +149,11 @@ function Suggestion({ trip, area, tiles, onSave, onRefuse }: SuggestionProps) {
       <p>
         {period(trip.first, trip.last)}
         <small class="dim">
-          {[route, count(trip.photos, "Aufnahme", "Aufnahmen"), area].filter(Boolean).join(" · ")}
+          {[route, count(trip.photos, t("item"), t("items")), area].filter(Boolean).join(" · ")}
         </small>
       </p>
       <label>
-        Name des Albums
+        {t("Name of the album")}
         <input name="name" defaultValue={tripName(trip)} maxLength={100} autocomplete="off" required />
       </label>
       {problem && (
@@ -161,10 +163,10 @@ function Suggestion({ trip, area, tiles, onSave, onRefuse }: SuggestionProps) {
       )}
       <p class="actions">
         <button type="submit" disabled={busy}>
-          Als Album speichern
+          {t("Save as album")}
         </button>
         <button type="button" disabled={busy} onClick={() => void run(onRefuse)}>
-          Nicht vorschlagen
+          {t("Do not suggest")}
         </button>
       </p>
     </form>

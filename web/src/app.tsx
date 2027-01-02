@@ -34,6 +34,8 @@ import { StackPage, stackOf } from "./stack-page";
 import { tasksIn } from "./tasks";
 import { TasksPage, useCleanup } from "./tasks-page";
 import { Timeline } from "./timeline";
+import { t } from "./i18n";
+import { LanguageChoice } from "./language";
 
 /** After this time in the background, the app looks for new photos. */
 const REFRESH_AFTER = 5 * 60 * 1000;
@@ -91,7 +93,7 @@ export function App() {
         <main class="narrow">
           <p role="alert">{state.message}</p>
           <button type="button" class="primary" onClick={load}>
-            Erneut versuchen
+            {t("Try again")}
           </button>
         </main>
       );
@@ -124,20 +126,21 @@ function SignIn({ onDone }: { onDone: () => Promise<void> }) {
       <h1>Picstead</h1>
       <form onSubmit={submit}>
         <label>
-          Name
+          {t("Name")}
           <input name="name" autocomplete="username" autocapitalize="none" required />
         </label>
         <label>
-          Passwort
+          {t("Password")}
           <input name="password" type="password" autocomplete="current-password" required />
         </label>
         <p role="alert" class="warning">
           {error}
         </p>
         <button type="submit" class="primary" disabled={busy}>
-          Anmelden
+          {t("Sign in")}
         </button>
       </form>
+      <LanguageChoice />
     </main>
   );
 }
@@ -288,23 +291,23 @@ function Photos({ overview, position, memories, onOutdated, onError }: PhotosPro
 
   return (
     <main class="photos">
-      <PageHeader title="Fotos">
+      <PageHeader title={t("Photos")}>
         <AccountLink user={overview.user} />
       </PageHeader>
       {overview.stored && (
         <p role="status" class="warning">
-          Keine Verbindung. Du siehst den Stand vom {dateTime(overview.stored)}. Änderungen gehen erst wieder mit Verbindung.
+          {t("No connection. You see the state of {date}. Changes need a connection.", { date: dateTime(overview.stored) })}
         </p>
       )}
       {run?.state === "failed" && <p class="warning">{runSummary(run)}</p>}
       {overview.admin &&
         warnings(overview).map((text) => (
           <p key={text} class="warning">
-            {text} <a href={ADMIN}>Verwaltung</a>
+            {text} <a href={ADMIN}>{t("Administration")}</a>
           </p>
         ))}
       {months.length === 0 && (
-        <p class="dim">{run ? "Noch keine Bilder." : runSummary(run)}</p>
+        <p class="dim">{run ? t("No photos yet.") : runSummary(run)}</p>
       )}
       {memories && memories.list.length + memories.cards.length > 0 && <Memories {...memories} />}
       {months.length > 0 && library && (
@@ -318,7 +321,7 @@ function Account({ overview, onError }: Pick<HomeProps, "overview" | "onError">)
   useLayoutEffect(() => window.scrollTo(0, 0), []);
   return (
     <main>
-      <PageHeader title="Konto" back={["#", "Fotos"]} />
+      <PageHeader title={t("Account")} back={["#", t("Photos")]} />
       <p class={overview.run?.state === "failed" ? "warning" : "dim"}>{runSummary(overview.run)}</p>
       {overview.backup && (
         <p class={overview.backup.late ? "warning" : "dim"}>{backupSummary(overview.backup)}</p>
@@ -327,7 +330,7 @@ function Account({ overview, onError }: Pick<HomeProps, "overview" | "onError">)
         <p class={overview.logCopy.failed ? "warning" : "dim"}>{copySummary(overview.logCopy)}</p>
       )}
       <section>
-        <h2>Bereiche</h2>
+        <h2>{t("Areas")}</h2>
         <ul>
           {overview.areas.map((area) => (
             <li key={area.id}>
@@ -339,25 +342,28 @@ function Account({ overview, onError }: Pick<HomeProps, "overview" | "onError">)
       </section>
       {overview.admin && (
         <section>
-          <h2>Verwaltung</h2>
+          <h2>{t("Administration")}</h2>
           <p>
             <a class="button" href={ADMIN}>
-              Benutzer, Speicherorte und Protokoll
+              {t("Users, storage locations and log")}
             </a>
           </p>
         </section>
       )}
       <Devices user={overview.user} onError={onError} />
+      <section>
+        <LanguageChoice />
+      </section>
       <OwnPassword onError={onError} />
       <HiddenThemes onError={onError} />
       <ProgramAccess areas={overview.areas} onError={onError} />
       <p class="dim source">
-        Ortsdaten:{" "}
+        {t("Place data:")}{" "}
         <a href="https://www.geonames.org/" rel="noreferrer">
           GeoNames
         </a>
         ,{" "}
-        <a href="https://creativecommons.org/licenses/by/4.0/deed.de" rel="noreferrer">
+        <a href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer">
           CC BY 4.0
         </a>
       </p>
@@ -383,18 +389,18 @@ function Devices({ user, onError }: { user: string; onError: (error: unknown) =>
 
   return (
     <section>
-      <h2>Angemeldete Geräte von {user}</h2>
+      <h2>{t("Signed-in devices of {user}", { user })}</h2>
       <ul>
         {devices.map((device) => (
           <li key={device.id}>
             <span>
               <b>{deviceName(device.device)}</b>
               <small class="dim">
-                {device.current ? "Dieses Gerät" : `Zuletzt aktiv: ${dateTime(device.last_seen)}`}
+                {device.current ? t("This device") : t("Last active: {date}", { date: dateTime(device.last_seen) })}
               </small>
             </span>
             <button type="button" onClick={() => signOut(device)}>
-              Abmelden
+              {t("Sign out")}
             </button>
           </li>
         ))}

@@ -46,7 +46,7 @@ _SOURCE = (
     "https://media.githubusercontent.com/media/opencv/opencv_zoo/"
     "48b10fa505aeb51fbd127fc60a5c660040e823b7/models/"
 )
-# Licenses: docs/lizenzen.md
+# Licenses: docs/licenses.md
 _DETECTOR = Model(
     f"{_SOURCE}face_detection_yunet/face_detection_yunet_2026may.onnx",
     "ebafce4e3c118d6554634be5c27ab333b4c047a9a8c3faf1d7cf93101c22f0f0",

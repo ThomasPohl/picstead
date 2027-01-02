@@ -6,8 +6,9 @@ import { EMPTY, searchAddress } from "./search";
 import { Trips } from "./trips";
 import { useTiles } from "./tiles-hook";
 import { PageHeader } from "./page-header";
+import { t } from "./i18n";
 
-export const ALBUMS = "#alben";
+export const ALBUMS = "#albums";
 /** With fewer albums there is no need to search for one. */
 const MANY = 12;
 /** Where the page was when an album was opened, for the way back */
@@ -56,13 +57,13 @@ export function AlbumsPage({ overview, onError }: Props) {
 
   return (
     <main class="photos albums" aria-busy={run !== undefined && !loaded && !problem}>
-      <PageHeader title="Alben" back={["#sammlungen", "Sammlungen"]} />
+      <PageHeader title={t("Albums")} back={["#collections", t("Collections")]} />
       {albums.length > MANY && (
         <form role="search" onSubmit={(event) => event.preventDefault()}>
           <input
             type="search"
-            aria-label="Album suchen"
-            placeholder="Album suchen"
+            aria-label={t("Search for an album")}
+            placeholder={t("Search for an album")}
             autocomplete="off"
             value={name}
             onInput={(event) => setName(event.currentTarget.value)}
@@ -70,7 +71,7 @@ export function AlbumsPage({ overview, onError }: Props) {
         </form>
       )}
       <p role="status" class={problem ? "warning" : "dim"}>
-        {problem || (loaded && !shown.length && (albums.length ? "Kein Album gefunden." : NONE))}
+        {problem || (loaded && !shown.length && (albums.length ? t("No album found.") : NONE))}
       </p>
       {loaded && !name && <Trips state={run} areas={areas} onError={onError} />}
       {groups(shown).map(([title, list]) => (
@@ -106,12 +107,12 @@ export function AlbumsPage({ overview, onError }: Props) {
   );
 }
 
-const NONE = "Noch keine Alben. Sie entstehen aus Ordnern mit einem Namen oder über „Auswählen“ bei den Fotos.";
+const NONE = t("No albums yet. They come from folders with a name, or from “Select” among the photos.");
 
 function details({ date, photos, area }: Album, areas: Map<string, string>): string {
   const parts = [
     date && date.length > 4 && takenAt(date),
-    count(photos, "Aufnahme", "Aufnahmen"),
+    count(photos, t("item"), t("items")),
     areas.size > 1 && areas.get(area),
   ];
   return parts.filter(Boolean).join(" · ");
@@ -130,10 +131,10 @@ export function matching(albums: Album[], text: string): Album[] {
 export function groups(albums: Album[]): [title: string, albums: Album[]][] {
   const years = new Map<string, Album[]>();
   const own = albums.filter((album) => album.own);
-  if (own.length) years.set("Eigene Alben", own);
+  if (own.length) years.set(t("Own albums"), own);
   for (const album of albums) {
     if (album.own) continue;
-    const year = album.date?.slice(0, 4) ?? "Ohne Datum";
+    const year = album.date?.slice(0, 4) ?? t("Without date");
     years.set(year, [...(years.get(year) ?? []), album]);
   }
   return [...years];

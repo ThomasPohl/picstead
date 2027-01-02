@@ -57,7 +57,7 @@ def test_tags(client: TestClient, library: Library) -> None:
 def test_tags_stay_in_their_area(client: TestClient, library: Library) -> None:
     run(library.config)
     sign_in(client, "anna")
-    private = found(client, area="privat-anna").pop()
+    private = found(client, area="private-anna").pop()
     assert change(client, [private], "Geheim") == [private]
     assert change(client, [private], " \n ") == 422
     assert change(client, [private], "x" * 51) == 422

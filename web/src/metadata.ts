@@ -1,72 +1,73 @@
 /** German names for what files say about themselves. Everything else keeps its name. */
 import type { Info } from "./api";
+import { LOCALE, t } from "./i18n";
 
 type Entry = [section: string, name: string, value: string];
 
 const NAMES: Record<string, string> = {
-  Artist: "Fotograf",
-  "By-line": "Fotograf",
-  creator: "Fotograf",
-  BrightnessValue: "Helligkeit",
-  "Caption-Abstract": "Beschreibung",
-  ImageDescription: "Beschreibung",
-  description: "Beschreibung",
-  City: "Stadt",
-  ColorSpace: "Farbraum",
-  Comment: "Kommentar",
-  UserComment: "Kommentar",
-  Copyright: "Copyright",
-  CopyrightNotice: "Copyright",
-  rights: "Copyright",
-  Country: "Land",
-  CreateDate: "Erstellt",
-  creation_time: "Erstellt",
-  DateCreated: "Erstellt",
-  CreatorTool: "Programm",
-  Software: "Programm",
-  DateTime: "Geändert",
-  ModifyDate: "Geändert",
-  DateTimeDigitized: "Digitalisiert",
-  DateTimeOriginal: "Aufgenommen",
-  DigitalZoomRatio: "Digitalzoom",
-  ExifImageHeight: "Höhe",
-  ExifImageWidth: "Breite",
-  ImageLength: "Höhe",
-  ImageWidth: "Breite",
-  ExposureBiasValue: "Belichtungskorrektur",
-  ExposureTime: "Belichtungszeit",
-  FNumber: "Blende",
-  Flash: "Blitz",
-  FocalLength: "Brennweite",
-  FocalLengthIn35mmFilm: "Brennweite (Kleinbild)",
-  GPSAltitude: "Höhe über dem Meer",
-  GPSDateStamp: "Datum (UTC)",
-  GPSImgDirection: "Blickrichtung",
-  GPSLatitude: "Breitengrad",
-  GPSLongitude: "Längengrad",
-  GPSSpeed: "Geschwindigkeit",
-  GPSTimeStamp: "Uhrzeit (UTC)",
-  Headline: "Überschrift",
+  Artist: t("Photographer"),
+  "By-line": t("Photographer"),
+  creator: t("Photographer"),
+  BrightnessValue: t("Brightness"),
+  "Caption-Abstract": t("Description"),
+  ImageDescription: t("Description"),
+  description: t("Description"),
+  City: t("City"),
+  ColorSpace: t("Color space"),
+  Comment: t("Comment"),
+  UserComment: t("Comment"),
+  Copyright: t("Copyright"),
+  CopyrightNotice: t("Copyright"),
+  rights: t("Copyright"),
+  Country: t("Country"),
+  CreateDate: t("Created"),
+  creation_time: t("Created"),
+  DateCreated: t("Created"),
+  CreatorTool: t("Program"),
+  Software: t("Program"),
+  DateTime: t("Changed"),
+  ModifyDate: t("Changed"),
+  DateTimeDigitized: t("Digitized"),
+  DateTimeOriginal: t("Taken"),
+  DigitalZoomRatio: t("Digital zoom"),
+  ExifImageHeight: t("Height"),
+  ExifImageWidth: t("Width"),
+  ImageLength: t("Height"),
+  ImageWidth: t("Width"),
+  ExposureBiasValue: t("Exposure compensation"),
+  ExposureTime: t("Exposure time"),
+  FNumber: t("Aperture"),
+  Flash: t("Flash"),
+  FocalLength: t("Focal length"),
+  FocalLengthIn35mmFilm: t("Focal length (35 mm)"),
+  GPSAltitude: t("Altitude"),
+  GPSDateStamp: t("Date (UTC)"),
+  GPSImgDirection: t("Viewing direction"),
+  GPSLatitude: t("Latitude"),
+  GPSLongitude: t("Longitude"),
+  GPSSpeed: t("Speed"),
+  GPSTimeStamp: t("Time (UTC)"),
+  Headline: t("Headline"),
   ISOSpeedRatings: "ISO",
-  Keywords: "Stichwörter",
-  subject: "Stichwörter",
-  XPKeywords: "Stichwörter",
-  LensMake: "Hersteller des Objektivs",
-  LensModel: "Objektiv",
-  Make: "Hersteller",
-  Model: "Modell",
-  ObjectName: "Titel",
-  title: "Titel",
-  XPTitle: "Titel",
-  OffsetTimeOriginal: "Zeitzone",
-  "Province-State": "Region",
-  Rating: "Bewertung",
-  XPAuthor: "Fotograf",
-  XPComment: "Kommentar",
-  XPSubject: "Thema",
-  bit_rate: "Bitrate",
-  codec: "Codec",
-  frame_rate: "Bilder pro Sekunde",
+  Keywords: t("Keywords"),
+  subject: t("Keywords"),
+  XPKeywords: t("Keywords"),
+  LensMake: t("Lens manufacturer"),
+  LensModel: t("Lens"),
+  Make: t("Manufacturer"),
+  Model: t("Model"),
+  ObjectName: t("Title"),
+  title: t("Title"),
+  XPTitle: t("Title"),
+  OffsetTimeOriginal: t("Time zone"),
+  "Province-State": t("Region"),
+  Rating: t("Rating"),
+  XPAuthor: t("Photographer"),
+  XPComment: t("Comment"),
+  XPSubject: t("Subject"),
+  bit_rate: t("Bit rate"),
+  codec: t("Codec"),
+  frame_rate: t("Frames per second"),
 };
 
 export function metadataName(name: string): string {
@@ -76,7 +77,7 @@ export function metadataName(name: string): string {
 export function metadataValue(name: string, value: string): string {
   const amount = Number(value);
   if (!value || Number.isNaN(amount)) return value;
-  const text = (digits: number) => amount.toLocaleString("de-DE", { maximumFractionDigits: digits });
+  const text = (digits: number) => amount.toLocaleString(LOCALE, { maximumFractionDigits: digits });
   switch (name) {
     case "ExposureTime":
       return exposure(amount);
@@ -93,14 +94,14 @@ export function metadataValue(name: string, value: string): string {
       return `${text(0)}°`;
     case "Flash":
       // The lowest bit says whether it fired, the others how it was set.
-      return amount % 2 ? "Ausgelöst" : "Nicht ausgelöst";
+      return amount % 2 ? t("Fired") : t("Did not fire");
   }
   return value;
 }
 
 function exposure(seconds: number): string {
   if (seconds <= 0) return "";
-  const text = seconds < 0.3 ? `1/${Math.round(1 / seconds)}` : seconds.toLocaleString("de-DE", { maximumFractionDigits: 1 });
+  const text = seconds < 0.3 ? `1/${Math.round(1 / seconds)}` : seconds.toLocaleString(LOCALE, { maximumFractionDigits: 1 });
   return `${text} s`;
 }
 

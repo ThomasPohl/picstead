@@ -18,6 +18,8 @@ import { AccountLink, PageHeader } from "./page-header";
 import { PEOPLE, PersonTools } from "./people-page";
 import { period } from "./trip-names";
 import { Timeline } from "./timeline";
+import { t } from "./i18n";
+import { contentName, townName } from "./names";
 
 /** Waits for a pause while typing. */
 const TYPING_DELAY = 250;
@@ -45,10 +47,10 @@ export function Search({ overview, onOutdated, onError }: Props) {
   const run = overview.run?.id;
   const album = found?.result.album;
   const hint = criteria.album
-    ? "In diesem Album suchen"
+    ? t("Search in this album")
     : criteria.person
-      ? "In diesen Bildern suchen"
-      : "Ort, Datum oder Ereignis";
+      ? t("Search in these photos")
+      : t("Place, date or event");
 
   // Typing opens the keyboard, but only where the page does not show results already.
   useEffect(() => {
@@ -89,11 +91,11 @@ export function Search({ overview, onOutdated, onError }: Props) {
   return (
     <main class="photos search">
       <PageHeader
-        title={criteria.album ? (album?.name ?? "Album") : criteria.person || "Suche"}
+        title={criteria.album ? (album?.name ?? t("Album")) : criteria.person || t("Search")}
         {...(criteria.album
-          ? { back: [ALBUMS, "Alben"] }
+          ? { back: [ALBUMS, t("Albums")] }
           : criteria.person
-            ? { back: [PEOPLE, "Personen"] }
+            ? { back: [PEOPLE, t("People")] }
             : {})}
       >
         {!criteria.album && !criteria.person && <AccountLink user={overview.user} />}
@@ -129,9 +131,9 @@ export function Search({ overview, onOutdated, onError }: Props) {
       </form>
       {criteria.box && (
         <p class="part">
-          <span>Nur Bilder aus dem Kartenausschnitt</span>
+          <span>{t("Only photos from the map section")}</span>
           <button type="button" onClick={() => change({ box: "" })}>
-            Aufheben
+            {t("Clear")}
           </button>
         </p>
       )}
@@ -139,7 +141,7 @@ export function Search({ overview, onOutdated, onError }: Props) {
         <p class="part">
           <span>{period(criteria.first, criteria.last)}</span>
           <button type="button" onClick={() => change({ first: "", last: "" })}>
-            Aufheben
+            {t("Clear")}
           </button>
         </p>
       )}
@@ -183,12 +185,12 @@ export function Search({ overview, onOutdated, onError }: Props) {
 
 function summary({ total, photos }: SearchResult, wholeAlbum: boolean): string {
   if (wholeAlbum) {
-    return total ? count(total, "Aufnahme", "Aufnahmen") : "Dieses Album ist leer oder gelöscht.";
+    return total ? count(total, t("item"), t("items")) : t("This album is empty or deleted.");
   }
-  if (!total) return "Nichts gefunden. Versuche es mit weniger Wörtern oder Filtern.";
-  const all = count(total, "Treffer", "Treffer");
+  if (!total) return t("Nothing found. Try fewer words or filters.");
+  const all = count(total, t("result"), t("results"));
   if (total === photos.length) return all;
-  return `${all}. Die neuesten ${number.format(photos.length)} sind zu sehen.`;
+  return t("{all}. The latest {count} are shown.", { all, count: number.format(photos.length) });
 }
 
 interface ResultsProps extends Omit<Props, "overview"> {
@@ -234,21 +236,21 @@ function Filters({ criteria, overview, cameras, tags, photographers, onChange }:
     <div class="filters">
       {overview.areas.length > 1 && (
         <Select
-          label="Bereich"
+          label={t("Area")}
           value={criteria.area}
           options={overview.areas.map(({ id, name }) => [id, name])}
           onChange={(area) => onChange({ area })}
         />
       )}
       <Select
-        label="Kamera"
+        label={t("Camera")}
         value={camera}
         options={listed(camera, cameras).map((name) => [name, name])}
         onChange={(camera) => onChange({ camera })}
       />
       {(tag || tags.length > 0) && (
         <Select
-          label="Schlagwort"
+          label={t("Tag")}
           value={tag}
           options={listed(tag, tags).map((name) => [name, name])}
           onChange={(tag) => onChange({ tag })}
@@ -256,29 +258,29 @@ function Filters({ criteria, overview, cameras, tags, photographers, onChange }:
       )}
       {(by || photographers.length > 0) && (
         <Select
-          label="Fotografiert von"
+          label={t("Taken by")}
           value={by}
           options={listed(by, photographers).map((name) => [name, name])}
           onChange={(by) => onChange({ by })}
         />
       )}
       <Select
-        label="Art"
+        label={t("Type")}
         value={criteria.media}
         options={[
-          ["image", "Bilder"],
-          ["video", "Videos"],
+          ["image", t("Photos only")],
+          ["video", t("Videos only")],
         ]}
         onChange={(media) => onChange({ media })}
       />
       <Select
-        label="Angaben"
+        label={t("Details")}
         value={criteria.unknown}
         options={[
-          ["place", "Ohne Ort"],
-          ["guess", "Ort geschätzt"],
-          ["date", "Ohne Datum"],
-          ["conflict", "Datum widersprüchlich"],
+          ["place", t("Without place")],
+          ["guess", t("Place estimated")],
+          ["date", t("Without date")],
+          ["conflict", t("Date in conflict")],
         ]}
         onChange={(unknown) => onChange({ unknown })}
       />
@@ -354,33 +356,32 @@ function Suggestions({ overview, contents, places, tags, people, onTag, onPerson
   return (
     <>
       <Chips
-        title="Sammlungen"
-        names={["Favoriten", ...(undated ? ["Ohne Datum"] : []), "Datum widersprüchlich"]}
+        title={t("Collections")}
+        names={[t("Favorites"), ...(undated ? [t("Without date")] : []), t("Date in conflict")]}
         onPick={(name) => {
-          if (name === "Favoriten") onPick(name);
-          else onUnknown(name === "Ohne Datum" ? "date" : "conflict");
+          if (name === t("Favorites")) onPick(name);
+          else onUnknown(name === t("Without date") ? "date" : "conflict");
         }}
       />
       {overview.faces && (
         <section class="chips">
-          <h2>Personen</h2>
+          <h2>{t("People")}</h2>
           {people.slice(0, 12).map((name) => (
             <button key={name} type="button" onClick={() => onPerson(name)}>
               {name}
             </button>
           ))}
           <a class="button" href={PEOPLE}>
-            Alle Personen
+            {t("All people")}
           </a>
         </section>
       )}
-      <Chips title="Schlagwörter" names={tags} onPick={onTag} />
-      <Chips title="Zu sehen" names={contents} onPick={onPick} />
-      <Chips title="Orte" names={places} onPick={onPick} />
-      <Chips title="Jahre" names={years} onPick={onPick} />
+      <Chips title={t("Tags")} names={tags} onPick={onTag} />
+      <Chips title={t("Visible")} names={contents.map(contentName)} onPick={onPick} />
+      <Chips title={t("Places")} names={places.map(townName)} onPick={onPick} />
+      <Chips title={t("Years")} names={years} onPick={onPick} />
       <p class="dim">
-        Die Suche versteht zum Beispiel „August 2027“, „24.12.“, „Winter“, Ordnernamen, Schlagwörter und Personen. Wörter
-        lassen sich kombinieren.
+        {t("The search understands, for example, “August 2027”, “24 December”, “winter”, folder names, tags and people. Words can be combined.")}
       </p>
     </>
   );

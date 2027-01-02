@@ -154,7 +154,7 @@ def test_edited_photos_join_their_original(photos: Photos) -> None:
 
 
 def test_the_edited_photo_is_the_cover(client: TestClient, library: Library) -> None:
-    folder = library.photos / "gemeinsam" / "2027"
+    folder = library.photos / "shared" / "2027"
     Image.new("RGB", (40, 30), "red").save(folder / "IMG_20270805_100000.png")
     Image.new("RGB", (30, 30), "blue").save(folder / "IMG_20270805_100000-edited.png")
     nightly.run(library.config)
@@ -236,7 +236,7 @@ def test_timeline_shows_only_the_cover(client: TestClient, series: list[str]) ->
 def test_foreign_stacks_stay_private(client: TestClient, library: Library) -> None:
     nightly.run(library.config)
     sign_in(client, "anna")
-    params = {"area": "privat-anna"}
+    params = {"area": "private-anna"}
     photo = client.get("/api/search", params=params).json()["photos"][0][0]
     assert client.get(f"/api/photos/{photo}/stack").status_code == 200
     sign_in(client, "ben")
@@ -248,7 +248,7 @@ def test_memories(client: TestClient, library: Library) -> None:
         years: list[dict[str, Any]] = client.get(f"/api/memories?today={today}").json()["years"]
         return years
 
-    folder = library.photos / "gemeinsam" / "Alt"
+    folder = library.photos / "shared" / "Alt"
     folder.mkdir()
     for name in ("IMG_20210803_100000", "IMG_20210803_110000", "IMG_20190803", "IMG_20190804"):
         Image.new("RGB", (40, 30), "red").save(folder / f"{name}.png")

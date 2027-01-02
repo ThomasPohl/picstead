@@ -1,16 +1,16 @@
-# Beispiel für Caddy auf demselben Gerät. Den Namen durch den eigenen ersetzen.
-fotos.example.org {
-	# Nur Heimnetz und VPN, auch wenn Caddy aus dem Internet erreichbar ist.
-	# Tailscale nutzt zusätzlich 100.64.0.0/10.
-	@fremd not remote_ip private_ranges
-	abort @fremd
+# Example for Caddy on the same device. Replace the name by your own.
+photos.example.org {
+	# Only home network and VPN, even if Caddy can be reached from the internet.
+	# Tailscale also uses 100.64.0.0/10.
+	@foreign not remote_ip private_ranges
+	abort @foreign
 
 	encode
 	reverse_proxy 127.0.0.1:8420
 
-	# Ohne offene Ports holt Caddy das Zertifikat über DNS. Das braucht die Erweiterung
-	# für den eigenen DNS-Anbieter: https://caddyserver.com/docs/automatic-https#dns-challenge
+	# Without open ports, Caddy gets the certificate by DNS. This needs the extension for
+	# your own DNS provider: https://caddyserver.com/docs/automatic-https#dns-challenge
 	# tls {
-	# 	dns ANBIETER {env.DNS_TOKEN}
+	# 	dns PROVIDER {env.DNS_TOKEN}
 	# }
 }

@@ -7,8 +7,9 @@ import { useNotify } from "./notify";
 import { EMPTY, searchAddress } from "./search";
 import { Dialog, NameForm } from "./selection";
 import { PageHeader } from "./page-header";
+import { t } from "./i18n";
 
-export const PEOPLE = "#personen";
+export const PEOPLE = "#people";
 /** Where the page was when a person was opened, for the way back */
 let position = 0;
 
@@ -51,8 +52,8 @@ export function PeoplePage({ state, onError }: Props) {
 
   async function name(group: FaceGroup, name: string | null) {
     const text = name
-      ? `${count(group.photos, "Aufnahme", "Aufnahmen")} mit ${name}.`
-      : "Diese Gruppe erscheint nicht mehr.";
+      ? t("{photos} with {name}.", { photos: count(group.photos, t("item"), t("items")), name })
+      : t("This group will not appear any more.");
     if (await change({ faces: group.faces, whole: true, name }, text)) setAsking(null);
   }
 
@@ -60,7 +61,7 @@ export function PeoplePage({ state, onError }: Props) {
   const groups = found?.groups ?? [];
   return (
     <main class="photos albums people" aria-busy={state !== undefined && !loaded && !problem}>
-      <PageHeader title="Personen" back={["#sammlungen", "Sammlungen"]} />
+      <PageHeader title={t("People")} back={["#collections", t("Collections")]} />
       <p role="status" class={problem ? "warning" : "dim"}>
         {problem || (loaded && !people.length && !groups.length && nobody(found))}
       </p>
@@ -86,20 +87,19 @@ export function PeoplePage({ state, onError }: Props) {
       )}
       {groups.length > 0 && (
         <section>
-          <h2>Wer ist das?</h2>
+          <h2>{t("Who is this?")}</h2>
           <p class="dim">
-            Gib einer Person einen Namen, dann findest du ihre Bilder. Trägt schon jemand diesen
-            Namen, kommen die Bilder dazu.
+            {t("Give a person a name, then you can find their photos. If somebody has this name already, the photos are added.")}
             {found &&
               found.total > groups.length &&
-              ` ${number.format(found.total - groups.length)} kleinere Gruppen folgen danach.`}
+              t(" {number} smaller groups follow afterwards.", { number: number.format(found.total - groups.length) })}
           </p>
           <ul>
             {groups.map((group) => (
               <li key={group.faces[0]}>
                 <button type="button" onClick={() => setAsking(group)}>
                   <FaceTile id={group.faces[0] ?? ""} />
-                  Name?
+                  {t("Name?")}
                   <small class="dim">{number.format(group.photos)}</small>
                 </button>
               </li>
@@ -109,12 +109,12 @@ export function PeoplePage({ state, onError }: Props) {
       )}
       {asking && (
         <PersonDialog
-          title="Wer ist das?"
+          title={t("Who is this?")}
           faces={asking.faces}
           first={asking.similar}
           known={people.map((person) => person.name)}
-          hint={`Der Name gilt für ${count(asking.photos, "Aufnahme", "Aufnahmen")}. Einzelne Fehler kannst du danach berichtigen.`}
-          nobody="Nicht mehr fragen"
+          hint={t("The name applies to {photos}. You can correct single mistakes afterwards.", { photos: count(asking.photos, t("item"), t("items")) })}
+          nobody={t("Do not ask any more")}
           busy={busy}
           onName={(chosen) => void name(asking, chosen)}
           onClose={() => setAsking(null)}
@@ -126,8 +126,8 @@ export function PeoplePage({ state, onError }: Props) {
 
 function nobody({ enabled }: PeopleResult): string {
   return enabled
-    ? "Noch keine Personen. Sie erscheinen nach dem nächsten Lauf, sobald ein Gesicht auf mehreren Bildern ist."
-    : "Die Suche nach Personen ist ausgeschaltet.";
+    ? t("No people yet. They appear after the next run, as soon as a face is in several photos.")
+    : t("The search for people is switched off.");
 }
 
 /** Saves a change and offers to take it back. Resolves to whether it worked. */
@@ -191,10 +191,10 @@ export function PersonDialog(props: DialogProps) {
           <FaceTile key={id} id={id} />
         ))}
       </div>
-      <NameForm label="Name" action="Speichern" longest={50} busy={busy} onSubmit={onName} />
+      <NameForm label={t("Name")} action={t("Save")} longest={50} busy={busy} onSubmit={onName} />
       <p class="dim">{hint}</p>
-      {first.length > 0 && <Names title="Vielleicht" names={first} busy={busy} onName={onName} />}
-      {others.length > 0 && <Names title="Bekannt" names={others} busy={busy} onName={onName} />}
+      {first.length > 0 && <Names title={t("Maybe")} names={first} busy={busy} onName={onName} />}
+      {others.length > 0 && <Names title={t("Known")} names={others} busy={busy} onName={onName} />}
       <p class="choices">
         <button type="button" disabled={busy} onClick={() => onName(null)}>
           {nobody}
@@ -233,7 +233,7 @@ export function PersonTools({ name }: { name: string }) {
   const [renaming, setRenaming] = useState(false);
 
   async function rename(next: string) {
-    if (await change({ person: name, name: next }, `${name} heißt jetzt ${next}.`)) {
+    if (await change({ person: name, name: next }, t("{name} is now called {next}.", { name, next }))) {
       location.replace(searchAddress({ ...EMPTY, person: next }));
     }
   }
@@ -241,22 +241,22 @@ export function PersonTools({ name }: { name: string }) {
   return (
     <p class="choices">
       <a class="button" href={PEOPLE}>
-        Alle Personen
+        {t("All people")}
       </a>
       <button type="button" disabled={busy} onClick={() => setRenaming(true)}>
-        Umbenennen
+        {t("Rename")}
       </button>
       {renaming && (
-        <Dialog title="Person umbenennen" onClose={() => setRenaming(false)}>
+        <Dialog title={t("Rename person")} onClose={() => setRenaming(false)}>
           <NameForm
-            label="Name"
-            action="Speichern"
+            label={t("Name")}
+            action={t("Save")}
             name={name}
             longest={50}
             busy={busy}
             onSubmit={(next) => void rename(next)}
           />
-          <p class="dim">Gibt es den Namen schon, werden beide zu einer Person.</p>
+          <p class="dim">{t("If the name exists already, both become one person.")}</p>
         </Dialog>
       )}
     </p>

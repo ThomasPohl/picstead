@@ -82,7 +82,7 @@ def test_guesses_are_marked(library: Library, client: TestClient) -> None:
     with closing(open_library(library.config.library_dir)) as connection:
         [photo, name] = connection.execute(
             "SELECT timeline.id, place.name FROM timeline JOIN place ON place.id = place"
-            " WHERE camera IS NOT NULL AND area = 'gemeinsam' LIMIT 1"
+            " WHERE camera IS NOT NULL AND area = 'shared' LIMIT 1"
         ).fetchone()
         connection.execute(
             "UPDATE file SET latitude = NULL, longitude = NULL, place = NULL"

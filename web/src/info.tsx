@@ -17,17 +17,19 @@ import { PhotographerDialog, usePhotographerChange } from "./photographer-dialog
 import { PlaceDialog, usePlaceChange } from "./place-dialog";
 import { TagDialog, changeTags } from "./tag-dialog";
 import { count, errorText, fileSize, number, playTime, takenAt } from "./format";
+import { t } from "./i18n";
+import { contentName, countryName, townName } from "./names";
 
 const SOURCES: Record<string, string> = {
-  hand: "Von Hand",
-  exif: "Kamera",
-  video: "Kamera",
+  hand: t("By hand"),
+  exif: t("Camera"),
+  video: t("Camera"),
   gps: "GPS",
-  filename: "Dateiname",
-  container: "Videodatei",
-  export: "Google Fotos",
-  folder: "Ordner",
-  file: "Änderungsdatum der Datei",
+  filename: t("File name"),
+  container: t("Video file"),
+  export: t("Google Photos"),
+  folder: t("Folder"),
+  file: t("Modification date of the file"),
 };
 /** From the most to the least trusted source, see backend/nightly/run.py */
 const ORDER = Object.keys(SOURCES);
@@ -55,14 +57,14 @@ export function InfoSheet({ photo, onClose, onChanged }: Props) {
     };
   }, [photo]);
   return (
-    <section class="sheet" aria-label="Alle Angaben">
+    <section class="sheet" aria-label={t("All details")}>
       <header>
-        <h2>Alle Angaben</h2>
-        <button type="button" class="round" aria-label="Angaben schließen" onClick={onClose}>
+        <h2>{t("All details")}</h2>
+        <button type="button" class="round" aria-label={t("Close details")} onClick={onClose}>
           ✕
         </button>
       </header>
-      {info === "failed" && <p>Die Angaben lassen sich gerade nicht laden.</p>}
+      {info === "failed" && <p>{t("The details cannot be loaded at the moment.")}</p>}
       {info && info !== "failed" && <Details photo={photo} info={info} onChanged={onChanged} />}
     </section>
   );
@@ -82,7 +84,7 @@ function People({ photo, first }: { photo: Photo; first: Info["faces"] }) {
   }
 
   async function name({ id, whole }: Info["faces"][number], name: string | null) {
-    const text = name ? `Das ist ${name}.` : "Dieses Gesicht hat keinen Namen.";
+    const text = name ? t("This is {name}.", { name }) : t("This face has no name.");
     // "Nobody" only means this face, because the others are not in sight.
     const all = whole && name !== null;
     // Loading the page again would close the photo.
@@ -92,27 +94,27 @@ function People({ photo, first }: { photo: Photo; first: Info["faces"] }) {
 
   return (
     <>
-      <dt>Personen</dt>
+      <dt>{t("People")}</dt>
       <dd class="persons">
         {faces.map((face) => (
           <button key={face.id} type="button" onClick={() => ask(face)}>
             <FaceTile id={face.id} />
-            {face.name ?? "Name?"}
+            {face.name ?? t("Name?")}
           </button>
         ))}
       </dd>
       {asking && (
         <PersonDialog
-          title="Wer ist das?"
+          title={t("Who is this?")}
           faces={[asking.id]}
           first={[]}
           known={known.filter((name) => name !== asking.name)}
           hint={
             asking.whole && asking.others
-              ? `Der Name gilt auch für ${count(asking.others, "andere Aufnahme", "andere Aufnahmen")} mit diesem Gesicht.`
-              : "Der Name gilt nur für dieses Bild."
+              ? t("The name also applies to {others} with this face.", { others: count(asking.others, t("other item"), t("other items")) })
+              : t("The name applies to this photo only.")
           }
-          nobody="Kein Name"
+          nobody={t("No name")}
           busy={busy}
           onName={(chosen) => void name(asking, chosen)}
           onClose={() => setAsking(null)}
@@ -128,17 +130,17 @@ function Place({ photo, first }: { photo: Photo; first: Info }) {
   const [asking, setAsking] = useState(false);
   const change = usePlaceChange();
   const reload = () => void api.info(photo).then(setInfo, () => {});
-  const name = [info.place, info.country].filter(Boolean).join(", ");
+  const name = [townName(info.place ?? ""), countryName(info.country ?? "")].filter(Boolean).join(", ");
   return (
     <>
-      <dt>Ort</dt>
+      <dt>{t("Place")}</dt>
       <dd>
-        {name ? (info.estimated ? `Vermutlich ${name}` : name) : "Unbekannt"}
-        {info.estimated && <small>Geschätzt nach anderen Bildern</small>}
-        {info.placeByHand && <small>Von Hand</small>}
-        {info.placeNearby && <small>Eigener Ort in der Nähe</small>}
+        {name ? (info.estimated ? t("Probably {name}", { name }) : name) : t("Unknown")}
+        {info.estimated && <small>{t("Estimated from other photos")}</small>}
+        {info.placeByHand && <small>{t("By hand")}</small>}
+        {info.placeNearby && <small>{t("Own place nearby")}</small>}
         <button type="button" class="link" onClick={() => setAsking(true)}>
-          Ort festlegen
+          {t("Set place")}
         </button>
       </dd>
       {asking && (
@@ -162,14 +164,14 @@ function Area({ photo, info, onChanged }: Omit<DetailsProps, "onClose">) {
   const area = areas.find(({ name }) => name === info.area);
   return (
     <>
-      <dt>Bereich</dt>
+      <dt>{t("Area")}</dt>
       <dd>
         {info.area}
         {area && <small>{audience(area)}</small>}
-        {info.home && <small>Die Datei liegt weiter in „{info.home}“</small>}
+        {info.home && <small>{t("The file still lies in “{area}”.", { area: info.home })}</small>}
         {areas.length > 1 && (
           <button type="button" class="link" onClick={() => setAsking(true)}>
-            Ändern
+            {t("Change")}
           </button>
         )}
       </dd>
@@ -198,7 +200,7 @@ function Caption({ photo, first }: { photo: Photo; first: Info["caption"] }) {
     try {
       const undo = await edits.changeCaption(photo[0], text);
       notify({
-        text: text ? "Beschreibung gespeichert." : "Eigene Beschreibung entfernt.",
+        text: text ? t("Description saved.") : t("Own description removed."),
         undo: () => void undo().then(reload, failed),
       });
       await reload();
@@ -210,12 +212,12 @@ function Caption({ photo, first }: { photo: Photo; first: Info["caption"] }) {
 
   return (
     <>
-      <dt>Beschreibung</dt>
+      <dt>{t("Description")}</dt>
       <dd>
         {caption && <span class="caption">{caption.text}</span>}
-        {caption && <small>{caption.hand ? "Von Hand" : "In der Datei"}</small>}
+        {caption && <small>{caption.hand ? t("By hand") : t("In the file")}</small>}
         <button type="button" class="link" onClick={() => setAsking(true)}>
-          {caption ? "Ändern" : "Hinzufügen"}
+          {caption ? t("Change") : t("Add")}
         </button>
       </dd>
       {asking && <CaptionDialog caption={caption} onSave={save} onClose={() => setAsking(false)} />}
@@ -232,13 +234,13 @@ function Meter({ photo, first }: { photo: Photo; first: Info["reading"] }) {
   const { kind, value, register } = reading ?? {};
   return (
     <>
-      <dt>Zählerstand</dt>
+      <dt>{t("Meter reading")}</dt>
       <dd>
         {kind && value && `${seriesName({ kind, register: register ?? null })}: ${amount(value, kind)}`}
-        {reading && !value && "Nicht lesbar"}
-        {reading?.value && <small>{reading.hand ? "Von Hand" : "Automatisch gelesen"}</small>}
+        {reading && !value && t("Not readable")}
+        {reading?.value && <small>{reading.hand ? t("By hand") : t("Read automatically")}</small>}
         <button type="button" class="link" onClick={() => setAsking(true)}>
-          {value ? "Ändern" : "Eintragen"}
+          {value ? t("Change") : t("Enter")}
         </button>
       </dd>
       {asking && (
@@ -256,7 +258,7 @@ function Meter({ photo, first }: { photo: Photo; first: Info["reading"] }) {
   );
 }
 
-const CREDITS = { hand: "Von Hand", camera: "Kamera zugeordnet", exif: "In der Datei" };
+const CREDITS = { hand: t("By hand"), camera: t("Assigned to the camera"), exif: t("In the file") };
 
 /** Shows and changes who took the photo. It stays open. */
 function Photographer({ photo, first }: { photo: Photo; first: Info["photographer"] }) {
@@ -266,12 +268,12 @@ function Photographer({ photo, first }: { photo: Photo; first: Info["photographe
   const reload = () => void api.info(photo).then((info) => setBy(info.photographer), () => {});
   return (
     <>
-      <dt>Fotografiert von</dt>
+      <dt>{t("Taken by")}</dt>
       <dd>
-        {by ? by.name : "Unbekannt"}
+        {by ? by.name : t("Unknown")}
         {by && <small>{CREDITS[by.source]}</small>}
         <button type="button" class="link" onClick={() => setAsking(true)}>
-          {by ? "Ändern" : "Name festlegen"}
+          {by ? t("Change") : t("Set name")}
         </button>
       </dd>
       {asking && (
@@ -308,13 +310,13 @@ function Tags({ photo, first }: { photo: Photo; first: string[] }) {
 
   return (
     <>
-      <dt>Schlagwörter</dt>
+      <dt>{t("Tags")}</dt>
       <dd class="choices">
         {tags.map((tag) => (
           <button
             key={tag}
             type="button"
-            aria-label={`Schlagwort ${tag} entfernen`}
+            aria-label={t("Remove tag {tag}", { tag })}
             disabled={busy}
             onClick={() => void change([tag], false)}
           >
@@ -322,7 +324,7 @@ function Tags({ photo, first }: { photo: Photo; first: string[] }) {
           </button>
         ))}
         <button type="button" disabled={busy} onClick={() => setAdding(true)}>
-          Hinzufügen
+          {t("Add")}
         </button>
         {adding && (
           <TagDialog
@@ -352,8 +354,8 @@ function AllMetadata({ metadata }: Pick<Info, "metadata">) {
   if (!metadata) {
     return (
       <>
-        <dt>Alle Metadaten</dt>
-        <dd>Noch nicht gelesen. Sie folgen in einem der nächsten Läufe.</dd>
+        <dt>{t("All metadata")}</dt>
+        <dd>{t("Not read yet. They follow in one of the next runs.")}</dd>
       </>
     );
   }
@@ -361,7 +363,7 @@ function AllMetadata({ metadata }: Pick<Info, "metadata">) {
   return (
     <dd>
       <details>
-        <summary>Alle Metadaten der Datei ({metadata.length})</summary>
+        <summary>{t("All metadata of the file ({count})", { count: metadata.length })}</summary>
         {sections(metadata).map(([section, entries]) => (
           <table key={section}>
             <caption>{section}</caption>
@@ -403,40 +405,40 @@ function Details({ photo, info, onChanged }: DetailsProps) {
     .sort((a, b) => ORDER.indexOf(a.source) - ORDER.indexOf(b.source));
   const shape = [
     info.width && info.height && `${number.format(info.width)} × ${number.format(info.height)}`,
-    info.duration && `${playTime(info.duration)} Minuten`,
+    info.duration && t("{duration} minutes", { duration: playTime(info.duration) }),
     fileSize(info.size),
   ];
   const rows: [string, string | null | undefined][] = [
-    ["Zu sehen, automatisch erkannt", info.contents.join(", ")],
-    ["Koordinaten", claim("position")?.replace(",", ", ")],
-    ["Kamera", claim("camera")],
-    ["Objektiv", info.metadata?.find(([section, name]) => section === "EXIF" && name === "LensModel")?.[2]],
-    ["Einstellungen", cameraSettings(info.metadata)],
-    ["Datei", info.name],
-    ["Ordner", info.folder.split("/").filter(Boolean).join(" / ")],
-    ["Größe", shape.filter(Boolean).join(", ")],
+    [t("Visible, recognized automatically"), info.contents.map(contentName).join(", ")],
+    [t("Coordinates"), claim("position")?.replace(",", ", ")],
+    [t("Camera"), claim("camera")],
+    [t("Lens"), info.metadata?.find(([section, name]) => section === "EXIF" && name === "LensModel")?.[2]],
+    [t("Settings"), cameraSettings(info.metadata)],
+    [t("File"), info.name],
+    [t("Folder"), info.folder.split("/").filter(Boolean).join(" / ")],
+    [t("Size"), shape.filter(Boolean).join(", ")],
   ];
   return (
     <dl>
-      <dt>Aufgenommen</dt>
-      {info.takenSource === null && <dd>Unbekannt</dd>}
+      <dt>{t("Taken")}</dt>
+      {info.takenSource === null && <dd>{t("Unknown")}</dd>}
       {taken.map(({ source, value }) => (
         <dd key={source} class={source === info.takenSource ? "counts" : "other"}>
           {takenAt(value)}
           <small>
             {SOURCES[source] ?? source}
-            {source === info.takenSource && taken.length > 1 && ", gilt"}
+            {source === info.takenSource && taken.length > 1 && t(", applies")}
           </small>
           {source !== info.takenSource && farApart(value, photo[1], isExact(source) && isExact(info.takenSource)) && (
             <button type="button" class="link" disabled={busy} onClick={() => void use(source)}>
-              Diese Angabe verwenden
+              {t("Use this")}
             </button>
           )}
         </dd>
       ))}
       <dd>
         <button type="button" class="link" onClick={() => setDating(true)}>
-          Datum festlegen
+          {t("Set date")}
         </button>
         {dating && (
           <DateDialog
@@ -456,11 +458,11 @@ function Details({ photo, info, onChanged }: DetailsProps) {
       <Photographer photo={photo} first={info.photographer} />
       <Area photo={photo} info={info} onChanged={onChanged} />
       {(info.reading || info.meters) && photo[3] === 0 && <Meter photo={photo} first={info.reading} />}
-      {info.albums.length > 0 && <dt>{info.albums.length > 1 ? "Alben" : "Album"}</dt>}
+      {info.albums.length > 0 && <dt>{info.albums.length > 1 ? t("Albums") : t("Album")}</dt>}
       {info.albums.map(({ id, name }) => (
         <dd key={id}>
           {name}
-          <AddressButton address={searchAddress({ ...EMPTY, album: id })}>Album öffnen</AddressButton>
+          <AddressButton address={searchAddress({ ...EMPTY, album: id })}>{t("Open album")}</AddressButton>
         </dd>
       ))}
       {rows.map(
@@ -469,10 +471,10 @@ function Details({ photo, info, onChanged }: DetailsProps) {
             <Fragment key={name}>
               <dt>{name}</dt>
               <dd>{value}</dd>
-              {name === "Koordinaten" && position && (
+              {name === t("Coordinates") && position && (
                 <dd>
                   <AddressButton address={mapAddress(position[1], position[0])}>
-                    Auf der Karte zeigen
+                    {t("Show on the map")}
                   </AddressButton>
                 </dd>
               )}

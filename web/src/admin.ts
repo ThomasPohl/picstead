@@ -2,22 +2,23 @@
 
 import { ApiError, type RestoreTest, type RunState } from "./api";
 import { count, dateTime, errorText, number } from "./format";
+import { t } from "./i18n";
 
 const PROBLEMS: Record<string, string> = {
-  locked: "Bitte gib oben dein Passwort noch einmal ein.",
-  password: "Das Passwort stimmt nicht.",
-  exists: "Diesen Namen gibt es schon.",
-  account: "Der Name oder das Passwort ist nicht erlaubt. Ein Passwort braucht 10 Zeichen.",
-  self: "Das geht nicht mit dem eigenen Konto.",
-  member: "Eine ausgewählte Person gibt es nicht mehr.",
-  foreign: "Nur die Personen, die den Speicherort sehen, können ihn ändern.",
-  outside: "Dieser Ordner ist nicht für Bilder freigegeben.",
-  overlap: "Der Ordner überschneidet sich mit einem anderen Speicherort.",
-  own: "Diesen Ordner benutzt Picstead selbst.",
-  missing: "Der Ordner ist gerade nicht erreichbar.",
-  unknown: "Das gibt es nicht mehr. Bitte lade die Seite neu.",
-  running: "Es läuft schon ein Lauf.",
-  fixed: "Das lässt die Konfigurationsdatei nicht zu.",
+  locked: t("Please enter your password again above."),
+  password: t("The password is wrong."),
+  exists: t("This name exists already."),
+  account: t("The name or the password is not allowed. A password needs 10 characters."),
+  self: t("This is not possible with your own account."),
+  member: t("A chosen person does not exist any more."),
+  foreign: t("Only the people who see the storage location can change it."),
+  outside: t("This folder is not allowed for photos."),
+  overlap: t("The folder overlaps with another storage location."),
+  own: t("Picstead uses this folder itself."),
+  missing: t("The folder cannot be reached at the moment."),
+  unknown: t("This does not exist any more. Please reload the page."),
+  running: t("A run is active already."),
+  fixed: t("The configuration file does not allow this."),
 };
 
 export function problemText(error: unknown): string {
@@ -27,65 +28,68 @@ export function problemText(error: unknown): string {
 /** What the latest trial with files from the backup has shown, one sentence each */
 export function restoreText(test: RestoreTest): string[] {
   const { at, passed, areas, same, different, unreadable, unknown, missing } = test;
-  const where = areas.length ? ` aus ${areas.join(" und ")}` : "";
-  const files = (value: number) => count(value, "Datei", "Dateien");
+  const where = areas.length ? t(" from {names}", { names: areas.join(t(" and ")) }) : "";
+  const matching = count(same, t("file{where} matches the library.", { where }), t("files{where} match the library.", { where }));
   return [
-    `Probe-Rücksicherung vom ${dateTime(at)} ${passed ? "bestanden" : "nicht bestanden"}: ${files(same)}${where} ${same === 1 ? "stimmt" : "stimmen"} mit dem Bestand überein.`,
-    different && `${files(different)} ${different === 1 ? "hat" : "haben"} einen anderen Inhalt.`,
-    unreadable && `${files(unreadable)} ${unreadable === 1 ? "lässt" : "lassen"} sich nicht lesen.`,
-    missing && `${files(missing)} aus denselben Ordnern ${missing === 1 ? "fehlt" : "fehlen"} in der Rücksicherung.`,
-    unknown && `${files(unknown)} ${unknown === 1 ? "ist" : "sind"} Picstead unbekannt.`,
+    passed
+      ? t("Trial restore of {date} passed: {files}", { date: dateTime(at), files: matching })
+      : t("Trial restore of {date} failed: {files}", { date: dateTime(at), files: matching }),
+    different && count(different, t("file has different content."), t("files have different content.")),
+    unreadable && count(unreadable, t("file cannot be read."), t("files cannot be read.")),
+    missing &&
+      count(missing, t("file from the same folders is missing in the restored copy."), t("files from the same folders are missing in the restored copy.")),
+    unknown && count(unknown, t("file is unknown to Picstead."), t("files are unknown to Picstead.")),
   ].filter((text) => typeof text === "string");
 }
 
 export const CHANGES: Record<string, string> = {
-  "user-add": "Benutzer angelegt",
-  "user-remove": "Benutzer gelöscht",
-  password: "Passwort neu gesetzt",
-  "admin-on": "Verwaltung erlaubt",
-  "admin-off": "Verwaltung entzogen",
-  "area-add": "Speicherort hinzugefügt",
-  "area-change": "Speicherort geändert",
-  "area-remove": "Speicherort entfernt",
-  run: "Lauf angefordert",
+  "user-add": t("User created"),
+  "user-remove": t("User deleted"),
+  password: t("Password set anew"),
+  "admin-on": t("Administration allowed"),
+  "admin-off": t("Administration withdrawn"),
+  "area-add": t("Storage location added"),
+  "area-change": t("Storage location changed"),
+  "area-remove": t("Storage location removed"),
+  run: t("Run requested"),
 };
 
 const STEPS: Record<string, string> = {
-  list: "Sucht neue Dateien",
-  move: "Sortiert Dateien ein",
-  delete: "Leert den Papierkorb",
-  import: "Übernimmt Bilder aus einem Export",
-  "import-check": "Prüft einen Export",
-  read: "Liest Dateien ein",
-  sort: "Ordnet Orte und Daten zu",
-  compare: "Vergleicht ähnliche Bilder",
-  versions: "Vergleicht ähnliche Bilder",
-  sharpness: "Prüft die Schärfe",
-  metadata: "Liest Metadaten",
-  faces: "Sucht Gesichter",
-  contents: "Erkennt Bildinhalte",
-  meters: "Liest Zählerstände",
-  videos: "Wandelt Videos um",
-  "hand-over": "Übergibt Ergebnisse",
+  list: t("Looks for new files"),
+  move: t("Sorts files into folders"),
+  delete: t("Empties the trash"),
+  import: t("Imports photos from an export"),
+  "import-check": t("Checks an export"),
+  read: t("Reads files"),
+  sort: t("Assigns places and dates"),
+  compare: t("Compares similar photos"),
+  versions: t("Compares similar photos"),
+  sharpness: t("Checks the sharpness"),
+  metadata: t("Reads metadata"),
+  faces: t("Looks for faces"),
+  contents: t("Recognizes contents"),
+  meters: t("Reads meters"),
+  videos: t("Converts videos"),
+  "hand-over": t("Hands over results"),
 };
 
 export function progressText(running: NonNullable<RunState["running"]>): string {
-  const step = STEPS[running.step ?? ""] ?? "Bereitet sich vor";
-  const where = running.area ? ` in ${running.area}` : "";
+  const step = STEPS[running.step ?? ""] ?? t("Gets ready");
+  const where = running.area ? t(" in {area}", { area: running.area }) : "";
   const how = running.total
-    ? `: ${number.format(running.done ?? 0)} von ${number.format(running.total)}`
+    ? t(": {number} of {total}", { number: number.format(running.done ?? 0), total: number.format(running.total) })
     : "";
-  return `Lauf aktiv. ${step}${where}${how}`;
+  return t("Run active. {step}{where}{how}", { step, where, how });
 }
 
 export function runText(run: RunState["runs"][number]): string {
   const when = dateTime(run.finished_at);
   switch (run.state) {
     case "ok":
-      return `${when}: vollständig`;
+      return t("{when}: complete", { when });
     case "partial":
-      return `${when}: einige Dateien folgen beim nächsten Lauf`;
+      return t("{when}: some files follow in the next run", { when });
     case "failed":
-      return `${when}: mit Problemen, siehe Protokoll`;
+      return t("{when}: with problems, see the log", { when });
   }
 }

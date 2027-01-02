@@ -8,7 +8,7 @@ from .conftest import Library, sign_in
 
 
 def test_photos_without_a_date_come_last(client: TestClient, library: Library) -> None:
-    folder = library.photos / "gemeinsam" / "Alte Bilder"
+    folder = library.photos / "shared" / "Alte Bilder"
     folder.mkdir()
     for name in ("c", "a", "b"):
         Image.new("RGB", (40, 30), "red").save(folder / f"{name}.png")
@@ -33,7 +33,7 @@ def test_photos_without_a_date_come_last(client: TestClient, library: Library) -
 
 
 def test_known_photos_lose_the_date_of_their_file(library: Library) -> None:
-    Image.new("RGB", (40, 30), "red").save(library.photos / "gemeinsam" / "a.png")
+    Image.new("RGB", (40, 30), "red").save(library.photos / "shared" / "a.png")
     run(library.config)
     # As stored by earlier versions
     connection = open_library(library.config.library_dir)

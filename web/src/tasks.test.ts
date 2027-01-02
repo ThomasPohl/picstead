@@ -1,3 +1,4 @@
+import "./german";
 import { expect, test } from "vitest";
 import type { Cleanup } from "./api";
 import { tasksIn } from "./tasks";
@@ -34,5 +35,5 @@ test("an export that somebody may confirm", () => {
 
 test("suggestions lead to their own pages", () => {
   const tasks = tasksIn({ ...nothing, review: { screenshots: 2, blurry: 1 } });
-  expect(tasks.map(({ address }) => address)).toEqual(["#durchsehen?blurry", "#durchsehen?screenshots"]);
+  expect(tasks.map(({ address }) => address)).toEqual(["#review?blurry", "#review?screenshots"]);
 });

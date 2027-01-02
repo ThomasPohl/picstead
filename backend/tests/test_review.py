@@ -43,7 +43,7 @@ def test_sharpness() -> None:
 
 
 def test_suggestions(client: TestClient, library: Library) -> None:
-    folder = library.photos / "gemeinsam" / "2001" / "20010203_Test"
+    folder = library.photos / "shared" / "2001" / "20010203_Test"
     folder.mkdir(parents=True)
     scene(blur=8).save(folder / "blurry.jpg")
     scene().save(folder / "sharp.jpg")
@@ -80,13 +80,13 @@ def test_suggestions(client: TestClient, library: Library) -> None:
 
 
 def test_gaps_are_the_same_as_in_the_search(library: Library, client: TestClient) -> None:
-    shared = library.photos / "gemeinsam"
+    shared = library.photos / "shared"
     Image.new("RGB", (40, 30), "red").save(shared / "ohne-datum.png")
     shutil.copy(shared / "ohne-datum.png", shared / "kopie.png")
     run(library.config)
     sign_in(client, "ben")
     [gaps] = client.get("/api/gaps").json()
-    assert gaps["id"] == "gemeinsam"
+    assert gaps["id"] == "shared"
     assert gaps["undated"] >= 2
     assert gaps["copies"] >= 1
     for field, unknown in (
@@ -97,4 +97,4 @@ def test_gaps_are_the_same_as_in_the_search(library: Library, client: TestClient
     ):
         assert gaps[field] == client.get(f"/api/search?unknown={unknown}").json()["total"], field
     sign_in(client, "anna")
-    assert [area["id"] for area in client.get("/api/gaps").json()] == ["gemeinsam", "privat-anna"]
+    assert [area["id"] for area in client.get("/api/gaps").json()] == ["shared", "private-anna"]

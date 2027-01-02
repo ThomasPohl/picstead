@@ -1,0 +1,13 @@
+# Example of a network share (SMB). Adapt it and store it as
+# /etc/systemd/system/mnt-photos.mount. The name of the file has to match the path.
+[Unit]
+Description=Picstead: share with the photos
+
+[Mount]
+What=//nas.example.org/photos
+Where=/mnt/photos
+Type=cifs
+# Read-only, and only service and run see the files. Only root reads the credentials.
+# If the storage is off, "soft" reports an error after a short time instead of waiting forever.
+Options=ro,soft,echo_interval=10,nosuid,nodev,noexec,credentials=/etc/picstead/smb-credentials,uid=picstead-run,gid=picstead,file_mode=0440,dir_mode=0550
+TimeoutSec=60

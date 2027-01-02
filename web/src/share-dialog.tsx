@@ -5,6 +5,7 @@ import { useEdits } from "./edits-hook";
 import { exportCopy, exportOriginal, uniqueNames } from "./export";
 import { count, errorText, fileSize } from "./format";
 import { Dialog } from "./selection";
+import { t } from "./i18n";
 
 /** All of them are in memory at the same time. */
 const MOST = 50;
@@ -57,9 +58,9 @@ export function ShareDialog({ photos, onClose }: Props) {
 
   const total = files?.reduce((sum, { size }) => sum + size, 0) ?? 0;
   return createPortal(
-    <Dialog title={`${count(photos.length, "Aufnahme", "Aufnahmen")} teilen`} onClose={onClose}>
+    <Dialog title={t("Share {count}", { count: count(photos.length, t("item"), t("items")) })} onClose={onClose}>
       {tooMany ? (
-        <p>Auf einmal gehen höchstens {MOST} Aufnahmen. Bitte wähle weniger aus.</p>
+        <p>{t("At most")} {MOST} {t("items can be shared at once. Please choose fewer.")}</p>
       ) : (
         <>
           <label class="check">
@@ -68,16 +69,16 @@ export function ShareDialog({ photos, onClose }: Props) {
               checked={exact}
               onChange={(event) => setExact(event.currentTarget.checked)}
             />
-            Originaldateien
+            {t("Original files")}
           </label>
           <p class="dim">
             {exact
-              ? "Unverändert und mit allen Angaben, oft auch mit dem genauen Ort."
-              : `Bilder gedreht wie hier, mit Datum und ohne Ort.${videos ? " Videos können ihren Ort enthalten." : ""}`}
+              ? t("Unchanged and with all details, often also with the exact location.")
+              : t("Photos rotated as shown here, with date and without location.{value}", { value: videos ? t(" Videos may contain their location.") : "" })}
           </p>
           <p role="status" class={problem ? "warning" : ""}>
             {problem ||
-              (files ? `Bereit, ${fileSize(total)}` : `${done} von ${photos.length} vorbereitet …`)}
+              (files ? t("Ready, {total}", { total: fileSize(total) }) : t("{done} of {count} prepared …", { done, count: photos.length }))}
           </p>
           <p class="choices">
             <DeliverButtons files={files} onDone={onClose} onProblem={setProblem} />
@@ -106,7 +107,7 @@ export function DeliverButtons({ files, onDone, onProblem }: DeliverProps) {
     } catch (error) {
       // Somebody closed the sheet of the system.
       if (error instanceof DOMException && error.name === "AbortError") return;
-      onProblem("Das Gerät kann diese Dateien nicht teilen.");
+      onProblem(t("The device cannot share these files."));
     }
   }
 
@@ -128,12 +129,12 @@ export function DeliverButtons({ files, onDone, onProblem }: DeliverProps) {
     <>
       {(shareable || !files) && "canShare" in navigator && (
         <button type="button" disabled={!files} onClick={() => void share()}>
-          Teilen
+          {t("Share")}
         </button>
       )}
       {!isHomeScreenApp() && (
         <button type="button" disabled={!files} onClick={() => void save()}>
-          Herunterladen
+          {t("Download")}
         </button>
       )}
     </>

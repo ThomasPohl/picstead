@@ -46,7 +46,7 @@ class OneWord:
 def shown(library: Library, models_here: None, monkeypatch: pytest.MonkeyPatch) -> Library:
     monkeypatch.setattr(contents, "_load", lambda _: ("a", OneWord))
     monkeypatch.setattr(OneWord, "calls", 0)
-    for area in ("gemeinsam", "privat-anna"):
+    for area in ("shared", "private-anna"):
         Image.new("RGB", (40, 30), (240, 20, 20)).save(library.photos / area / f"{area}.png")
     library = replace(library, config=replace(library.config, contents=Contents()))
     run(library.config)
@@ -60,9 +60,10 @@ def test_words_find_photos(shown: Library, client: TestClient) -> None:
     sign_in(client, "ben")
     [photo] = client.get("/api/search?q=hund").json()["photos"]
     info = client.get(f"/api/photos/{photo[0]}/info").json()
-    assert info["name"] == "gemeinsam.png"
+    assert info["name"] == "shared.png"
     assert "Hund" in info["contents"]
     assert total(q="Hunde") == total(q="welpe") == 1
+    assert total(q="dogs") == total(q="puppy") == 1
     assert total(q="Hund Strand") == 0
     assert total(q="Strand") > 1
     assert "Strand" in client.get("/api/suggestions").json()["contents"]
@@ -94,9 +95,9 @@ def test_the_list_of_words_is_complete() -> None:
     assert len({word["name"] for word in WORDS}) == len(WORDS)
     assert np.isfinite(table).all()
     lines = (Path(__file__).parents[1] / "tools" / "words.txt").read_text("utf-8").splitlines()
-    names = [line.split("|")[0] for line in lines if line and not line.startswith("#")]
-    assert [", ".join([word["name"], *word["others"]]) for word in WORDS] == [
-        name.strip() for name in names
+    parts = [line.split(" | ")[:2] for line in lines if line and not line.startswith("#")]
+    assert parts == [
+        [", ".join([word["name"], *word["others"]]), ", ".join(word["english"])] for word in WORDS
     ]
 
 

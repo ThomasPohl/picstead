@@ -35,7 +35,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 DATABASE = "contents.db"
-# OpenCLIP ViT-B/32, trained with LAION-2B. Licenses: docs/lizenzen.md
+# OpenCLIP ViT-B/32, trained with LAION-2B. Licenses: docs/licenses.md
 MODEL = Model(
     "https://clip-as-service.s3.us-east-2.amazonaws.com/models-436c69702d61732d53657276696365"
     "/onnx/ViT-B-32-laion2b-s34b-b79k/visual.onnx",
@@ -211,6 +211,9 @@ def label(connection: sqlite3.Connection, store: sqlite3.Connection) -> None:
         connection.executemany("INSERT INTO content (photo, word) VALUES (?, ?)", found)
         connection.executemany(
             "INSERT INTO content_word (name, search) VALUES (?, ?)",
-            [(word["name"], search_text([word["name"], *word["others"]])) for word in words],
+            [
+                (word["name"], search_text([word["name"], *word["others"], *word["english"]]))
+                for word in words
+            ],
         )
     log.info("%s words for %s photos", len(found), len({photo for photo, _ in found}))

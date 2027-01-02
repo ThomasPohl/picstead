@@ -1,52 +1,52 @@
-# Picstead auf einem Raspberry Pi
+# Picstead on a Raspberry Pi
 
-Diese Anleitung richtet den Dienst und den nächtlichen Lauf auf einem Raspberry Pi 4 oder neuer ein. Sie passt auch für andere Linux-Geräte mit systemd. Picstead liest die Fotos nur. Dateien verschiebt es erst, wenn man das [eigens erlaubt](#bilder-einsortieren).
+This guide sets up the service and the nightly run on a Raspberry Pi 4 or newer. It also fits other Linux devices with systemd. Picstead only reads the photos. It does not move files until this is [explicitly allowed](#sorting-photos-into-folders).
 
-> Installation und Dienste sind unter Ubuntu 24.04 mit künstlichen Bildern getestet, auf einem Raspberry Pi und mit einer echten Netzwerkfreigabe noch nicht.
+> Installation and services are tested on Ubuntu 24.04 with artificial photos, but not yet on a Raspberry Pi and with a real network share.
 
-## Voraussetzungen
+## Requirements
 
-- Raspberry Pi OS mit **64 Bit**, ab Version „Bookworm“. `getconf LONG_BIT` muss 64 ausgeben.
-- [uv](https://docs.astral.sh/uv/getting-started/installation/) und git
-- Node.js ab Version 22, nur zum Bauen der Web-App. Ist es auf dem Pi nicht vorhanden, geht es auch [ohne](#ohne-nodejs-auf-dem-pi).
-- FFmpeg für Videos: `sudo apt install ffmpeg`. Ohne FFmpeg zeigt die Zeitachse Videos nur als graue Kachel, und alte Formate wie AVI lassen sich nicht abspielen. Es lässt sich jederzeit nachinstallieren.
-- Eine SSD für `/var/lib/picstead`. Dort entstehen Datenbank und Vorschaubilder, geschätzt 0,4 MB je Foto, bei HEIC einige MB mehr für die große Fassung. Dazu kommen umgewandelte alte Videos. Für einen Versuch mit wenigen Fotos genügt die SD-Karte.
+- Raspberry Pi OS with **64 bits**, from version “Bookworm”. `getconf LONG_BIT` has to print 64.
+- [uv](https://docs.astral.sh/uv/getting-started/installation/) and git
+- Node.js from version 22, only for building the web app. It also works [without it](#without-nodejs-on-the-pi) on the Pi.
+- FFmpeg for videos: `sudo apt install ffmpeg`. Without FFmpeg, the timeline only shows videos as gray tiles, and old formats such as AVI cannot be played. It can be installed later at any time.
+- An SSD for `/var/lib/picstead`. The database and the previews are created there, an estimated 0.4 MB for each photo, and a few MB more with HEIC for the large version. Converted old videos are added. For a trial with few photos, the SD card is enough.
 
-Die SSD am besten vor der Installation unter `/var/lib/picstead` einbinden, zum Beispiel über `/etc/fstab`.
+It is best to mount the SSD at `/var/lib/picstead` before the installation, for example in `/etc/fstab`.
 
-## 1. Installieren
+## 1. Install
 
-Als normaler Benutzer, nicht mit `sudo`:
+As a normal user, not with `sudo`:
 
 ```sh
-git clone ADRESSE_DIESES_REPOSITORYS picstead
+git clone ADDRESS_OF_THIS_REPOSITORY picstead
 cd picstead
 deploy/install.sh
 ```
 
-Das Skript baut Picstead ohne besondere Rechte. Danach fragt es mit `sudo` nach dem Passwort und legt Folgendes an:
+The script builds Picstead without special rights. Then it asks for the password with `sudo` and creates the following:
 
-| Ort | Inhalt |
+| Location | Content |
 | --- | --- |
-| `/opt/picstead` | Programm und Web-App |
-| `/etc/picstead/config.toml` | Konfiguration, zuerst eine Kopie des Beispiels |
-| `/var/lib/picstead` | Konten, Änderungsprotokoll, Index und Vorschaubilder |
-| `/etc/systemd/system/picstead*` | Dienst, nächtlicher Lauf und Zeitplan |
-| `/usr/local/bin/picstead` | Kurzer Befehl für Konten und Läufe |
+| `/opt/picstead` | Program and web app |
+| `/etc/picstead/config.toml` | Configuration, at first a copy of the example |
+| `/var/lib/picstead` | Accounts, log of changes, index and previews |
+| `/etc/systemd/system/picstead*` | Service, nightly run and schedule |
+| `/usr/local/bin/picstead` | Short command for accounts and runs |
 
-Es startet noch nichts.
+It does not start anything yet.
 
-### Ohne Node.js auf dem Pi
+### Without Node.js on the Pi
 
-Die Web-App auf einem anderen Rechner bauen, den Ordner `web/dist` auf den Pi kopieren und dort `deploy/install.sh --keep-web` aufrufen. Auf beiden Geräten muss derselbe Stand des Repositorys liegen.
+Build the web app on another computer, copy the folder `web/dist` to the Pi and call `deploy/install.sh --keep-web` there. Both devices need the same state of the repository.
 
-## 2. Fotos anbinden
+## 2. Connect the photos
 
-Picstead erwartet die Fotos unter `/mnt/fotos`.
+Picstead expects the photos in `/mnt/photos`.
 
-### Netzwerkfreigabe
+### Network share
 
-Auf dem Datenspeicher ein eigenes Konto anlegen, das die Fotos **nur lesen** darf. Auf dem Pi:
+Create an account on the storage that may **only read** the photos. On the Pi:
 
 ```sh
 sudo apt install cifs-utils
@@ -54,66 +54,66 @@ sudo install -m 0600 /dev/null /etc/picstead/smb-credentials
 sudoedit /etc/picstead/smb-credentials
 ```
 
-Die Datei bekommt zwei Zeilen:
+The file gets two lines:
 
 ```text
-username=KONTO
-password=PASSWORT
+username=ACCOUNT
+password=PASSWORD
 ```
 
-Dann die Vorlage kopieren und in der Zeile `What=` die eigene Freigabe eintragen:
+Then copy the template and enter your own share in the line `What=`:
 
 ```sh
-sudo cp deploy/mnt-fotos.mount /etc/systemd/system/
-sudoedit /etc/systemd/system/mnt-fotos.mount
+sudo cp deploy/mnt-photos.mount /etc/systemd/system/
+sudoedit /etc/systemd/system/mnt-photos.mount
 sudo systemctl daemon-reload
 ```
 
-Dienst und Lauf verbinden die Freigabe beim Start selbst. So lässt sie sich vorher prüfen:
+Service and run connect the share themselves when they start. This checks it before:
 
 ```sh
-sudo systemctl start mnt-fotos.mount && sudo ls /mnt/fotos
+sudo systemctl start mnt-photos.mount && sudo ls /mnt/photos
 ```
 
-### Platte am Pi
+### Disk at the Pi
 
-Die Platte über `/etc/fstab` unter `/mnt/fotos` einbinden. Die Gruppe `picstead` muss die Fotos lesen dürfen, denn zu ihr gehören Dienst und Lauf.
+Mount the disk at `/mnt/photos` in `/etc/fstab`. The group `picstead` has to be allowed to read the photos, because service and run belong to it.
 
-## 3. Konfigurieren
+## 3. Configure
 
 ```sh
 sudoedit /etc/picstead/config.toml
 ```
 
-Unter `[[areas]]` für jeden Bereich Ordner und Mitglieder eintragen. Die übrigen Werte passen schon zu dieser Installation. Danach die Konten anlegen, mit denselben Namen wie unter `members`:
+Enter folder and members for each area under `[[areas]]`. The other values already fit this installation. Then create the accounts, with the same names as under `members`:
 
 ```sh
 picstead user add anna
 ```
 
-Das erste Konto darf Picstead in der App verwalten. Weitere Personen bekommen das Recht dort oder mit `picstead user admin NAME`.
+The first account may manage Picstead in the app. Other people get this right there or with `picstead user admin NAME`.
 
-## 4. Klein anfangen
+## 4. Start small
 
-Für den ersten Versuch als `path` einen einzelnen Ordner mit einigen Hundert Fotos eintragen.
+For the first trial, enter a single folder with some hundred photos as `path`.
 
 ```sh
 picstead run
 journalctl -u picstead-run
 ```
 
-Das Protokoll nennt je Bereich die Dauer und unter `read` die Zahl der gelesenen Fotos. Daraus lässt sich hochrechnen, wie lange die ganze Sammlung braucht. Ein Lauf hört nach vier Stunden auf und macht in der nächsten Nacht dort weiter.
+For each area, the log gives the duration and, under `read`, the number of photos read. From this, you can estimate how long the whole collection takes. A run stops after four hours and continues there in the next night.
 
-Stellt man `path` später auf den übergeordneten Ordner um, ändern sich alle Pfade. Picstead erkennt die Fotos am Inhalt wieder. Fehlen dabei zu viele auf einmal, hält der Lauf an und verlangt `picstead run --accept-missing`.
+If you change `path` to the folder above later, all paths change. Picstead recognizes the photos by their content. If too many are missing at once, the run stops and demands `picstead run --accept-missing`.
 
-## 5. Starten
+## 5. Start
 
 ```sh
 sudo systemctl enable --now picstead.service picstead-run.timer picstead-run.path
 curl http://127.0.0.1:8420/api/health
 ```
 
-Der Lauf beginnt jede Nacht um 1:30 Uhr. Eine andere Zeit lässt sich mit `sudo systemctl edit picstead-run.timer` festlegen:
+The run starts every night at 1:30. `sudo systemctl edit picstead-run.timer` sets another time:
 
 ```ini
 [Timer]
@@ -121,33 +121,33 @@ OnCalendar=
 OnCalendar=*-*-* 03:00:00
 ```
 
-## 6. HTTPS mit Caddy
+## 6. HTTPS with Caddy
 
-Der Dienst antwortet nur auf dem Pi selbst. Für Handy und PC braucht er einen Proxy mit HTTPS, sonst funktioniert die Anmeldung nicht. [deploy/Caddyfile.example](../deploy/Caddyfile.example) ist eine Vorlage für Caddy. Sie lässt nur Heimnetz und VPN zu.
+The service only answers on the Pi itself. For phone and PC, it needs a proxy with HTTPS, otherwise signing in does not work. [deploy/Caddyfile.example](../deploy/Caddyfile.example) is a template for Caddy. It only admits home network and VPN.
 
-Wer keine Ports öffnen möchte, holt das Zertifikat über DNS. Dazu braucht Caddy eine [Erweiterung für den eigenen DNS-Anbieter](https://caddyserver.com/docs/automatic-https#dns-challenge). Der Name der App steht mit dem Zertifikat in einem öffentlichen Verzeichnis und sollte deshalb nichts Privates verraten.
+If you do not want to open ports, get the certificate by DNS. Caddy needs an [extension for your DNS provider](https://caddyserver.com/docs/automatic-https#dns-challenge) for this. The name of the app is in a public register together with the certificate, so it should not reveal anything private.
 
-## In der App verwalten
+## Managing in the app
 
-Unter „Konto“, „Verwaltung“ lassen sich Benutzer und Speicherorte anlegen, ändern und entfernen. Dort stehen auch der Stand der Indexierung und das Protokoll der Läufe, und „Jetzt einlesen“ startet einen Lauf sofort. Vor Änderungen fragt die App noch einmal nach dem Passwort.
+Under “Account”, “Administration”, users and storage locations can be created, changed and removed. The state of indexing and the log of the runs are also there, and “Index now” starts a run at once. Before changes, the app asks for the password again.
 
-- **Speicherorte** liegen unterhalb der Ordner in `photo_roots`. Entfernt man einen, verschwinden nur seine Bilder aus der App. Die Dateien bleiben, und fügt man den Ordner wieder hinzu, sind auch Favoriten und Alben wieder da.
-- **Eine weitere Netzwerkfreigabe** muss zuerst das System verbinden, denn Picstead darf das nicht. Dazu wie in Schritt 2 eine eigene `.mount`-Datei anlegen, zum Beispiel für `/mnt/fotos2`, und diesen Ordner in `photo_roots` ergänzen. Mit `sudo systemctl edit picstead picstead-run` bei beiden unter `[Unit]` `Wants=mnt-fotos2.mount` und `After=mnt-fotos2.mount` eintragen.
-- **Private Bereiche bleiben privat.** Wer verwaltet, kann sich nicht selbst zu einem Speicherort anderer Personen hinzufügen. Dateinamen daraus zeigt auch das Protokoll nicht. Wer allerdings auf dem Gerät selbst Administratorrechte hat oder das Passwort einer anderen Person neu setzt, kommt an ihre Bilder.
+- **Storage locations** lie below the folders in `photo_roots`. If you remove one, only its photos disappear from the app. The files stay, and if you add the folder again, favorites and albums are back as well.
+- **Another network share** has to be connected by the system first, because Picstead may not do that. For this, create a `.mount` file as in step 2, for example for `/mnt/photos2`, and add this folder to `photo_roots`. With `sudo systemctl edit picstead picstead-run`, enter `Wants=mnt-photos2.mount` and `After=mnt-photos2.mount` under `[Unit]` for both.
+- **Private areas stay private.** Administrators cannot add themselves to a storage location of other people. The log does not show file names from there either. However, whoever has administrator rights on the device itself or sets a new password for another person gets at their photos.
 
-Ab der ersten Änderung in der App gelten die `[[areas]]` der Konfigurationsdatei nicht mehr. Um zu ihnen zurückzukehren, `/var/lib/picstead/settings/areas.json` löschen.
+From the first change in the app, the `[[areas]]` of the configuration file do not apply any more. To return to them, delete `/var/lib/picstead/settings/areas.json`.
 
-## Arbeitsspeicher begrenzen
+## Limiting memory
 
-Die Dienstdateien begrenzen den Arbeitsspeicher, damit andere Programme auf dem Pi weiterlaufen. Raspberry Pi OS schaltet diese Funktion des Kernels meist ab. Das zeigt dieser Befehl, in der Ausgabe muss `memory` vorkommen:
+The service files limit the memory, so that other programs on the Pi keep running. Raspberry Pi OS usually switches off this function of the kernel. This command shows it, `memory` has to be in the output:
 
 ```sh
 cat /sys/fs/cgroup/cgroup.controllers
 ```
 
-Fehlt es, in `/boot/firmware/cmdline.txt` am Ende der einzigen Zeile ` cgroup_enable=memory cgroup_memory=1` ergänzen und neu starten. Picstead läuft auch ohne diese Änderung, dann aber ohne Grenze.
+If it is missing, add ` cgroup_enable=memory cgroup_memory=1` at the end of the only line in `/boot/firmware/cmdline.txt` and restart. Picstead also runs without this change, but then without a limit.
 
-## Aktualisieren
+## Updating
 
 ```sh
 git pull
@@ -155,86 +155,90 @@ deploy/install.sh
 picstead run
 ```
 
-Konfiguration, Konten und Index bleiben erhalten. Wer vor der Verwaltung in der App installiert hat, ergänzt aus [config.example.toml](../config.example.toml) die Zeilen `settings`, `photo_roots` und `on_request` und führt einmal aus:
+Configuration, accounts and index are kept. If you installed before there was an administration in the app, add the lines `settings`, `photo_roots` and `on_request` from [config.example.toml](../config.example.toml) and run this once:
 
 ```sh
 picstead user admin anna
 sudo systemctl enable --now picstead-run.path
 ```
 
-Eine eigene Kopie von `mnt-fotos.mount` ändert das Skript nicht. Stehen darin noch `file_mode=0400` und `StopWhenUnneeded`, die neue Vorlage übernehmen, sonst lassen sich Videos und Originale nicht öffnen. Nach manchen Updates zeigt die App erst wieder Bilder, wenn ein Lauf fertig ist.
+The script does not change your own copy of `mnt-photos.mount`. If it still contains `file_mode=0400` and `StopWhenUnneeded`, use the new template, otherwise videos and originals cannot be opened. After some updates, the app only shows photos again when a run has finished.
 
-## Handangaben laufend kopieren
+### Installations with German folder names
 
-Favoriten, eigene Alben, Drehungen und der Papierkorb liegen nur auf dem Pi. Der Dienst kann sie nach jeder Änderung auf den Datenspeicher kopieren, je Tag mit Änderungen eine Datei. Die neuesten 30 bleiben erhalten.
+The templates used to have German names: `/mnt/fotos` is now `/mnt/photos`, `/mnt/handangaben` is `/mnt/entries` and `/mnt/uebergabe` is `/mnt/handover`. **An existing installation does not need to change anything.** The service files know both names, and the update touches neither configuration nor `.mount` files. In this guide, simply use your own names, also in the names of the files: `mnt-fotos.mount` instead of `mnt-photos.mount`.
 
-Auf dem Datenspeicher dafür einen **eigenen Ordner außerhalb der Fotos** freigeben und am besten ein eigenes Konto anlegen, das nur dort schreiben darf. Die Zugangsdaten kommen wie bei den Fotos in eine Datei, hier `/etc/picstead/smb-credentials-kopie`. Dann:
+## Copying entries by hand
+
+Favorites, own albums, rotations and the trash are only on the Pi. After each change, the service can copy them to the storage, one file for each day with changes. The latest 30 are kept.
+
+For this, share a **folder of its own outside of the photos** on the storage, and best create an account that may only write there. The credentials go into a file as for the photos, here `/etc/picstead/smb-credentials-entries`. Then:
 
 ```sh
-sudo cp deploy/mnt-handangaben.mount /etc/systemd/system/
-sudoedit /etc/systemd/system/mnt-handangaben.mount
-sudoedit /etc/picstead/config.toml   # log_copy = "/mnt/handangaben" im Abschnitt [storage]
+sudo cp deploy/mnt-entries.mount /etc/systemd/system/
+sudoedit /etc/systemd/system/mnt-entries.mount
+sudoedit /etc/picstead/config.toml   # log_copy = "/mnt/entries" in the section [storage]
 sudo systemctl daemon-reload
 sudo systemctl restart picstead
 ```
 
-In der App steht unter „Konto“, wann die Kopie zuletzt aktuell war. Sie enthält keine Konten und Passwörter, aber Namen und Ordner der Fotos.
+The app shows under “Account” when the copy was last up to date. It contains no accounts and passwords, but names and folders of the photos.
 
-Zum Wiederherstellen den Dienst anhalten und die gewünschte Datei angeben:
+To restore it, stop the service and name the file you want:
 
 ```sh
 sudo systemctl stop picstead
-sudo ls /mnt/handangaben
-picstead restore /mnt/handangaben/changes-2027-08-14.db
+sudo ls /mnt/entries
+picstead restore /mnt/entries/changes-2027-08-14.db
 sudo systemctl start picstead
 ```
 
-Das klappt auch nach einer Neuinstallation, sobald ein Lauf alle Fotos eingelesen hat: Picstead findet die Fotos über Pfad und Inhalt wieder. Der bisherige Stand bleibt als `changes-replaced-….db` im Ordner des Dienstes. Die Konten müssen nach einer Neuinstallation neu angelegt werden.
+This also works after a new installation, as soon as a run has indexed all photos: Picstead finds the photos by path and content. The previous state stays in the folder of the service as `changes-replaced-….db`. After a new installation, the accounts have to be created again.
 
-## Personen und Bildinhalte finden
+## Finding people and contents
 
-Beides ist ausgeschaltet, bis man es selbst einschaltet. Bilder und Ergebnisse verlassen den Pi nicht.
+Both are off until you switch them on yourself. Photos and results do not leave the Pi.
 
-- **Personen:** Der Lauf sucht in den Vorschaubildern nach Gesichtern und legt ähnliche zusammen. Namen vergibt man in der App unter „Sammlungen“, „Personen“.
-- **Bildinhalte:** Der Lauf erkennt rund 350 Dinge wie „Strand“, „Hund“ oder „Weihnachtsbaum“. Die Suche findet sie wie Orte.
+- **People:** The run looks for faces in the previews and groups similar ones. You give names in the app under “Collections”, “People”.
+- **Contents:** The run recognizes about 350 things such as “beach”, “dog” or “Christmas tree”. The search finds them like places, in English and German.
 
 ```sh
-sudoedit /etc/picstead/config.toml   # enabled = true in [faces], [contents] oder beiden
-picstead models                      # lädt einmal die Modelle, 40 MB für Personen, 350 MB für Inhalte
+sudoedit /etc/picstead/config.toml   # enabled = true in [faces], [contents] or both
+picstead models                      # downloads the models once, 40 MB for people, 350 MB for contents
 sudo systemctl restart picstead
 picstead run
 ```
 
-Fehlen die Abschnitte noch, sie aus `config.example.toml` übernehmen. Jede Suche dauert höchstens eine Stunde je Lauf, große Sammlungen brauchen mehrere Nächte. Mit `enabled = false` löscht der nächste Lauf alle Merkmale. Die vergebenen Namen bleiben und gelten wieder, wenn man die Suche erneut einschaltet.
+If the sections are missing, copy them from `config.example.toml`. Each search takes at most an hour for each run, large collections need several nights. With `enabled = false`, the next run deletes all features. The names you gave stay and apply again if you switch the search back on.
 
-## Zählerstände ablesen
+## Reading meters
 
-Der Lauf erkennt Fotos von Strom- und Gaszählern und liest Stand und Zählernummer. In der App stehen sie unter „Sammlungen“, „Zähler“, mit Verlauf und Verbrauch pro Tag. Falsche Werte lassen sich dort ändern, nicht lesbare eintragen.
+The run recognizes photos of electricity and gas meters and reads the value and the meter number. In the app, they are under “Collections”, “Meters”, with history and consumption per day. Wrong values can be changed there, unreadable ones can be entered.
 
 ```sh
-sudoedit /etc/picstead/config.toml   # enabled = true in [contents] und [meters]
-picstead models                      # lädt einmal 27 MB zusätzlich
+sudoedit /etc/picstead/config.toml   # enabled = true in [contents] and [meters]
+picstead models                      # downloads another 27 MB once
 sudo systemctl restart picstead
 picstead run
 ```
 
-Am besten gelingt es gerade von vorn, ohne Spiegelung auf der Anzeige und so nah, dass der Zähler das Bild füllt. Für Zähler mit mehreren Anzeigen braucht jede ein eigenes Foto.
+It works best straight from the front, without reflections on the display and so close that the meter fills the photo. For meters with several displays, each needs a photo of its own.
 
-## Aufwendige Schritte auslagern
+## Moving expensive steps elsewhere
 
-Ein PC kann Vorschaubilder, Personen, Bildinhalte und Videos viel schneller berechnen als der Pi. Das lohnt sich vor allem beim ersten Einlesen. Der PC liest die Originale nur und legt fertige Ergebnisse in einen Übergabeordner auf dem Datenspeicher. Der nächste Lauf auf dem Pi prüft und übernimmt sie. Ist der PC aus, rechnet der Pi selbst.
+A PC can compute previews, people, contents and videos much faster than the Pi. This is worthwhile above all when indexing for the first time. The PC only reads the originals and puts finished results into a handover folder on the storage. The next run on the Pi checks and uses them. If the PC is off, the Pi computes them itself.
 
-**Auf dem Datenspeicher** einen eigenen Ordner außerhalb der Fotos anlegen und zwei Konten: Der PC darf die Fotos lesen und nur in den Übergabeordner schreiben. Das Konto des Pi darf ihn nur lesen. Am besten nur gemeinsame Ordner freigeben, denn im Übergabeordner liegen Vorschaubilder und Merkmale von Gesichtern.
+**On the storage,** create a folder of its own outside of the photos and two accounts: The PC may read the photos and only write to the handover folder. The account of the Pi may only read it. It is best to hand over only shared folders, because the handover folder contains previews and features of faces.
 
-**Auf dem PC** [uv](https://docs.astral.sh/uv/) und für Videos [FFmpeg](https://ffmpeg.org/) installieren, dieses Repository laden und eine Datei `helfer.toml` außerhalb davon anlegen. Hier ein Beispiel für Windows:
+**On the PC,** install [uv](https://docs.astral.sh/uv/) and, for videos, [FFmpeg](https://ffmpeg.org/), download this repository and create a file `helper.toml` outside of it. Here is an example for Windows:
 
 ```toml
 [storage]
 library = 'C:\Picstead\index'
-service = 'C:\Picstead\konten'
+service = 'C:\Picstead\accounts'
 
 [helper]
-folder = '\\nas.example.org\uebergabe'
+folder = '\\nas.example.org\handover'
 
 [faces]
 enabled = true
@@ -245,65 +249,65 @@ enabled = true
 minutes = 600
 
 [[areas]]
-id = "gemeinsam"
-name = "Gemeinsam"
-path = '\\nas.example.org\fotos\gemeinsam'
+id = "shared"
+name = "Shared"
+path = '\\nas.example.org\photos\shared'
 members = []
 ```
 
-Im Ordner `backend` einmal die Modelle laden und dann den Helfer starten. Er macht beim nächsten Mal dort weiter, wo er aufgehört hat, und eignet sich deshalb auch für die Aufgabenplanung:
+In the folder `backend`, download the models once and then start the helper. Next time, it continues where it stopped, so it also suits the task scheduler:
 
 ```sh
 uv sync --no-default-groups --extra models
-uv run --no-sync picstead --config C:\Picstead\helfer.toml models
-uv run --no-sync picstead --config C:\Picstead\helfer.toml assist
+uv run --no-sync picstead --config C:\Picstead\helper.toml models
+uv run --no-sync picstead --config C:\Picstead\helper.toml assist
 ```
 
-**Auf dem Pi** den Übergabeordner verbinden und in der Konfiguration den Abschnitt `[helper]` einschalten:
+**On the Pi,** connect the handover folder and switch on the section `[helper]` in the configuration:
 
 ```sh
-sudo cp deploy/mnt-uebergabe.mount /etc/systemd/system/
-sudoedit /etc/systemd/system/mnt-uebergabe.mount
-sudoedit /etc/picstead/smb-credentials-uebergabe   # wie in Schritt 2, auch chmod 600
+sudo cp deploy/mnt-handover.mount /etc/systemd/system/
+sudoedit /etc/systemd/system/mnt-handover.mount
+sudoedit /etc/picstead/smb-credentials-handover   # as in step 2, also chmod 600
 sudoedit /etc/picstead/config.toml
 sudo systemctl daemon-reload
 ```
 
-Mit `only = true` überlässt der Pi Personen, Bildinhalte und die Umwandlung alter Videos ganz dem PC. Auch dann braucht er einmal `picstead models`. Beide Geräte müssen dieselbe Version von Picstead haben. Nach einer Neuinstallation des Pi übergibt `picstead assist --again` alles noch einmal.
+With `only = true`, the Pi leaves people, contents and the conversion of old videos entirely to the PC. Even then, it needs `picstead models` once. Both devices need the same version of Picstead. After a new installation of the Pi, `picstead assist --again` hands over everything once more.
 
-## Bilder einsortieren
+## Sorting photos into folders
 
-Unter „Aufgaben“, „Einsortieren“ zeigt die App, welche Bilder in welche Ordner kämen. Wirklich verschieben darf Picstead erst nach drei Schritten, die nur auf dem Gerät selbst möglich sind. **Vorher ein Backup anlegen und das Zurückholen [ausprobieren](#die-rücksicherung-proben).** Am besten mit einem Testordner beginnen, der Kopien enthält.
+Under “Tasks”, “Sort into folders”, the app shows which photos would move into which folders. Picstead may only really move them after three steps, which are only possible on the device itself. **Make a backup before and [try](#trying-to-restore) to restore it.** It is best to start with a folder for tests that contains copies.
 
-1. **Schreibrecht für genau einen Ordner.** Auf dem Datenspeicher ein zweites Konto anlegen, das nur im Testordner schreiben darf. Seine Zugangsdaten kommen in eine eigene Datei:
+1. **The right to write in exactly one folder.** On the storage, create a second account that may only write in the folder for tests. Its credentials go into a file of their own:
 
    ```sh
    sudo install -m 0600 /dev/null /etc/picstead/smb-credentials-test
-   sudoedit /etc/picstead/smb-credentials-test   # username= und password= wie in Schritt 2
-   sudo cp /etc/systemd/system/mnt-fotos.mount /etc/systemd/system/mnt-fotos-test.mount
-   sudoedit /etc/systemd/system/mnt-fotos-test.mount
+   sudoedit /etc/picstead/smb-credentials-test   # username= and password= as in step 2
+   sudo cp /etc/systemd/system/mnt-photos.mount /etc/systemd/system/mnt-photos-test.mount
+   sudoedit /etc/systemd/system/mnt-photos-test.mount
    ```
 
-   In der neuen Datei ändern, alles andere bleibt:
+   Change this in the new file, everything else stays:
 
-   - `What=` und `Where=` um `/test` ergänzen, zum Beispiel `//nas.example.org/fotos/test` und `/mnt/fotos/test`
-   - in `Options=` am Anfang `ro` durch `rw` ersetzen
-   - `credentials=/etc/picstead/smb-credentials-test`, `file_mode=0640` und `dir_mode=0750`
+   - add `/test` to `What=` and `Where=`, for example `//nas.example.org/photos/test` and `/mnt/photos/test`
+   - replace `ro` by `rw` at the start of `Options=`
+   - `credentials=/etc/picstead/smb-credentials-test`, `file_mode=0640` and `dir_mode=0750`
 
-   Heißt der Ordner anders, muss auch der Dateiname passen. Den richtigen nennt `systemd-escape -p --suffix=mount /mnt/fotos/test`.
+   If the folder has another name, the name of the file has to match as well. `systemd-escape -p --suffix=mount /mnt/photos/test` prints the right one.
 
-2. **Den Lauf dort schreiben lassen.** Mit `sudo systemctl edit picstead-run` eintragen:
+2. **Let the run write there.** Enter this with `sudo systemctl edit picstead-run`:
 
    ```ini
    [Unit]
-   Wants=mnt-fotos-test.mount
-   After=mnt-fotos-test.mount
+   Wants=mnt-photos-test.mount
+   After=mnt-photos-test.mount
 
    [Service]
-   ReadWritePaths=-/mnt/fotos/test
+   ReadWritePaths=-/mnt/photos/test
    ```
 
-3. **Den Bereich freigeben.** In der Konfiguration die Kennung (`id`) des Bereichs nennen. Wurde er in der App angelegt, zeigt sie `sudo grep '"id"' /var/lib/picstead/settings/areas.json`.
+3. **Allow it for the area.** Name the `id` of the area in the configuration. If it was created in the app, `sudo grep '"id"' /var/lib/picstead/settings/areas.json` shows it.
 
    ```toml
    [sorting]
@@ -315,54 +319,54 @@ Unter „Aufgaben“, „Einsortieren“ zeigt die App, welche Bilder in welche 
    sudo systemctl restart picstead
    ```
 
-Danach lässt sich die Vorschau bestätigen, auch nur für einzelne Ordner. Der nächste Lauf verschiebt die Dateien, sofort geht es mit `picstead run`. Bis dahin lässt sich der Auftrag zurückziehen, danach rückgängig machen.
+Then the preview can be confirmed, also for single folders only. The next run moves the files, `picstead run` does so at once. Until then, the request can be withdrawn, after that it can be undone.
 
-- **Nichts wird überschrieben oder gelöscht.** Ist ein Name am Ziel vergeben oder hat sich die Datei geändert, bleibt sie liegen, und die App nennt den Grund.
-- **Ordner mit Namen** wie „Scans Oma“ bleiben zuerst, wie sie sind. Sollen ihre Bilder auch in die Monatsordner, in der Vorschau „Ordner mit Namen auch einsortieren“ öffnen und die Ordner auswählen.
-- **Alte Ordner bleiben stehen**, auch wenn sie leer sind.
-- **Andere Programme** merken vom Verschieben nichts. Sichert ein Handy seine Bilder in denselben Ordner, lädt es sie danach vielleicht noch einmal hoch. Das zuerst mit wenigen Bildern ausprobieren.
-- **Wieder abschalten:** den Abschnitt `[sorting]` entfernen und den Dienst neu starten.
+- **Nothing is overwritten or deleted.** If a name is taken at the destination or the file has changed, it stays, and the app gives the reason.
+- **Folders with a name** such as “Scans Grandma” stay as they are at first. If their photos should go into the folders for months too, open “Also sort folders with a name” in the preview and choose the folders.
+- **Old folders stay**, even if they are empty.
+- **Other programs** do not notice the move. If a phone backs up its photos into the same folder, it may upload them again afterwards. Try this with a few photos first.
+- **Switching it off again:** Remove the section `[sorting]` and restart the service.
 
-## Papierkorb leeren
+## Emptying the trash
 
-Der Papierkorb der App blendet Bilder nur aus. Endgültig löschen lässt sich ein Bild erst, wenn es 30 Tage darin liegt und die Konfiguration das für seinen Bereich erlaubt. **Zurück kommt eine gelöschte Datei nur aus dem Backup.**
+The trash of the app only hides photos. A photo can only be deleted for good when it has been in there for 30 days and the configuration allows it for its area. **A deleted file only comes back from the backup.**
 
-1. Der Lauf braucht das Schreibrecht wie beim [Einsortieren](#bilder-einsortieren), Schritte 1 und 2. Wer das schon eingerichtet hat, überspringt das.
-2. In der Konfiguration den Bereich nennen und danach `sudo systemctl restart picstead` ausführen:
+1. The run needs the right to write as for [sorting](#sorting-photos-into-folders), steps 1 and 2. If you have set this up already, skip this.
+2. Name the area in the configuration and run `sudo systemctl restart picstead` afterwards:
 
    ```toml
    [trash]
    areas = ["test"]
    ```
 
-   Die Erlaubnis zum Einsortieren reicht nicht, und umgekehrt auch nicht.
+   The permission for sorting is not enough, nor the other way round.
 
-3. In der App unter „Aufgaben“, „Papierkorb“ das Löschen bestätigen. Der nächste Lauf löscht die Dateien, sofort geht es mit `picstead run`.
+3. Confirm the deletion in the app under “Tasks”, “Trash”. The next run deletes the files, `picstead run` does so at once.
 
-- **Bis zum Lauf** lässt sich der Auftrag zurückziehen. Wer ein einzelnes Bild zurückholt, nimmt es damit aus dem Auftrag.
-- **Im Zweifel bleibt eine Datei liegen.** Der Lauf liest jede Datei vorher ganz und löscht sie nur, wenn sie noch genau die bestätigte ist.
-- **Ordner bleiben stehen**, auch wenn sie leer sind.
-- **Kommt eine gelöschte Datei wieder**, etwa aus dem Backup oder weil ein Handy sie noch einmal sichert, liegt sie in der App wieder im Papierkorb. Gelöscht wird sie erst, wenn jemand sie zurückholt, noch einmal in den Papierkorb legt und 30 Tage später das Löschen bestätigt.
-- **Ein eigener Papierkorb des Datenspeichers** behält die Dateien womöglich weiter. Platz wird dann erst frei, wenn auch er geleert ist.
+- **Until the run,** the request can be withdrawn. Restoring a single photo takes it out of the request.
+- **In case of doubt, a file stays.** The run reads each file completely before and only deletes it if it is still exactly the confirmed one.
+- **Folders stay**, even if they are empty.
+- **If a deleted file comes back**, for example from the backup or because a phone uploads it again, it is in the trash of the app again. It is only deleted when somebody restores it, puts it into the trash again and confirms the deletion 30 days later.
+- **A trash of the storage itself** may keep the files. Space then only becomes free when that one is emptied as well.
 
-## Bilder aus Google Fotos und iCloud übernehmen
+## Importing photos from Google Photos and iCloud
 
-Der Lauf vergleicht einen Export mit dem Bestand, und die App zeigt, was neu, doppelt oder schon gelöscht ist. Erst nach einer Bestätigung kopiert der nächste Lauf, was fehlt. Der Export ändert sich nie, und vorhandene Dateien bleiben, wie sie sind.
+The run compares an export with the library, and the app shows what is new, duplicate or already deleted. Only after a confirmation does the next run copy what is missing. The export never changes, and existing files stay as they are.
 
-1. **Den Export holen.** Bei Google mit [Takeout](https://takeout.google.com) nur „Google Fotos“ wählen, bei Apple unter [privacy.apple.com](https://privacy.apple.com) eine Kopie der Fotos anfordern.
-2. **Ablegen.** Alle Archive eines Exports in denselben Ordner entpacken, und zwar so:
+1. **Get the export.** With Google, choose only “Google Photos” in [Takeout](https://takeout.google.com), with Apple, request a copy of the photos at [privacy.apple.com](https://privacy.apple.com).
+2. **Store it.** Unpack all archives of an export into the same folder, like this:
 
    ```text
-   /mnt/import/           der Ordner aus der Konfiguration
-     test/                die Kennung (id) des Bereichs, in den die Bilder sollen
-       google-2027/       ein Export, der Name ist frei
+   /mnt/import/           the folder from the configuration
+     test/                the id of the area into which the photos should go
+       google-2027/       an export, choose any name
          Takeout/…
    ```
 
-   Der Ordner braucht so viel Platz wie der Export und darf in keinem Bereich liegen. Für den Benutzer `picstead-run` muss er lesbar sein, mehr nicht. Die JSON-Dateien von Google gehören dazu, sie enthalten Datum und Ort.
+   The folder needs as much space as the export and may not lie in any area. The user `picstead-run` has to be able to read it, nothing more. The JSON files of Google are part of it, they contain date and place.
 
-3. **Schreiben lassen.** Der Lauf braucht im Bereich das Schreibrecht wie beim [Einsortieren](#bilder-einsortieren), Schritte 1 und 2.
-4. **Freigeben** und danach `sudo systemctl restart picstead` ausführen:
+3. **Let it write.** The run needs the right to write in the area as for [sorting](#sorting-photos-into-folders), steps 1 and 2.
+4. **Allow it** and run `sudo systemctl restart picstead` afterwards:
 
    ```toml
    [import]
@@ -370,47 +374,47 @@ Der Lauf vergleicht einen Export mit dem Bestand, und die App zeigt, was neu, do
    areas = ["test"]
    ```
 
-5. Der nächste Lauf prüft den Export. Das dauert je Bild etwa so lange wie das Einlesen, bei vielen Bildern also mehrere Nächte. Danach steht das Ergebnis in der App unter „Aufgaben“, „Import“ zum Bestätigen.
+5. The next run checks the export. For each photo, this takes about as long as indexing, so several nights with many photos. Then the result waits for a confirmation in the app under “Tasks”, “Import”.
 
-- **Ziel** ist der Ordner `Import/<Name des Exports>` im Bereich. Alben behalten darin ihren Ordner. Alles andere lässt sich danach [einsortieren](#bilder-einsortieren).
-- **Nicht übernommen** werden gleiche Dateien, gleich große oder kleinere Fassungen vorhandener Bilder und alles, was in der App gelöscht ist oder im Papierkorb liegt. Ist die Fassung im Export größer, kommt sie dazu, und unter „Doppelte Bilder“ entscheidet jemand, welche bleibt.
-- **Andere Formate** wie TIFF kennt Picstead nicht. Sie bleiben im Export, und die App nennt ihre Zahl.
-- **Rückgängig machen** geht über den Papierkorb. Das Album mit dem Namen des Exports oder die einzelnen Alben zeigen, was dazukam.
-- **Abbrechen** geht jederzeit. Was schon kopiert ist, bleibt. Ein unterbrochener Import geht beim nächsten Lauf weiter.
-- **Datum und Ort aus Google Fotos** zählen nur, wenn das Bild selbst, sein Name und das Video nichts sagen. Das gilt auch für Bilder, die schon da waren.
-- **Den Export aufheben**, bis alles geprüft ist. Geht der Index verloren, liest der Lauf Datum und Ort von Google nur aus dem Export wieder ein.
-- **Nicht übernommen** werden bisher Beschreibungen, Personen und die Zuordnung zu Alben, wenn das Bild schon da war.
+- **The destination** is the folder `Import/<name of the export>` in the area. Albums keep their folder in there. Everything else can be [sorted](#sorting-photos-into-folders) afterwards.
+- **Not copied** are identical files, versions of existing photos that are as large or smaller, and everything that is deleted or in the trash of the app. If the version in the export is larger, it is added, and somebody decides under “Duplicate photos” which one stays.
+- **Other formats** such as TIFF are unknown to Picstead. They stay in the export, and the app gives their number.
+- **Undoing** works with the trash. The album with the name of the export or the single albums show what was added.
+- **Cancelling** is possible at any time. What has been copied stays. An interrupted import continues in the next run.
+- **Date and place from Google Photos** only count if the photo itself, its name and the video say nothing. This also applies to photos that were there already.
+- **Keep the export** until everything is checked. If the index is lost, the run can only read date and place of Google from the export again.
+- **Not taken over** so far are descriptions, people and the assignment to albums if the photo was there already.
 
-## Vorab prüfen, was ein Import brächte
+## Checking in advance what an import would add
 
-Wer seine Bilder aus Google Fotos oder iCloud exportiert hat, kann den entpackten Ordner mit dem Bestand vergleichen. Der Befehl liest nur und übernimmt nichts:
+If you have exported your photos from Google Photos or iCloud, you can compare the unpacked folder with the library. The command only reads and copies nothing:
 
 ```sh
 picstead compare /mnt/export/takeout
-picstead compare /mnt/export/takeout --csv > vergleich.csv   # Tabelle mit jeder Datei
+picstead compare /mnt/export/takeout --csv > comparison.csv   # table with each file
 ```
 
-| Ergebnis | Bedeutung |
+| Result | Meaning |
 | --- | --- |
-| `known` | Genau diese Datei ist schon da |
-| `version` | Das Bild ist schon da, gleich groß oder größer |
-| `better` | Das Bild ist da, aber kleiner als im Ordner |
-| `repeated` | Mehrfach im Ordner, bei Google etwa durch Alben |
-| `new` | Fehlt im Bestand |
-| `unreadable` | Lässt sich nicht öffnen |
+| `known` | Exactly this file is there already |
+| `version` | The photo is there already, as large or larger |
+| `better` | The photo is there, but smaller than in the folder |
+| `repeated` | Several times in the folder, with Google for example because of albums |
+| `new` | Missing in the library |
+| `unreadable` | Cannot be opened |
 
-Der Ordner muss für den Benutzer `picstead-run` lesbar sein und darf nicht in einem Bereich liegen. Der Vergleich dauert je unbekanntem Bild etwa so lange wie das Einlesen, am besten beginnt man mit einem Monat. Verglichen wird mit allen Bereichen, auch privaten, deshalb gehört die Tabelle nicht in fremde Hände. Zugeschnittene oder stark bearbeitete Bilder gelten als neu, ebenso umgewandelte Videos.
+The user `picstead-run` has to be able to read the folder, and it may not lie in an area. For each unknown photo, the comparison takes about as long as indexing, so it is best to start with a month. It compares with all areas, also private ones, so the table should not get into other hands. Cropped or heavily edited photos count as new, and so do converted videos.
 
-## KI-Programme anbinden (MCP)
+## Connecting AI programs (MCP)
 
-Programme wie Claude können damit Bilder suchen und Angaben wie Datum, Ort, Album und Schlagwörter lesen. Ändern können sie nichts. Bilder, Koordinaten, Dateinamen und Namen von Personen gibt die Schnittstelle nicht heraus. Was sie liefert, geht an den Anbieter des Programms.
+Programs such as Claude can use this to search for photos and read details such as date, place, album and tags. They cannot change anything. The interface does not hand out pictures, coordinates, file names and names of people. What it delivers goes to the provider of the program.
 
-1. In `/etc/picstead/config.toml` im Abschnitt `[mcp]` `enabled = true` und die Adresse der App eintragen, dann `sudo systemctl restart picstead`.
-2. In der App unter „Konto“, „KI-Zugang“ einen Zugang anlegen. Jede Person wählt selbst, welche ihrer Bereiche er lesen darf, und kann ihn jederzeit widerrufen. Dort stehen auch die letzten Abfragen.
+1. In `/etc/picstead/config.toml`, set `enabled = true` and the address of the app in the section `[mcp]`, then run `sudo systemctl restart picstead`.
+2. Create access in the app under “Account”, “AI access”. Each person chooses which of their areas it may read, and can revoke it at any time. The latest queries are also shown there.
 
-**Claude Code:** Den angezeigten Befehl am Rechner ausführen.
+**Claude Code:** Run the command shown there on your computer.
 
-**Claude Desktop:** Es startet für Adressen im Heimnetz ein kleines Hilfsprogramm. Dazu Python ab 3.9 installieren, [clients/picstead_mcp.py](../clients/picstead_mcp.py) auf den Rechner kopieren und in `claude_desktop_config.json` eintragen:
+**Claude Desktop:** For addresses in the home network, it starts a small helper program. Install Python from 3.9 for this, copy [clients/picstead_mcp.py](../clients/picstead_mcp.py) to the computer and enter it in `claude_desktop_config.json`:
 
 ```json
 {
@@ -419,7 +423,7 @@ Programme wie Claude können damit Bilder suchen und Angaben wie Datum, Ort, Alb
       "command": "python",
       "args": ["C:\\Picstead\\picstead_mcp.py"],
       "env": {
-        "PICSTEAD_MCP": "https://fotos.example.org/mcp",
+        "PICSTEAD_MCP": "https://photos.example.org/mcp",
         "PICSTEAD_TOKEN": "picstead_…"
       }
     }
@@ -427,26 +431,26 @@ Programme wie Claude können damit Bilder suchen und Angaben wie Datum, Ort, Alb
 }
 ```
 
-**Nur im Heimnetz:** Der Dienst lehnt Anfragen ab, deren Adresse nicht aus einem privaten Netz stammt. Ein VPN in den eigenen Router gehört meist dazu. Mit `networks` lässt sich das enger fassen. In der Claude-App auf dem Handy und auf claude.ai geht der Zugang nicht, denn sie verbinden sich aus dem Internet. Steht vor Caddy noch ein Tunnel oder ein weiterer Proxy, sieht der Dienst nur dessen Adresse. Dann `/mcp` dort sperren.
+**Only in the home network:** The service refuses requests whose address is not from a private network. A VPN into your own router usually belongs to it. `networks` can narrow this down. Access does not work in the Claude app on the phone and on claude.ai, because they connect from the internet. If there is a tunnel or another proxy in front of Caddy, the service only sees its address. In this case, block `/mcp` there.
 
-## Sichern
+## Backup
 
-Vorschaubilder lassen sich neu erzeugen. Konten, Konfiguration, Bildnummern und alles von Hand Eingegebene, zum Beispiel Favoriten, dagegen nicht.
+Previews can be created again. Accounts, configuration, numbers of photos and everything entered by hand, for example favorites, cannot.
 
 ```sh
 sudo systemctl stop picstead
-sudo sh -c 'umask 077; tar -czf /root/picstead-sicherung.tar.gz -C / \
+sudo sh -c 'umask 077; tar -czf /root/picstead-backup.tar.gz -C / \
   etc/picstead var/lib/picstead/service var/lib/picstead/settings var/lib/picstead/library/published'
 sudo systemctl start picstead
 ```
 
-Die Datei enthält auch das Passwort der Freigabe. Sie gehört an einen geschützten Ort auf einem anderen Gerät.
+The file also contains the password of the share. It belongs in a protected place on another device.
 
-Zum Wiederherstellen Picstead installieren, die Sicherung entpacken und den neuesten Stand als Hauptdatenbank einsetzen:
+To restore it, install Picstead, unpack the backup and use the latest state as the main database:
 
 ```sh
 sudo systemctl stop picstead
-sudo tar -xzf /root/picstead-sicherung.tar.gz -C /
+sudo tar -xzf /root/picstead-backup.tar.gz -C /
 sudo sh -c 'cd /var/lib/picstead/library &&
   cp "$(ls published/library-*.db | tail -n 1)" library.db &&
   chown -R picstead-run:picstead . &&
@@ -455,78 +459,78 @@ picstead run
 sudo systemctl start picstead
 ```
 
-### An das Backup der Fotos erinnern
+### Reminding of the backup of the photos
 
-Die Fotos selbst sichert ein anderes Programm, am besten auf eine externe Platte. Picstead kann warnen, wenn das ausbleibt. Dafür muss dieses Programm nach jedem Erfolg eine Datei ändern, die der Dienst sehen kann, zum Beispiel in einem Skript:
+Another program backs up the photos themselves, best to an external disk. Picstead can warn if this does not happen. For this, the program has to change a file after each success that the service can see, for example in a script:
 
 ```sh
-rsync -a /volume1/photo/ /volumeUSB1/photo/ && touch /volume1/handangaben/backup-ok
+rsync -a /volume1/photo/ /volumeUSB1/photo/ && touch /volume1/entries/backup-ok
 ```
 
-In der Konfiguration:
+In the configuration:
 
 ```toml
 [backup]
-file = "/mnt/handangaben/backup-ok"
+file = "/mnt/entries/backup-ok"
 days = 8
 ```
 
-Ist die Datei älter als acht Tage, erscheint in der App ein Hinweis. Ob sich das Backup wirklich zurückspielen lässt, zeigt nur ein Versuch.
+If the file is older than eight days, a warning appears in the app. Only a trial shows whether the backup can really be restored.
 
-### Die Rücksicherung proben
+### Trying to restore
 
-1. Mit dem Backup-Programm einen Ordner an einen **anderen** Ort zurückholen, zum Beispiel ein Jahr nach `/mnt/probe`. Nicht über die vorhandenen Bilder. Am besten einen Ordner, der sich seit dem Backup nicht geändert hat, und den ganzen Ordner.
-2. Auf dem Pi vergleichen. Der Befehl liest nur den zurückgeholten Ordner und vergleicht Prüfsummen mit dem Index:
+1. Use the backup program to restore a folder to **another** location, for example a year to `/mnt/restored`. Not over the existing photos. Best take a folder that has not changed since the backup, and the whole folder.
+2. Compare it on the Pi. The command only reads the restored folder and compares checksums with the index:
 
    ```sh
-   picstead check-backup /mnt/probe
+   picstead check-backup /mnt/restored
    ```
 
-3. Das Ergebnis steht danach auch in der App unter „Verwaltung“. Den Ordner wieder löschen.
+3. Then the result is also in the app under “Administration”. Delete the folder again.
 
-Der Ordner muss für den Benutzer `picstead-run` lesbar sein. Wie tief er liegt, ist egal, Picstead findet die passende Stelle im Bestand selbst und nennt sie.
+The user `picstead-run` has to be able to read the folder. It does not matter how deep it lies, Picstead finds the matching part of the library itself and names it.
 
-**Bestanden** ist die Probe nur, wenn der Ordner vollständig ist und jede Datei mit dem Bestand übereinstimmt. Sonst:
+The trial only **passes** if the folder is complete and each file matches the library. Otherwise:
 
-- **Andere Inhalte** bei gleichem Namen heißen: Das Backup ist beschädigt, oder jemand hat das Bild seit dem Backup geändert. Beide Dateien ansehen.
-- **Fehlende Dateien** kamen nach dem Backup dazu, oder der Ordner wurde nur zum Teil zurückgeholt. Im zweiten Fall das Zurückholen wiederholen.
-- **Unbekannte Dateien** liegen nicht mehr im Bestand, oder der Lauf hat sie noch nicht eingelesen. Dann zuerst `picstead run` starten.
+- **Different content** under the same name means: The backup is damaged, or somebody has changed the photo since the backup. Look at both files.
+- **Missing files** were added after the backup, or the folder was only restored in part. In the second case, restore it again.
+- **Unknown files** are not in the library any more, or the run has not indexed them yet. In this case, start `picstead run` first.
 
-Der Befehl zeigt jeweils die ersten zehn Namen, mit `--all` alle.
+The command shows the first ten names for each, `--all` shows all of them.
 
-Den Ordner nicht über einen zweiten Weg auf die Originale zeigen lassen, etwa eine weitere Freigabe. Dann vergliche Picstead die Originale mit sich selbst.
+Do not let the folder lead to the originals in a second way, such as another share. Picstead would then compare the originals with themselves.
 
-## Wenn etwas nicht klappt
+## If something does not work
 
-| Anzeichen | Nächster Schritt |
+| Sign | Next step |
 | --- | --- |
-| Der Lauf startet nicht | `systemctl status picstead-run mnt-fotos.mount`. Meist ist die Freigabe nicht erreichbar. |
-| Beim Einsortieren heißt es, der Lauf darf nicht schreiben | `systemctl status mnt-fotos-test.mount` und [Schritt 1 und 2](#bilder-einsortieren) prüfen. Der Auftrag bleibt bestehen und folgt beim nächsten Lauf. |
-| Der Lauf meldet einen Fehler | `journalctl -u picstead-run -n 50` |
-| Viele Fotos fehlen auf einmal | Prüfen, ob der Ordner vollständig verbunden ist. Wurden sie wirklich entfernt: `picstead run --accept-missing` |
-| Videos laufen nicht, Fotos bleiben beim Zoomen unscharf | `sudo systemctl start mnt-fotos.mount`. Danach mit `sudo -u picstead-service ls /mnt/fotos` prüfen, ob der Dienst lesen darf. |
-| Ein altes Video hat noch keine abspielbare Fassung | Umgewandelt wird am Ende des Laufs. `journalctl -u picstead-run` nennt den Stand. |
-| Unter „Konto“ steht, dass die Kopie nicht klappt | `sudo systemctl start mnt-handangaben.mount`. Danach versucht es der Dienst innerhalb von zehn Minuten wieder. |
-| Die App ist nicht erreichbar | `systemctl status picstead` und `journalctl -u picstead -n 50` |
-| Die Anmeldung klappt, danach erscheint sie wieder | Die Seite wurde ohne HTTPS geöffnet. |
+| The run does not start | `systemctl status picstead-run mnt-photos.mount`. Usually the share cannot be reached. |
+| Sorting says that the run may not write | Check `systemctl status mnt-photos-test.mount` and [steps 1 and 2](#sorting-photos-into-folders). The request stays and follows in the next run. |
+| The run reports an error | `journalctl -u picstead-run -n 50` |
+| Many photos are missing at once | Check whether the folder is connected completely. If they were really removed: `picstead run --accept-missing` |
+| Videos do not play, photos stay blurry when zooming | `sudo systemctl start mnt-photos.mount`. Then check with `sudo -u picstead-service ls /mnt/photos` whether the service may read. |
+| An old video has no playable version yet | Videos are converted at the end of the run. `journalctl -u picstead-run` shows the state. |
+| “Account” says that the copy does not work | `sudo systemctl start mnt-entries.mount`. Then the service tries again within ten minutes. |
+| The app cannot be reached | `systemctl status picstead` and `journalctl -u picstead -n 50` |
+| Signing in works, but the form appears again | The page was opened without HTTPS. |
 
-## Was die Dienste dürfen
+## What the services may do
 
-| | Dienst | Nächtlicher Lauf |
+| | Service | Nightly run |
 | --- | --- | --- |
-| Benutzer | `picstead-service` | `picstead-run` |
-| Fotos | nur lesen | nur lesen |
-| Kopie der Handangaben | lesen und schreiben | nur lesen, wenn die Rechte es erlauben |
-| Index und Vorschaubilder | nur lesen | lesen und schreiben |
-| Konten, Anmeldungen und Änderungsprotokoll | lesen und schreiben | kein Zugriff |
-| Ergebnisse eines anderen Rechners | nicht nötig | nur lesen |
-| Speicherorte aus der App | lesen und schreiben | nur lesen |
-| Passwort der Freigabe | kein Zugriff | kein Zugriff |
-| Netz | nur auf dem Pi selbst | keines |
+| User | `picstead-service` | `picstead-run` |
+| Photos | only read | only read |
+| Copy of entries by hand | read and write | only read, if the rights allow it |
+| Index and previews | only read | read and write |
+| Accounts, sessions and log of changes | read and write | no access |
+| Results of another computer | not needed | only read |
+| Storage locations from the app | read and write | only read |
+| Password of the share | no access | no access |
+| Network | only on the Pi itself | none |
 
-Bildprogramme und FFmpeg laufen im nächtlichen Lauf und haben damit ebenfalls kein Netz. Die Freigabe verbindet das System, nicht der Lauf.
+Programs for images and FFmpeg run within the nightly run and therefore have no network either. The system connects the share, not the run.
 
-## Entfernen
+## Removing
 
 ```sh
 sudo systemctl disable --now picstead.service picstead-run.timer picstead-run.path
@@ -534,4 +538,4 @@ sudo rm -r /opt/picstead /usr/local/bin/picstead /etc/systemd/system/picstead*
 sudo systemctl daemon-reload
 ```
 
-Konfiguration und Daten bleiben in `/etc/picstead` und `/var/lib/picstead`, bis man sie selbst löscht.
+Configuration and data stay in `/etc/picstead` and `/var/lib/picstead` until you delete them yourself.

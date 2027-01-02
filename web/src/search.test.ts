@@ -1,3 +1,4 @@
+import "./german";
 import { afterEach, expect, test, vi } from "vitest";
 import { type Criteria, type Photo, api } from "./api";
 import { EMPTY, arrange, criteriaOf, searchAddress } from "./search";
@@ -16,9 +17,9 @@ test("the search survives in the address", () => {
   for (const criteria of searches) {
     expect(criteriaOf(searchAddress(criteria))).toEqual(criteria);
   }
-  expect(criteriaOf("#konto")).toBeNull();
+  expect(criteriaOf("#account")).toBeNull();
   expect(criteriaOf("")).toBeNull();
-  expect(criteriaOf("#suche?q=%E0%A4%A&media=text")?.media).toBe("");
+  expect(criteriaOf("#search?q=%E0%A4%A&media=text")?.media).toBe("");
 });
 
 test("results are grouped like the library", async () => {

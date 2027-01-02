@@ -23,6 +23,7 @@ import { Heart, Stack } from "./icons";
 import { Scrubber } from "./scrubber";
 import type { StackTools } from "./stack-page";
 import { Viewer } from "./viewer";
+import { t } from "./i18n";
 
 const COLUMNS = { narrow: [2, 3, 5, 8], wide: [4, 6, 9, 12] };
 /** Width of the timeline itself, without the navigation next to it */
@@ -161,7 +162,7 @@ export function Timeline({ months, library, position, onProblem, stack, album, t
         <button
           type="button"
           class="round"
-          aria-label="Mehr Bilder zeigen"
+          aria-label={t("Show more photos")}
           disabled={zoom === COLUMNS.narrow.length - 1}
           onClick={() => changeZoom(1)}
         >
@@ -170,7 +171,7 @@ export function Timeline({ months, library, position, onProblem, stack, album, t
         <button
           type="button"
           class="round"
-          aria-label="Bilder größer zeigen"
+          aria-label={t("Show larger photos")}
           disabled={zoom === 0}
           onClick={() => changeZoom(-1)}
         >
@@ -183,7 +184,7 @@ export function Timeline({ months, library, position, onProblem, stack, album, t
             aria-pressed={selected !== null}
             onClick={selected ? collecting.stop : collecting.start}
           >
-            {selected ? "Fertig" : "Auswählen"}
+            {selected ? t("Done") : t("Select")}
           </button>
         )}
       </div>
@@ -255,7 +256,7 @@ function Month({ range, layout, library, onOpen, selected, onToggle }: MonthProp
     const url = library.tile(section.month, index);
     const edit = edits.get(photo?.[0] ?? "");
     const chosen = photo && selected?.has(photo[0]);
-    const name = photo ? photoName(photo) + (edit.favorite ? ", Favorit" : "") : "";
+    const name = photo ? photoName(photo) + (edit.favorite ? t(", favorite") : "") : "";
     cells.push(
       <button
         key={index}
@@ -315,8 +316,8 @@ function Month({ range, layout, library, onOpen, selected, onToggle }: MonthProp
         {monthName(section.month)}
         {selected && (
           <button type="button" disabled={!month.length} onClick={() => onToggle(month)}>
-            {complete ? "Keine" : "Alle"}
-            <span class="hidden"> aus {monthName(section.month)}</span>
+            {complete ? t("None") : t("All")}
+            <span class="hidden"> {t("from")} {monthName(section.month)}</span>
           </button>
         )}
       </h2>

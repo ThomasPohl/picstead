@@ -2,6 +2,7 @@ import { createPortal } from "preact/compat";
 import { useState } from "preact/hooks";
 import type { Info } from "./api";
 import { Dialog } from "./selection";
+import { t } from "./i18n";
 
 const LONGEST = 1000;
 
@@ -24,7 +25,7 @@ export function CaptionDialog({ caption, onSave, onClose }: Props) {
   }
 
   return createPortal(
-    <Dialog title="Beschreibung" onClose={onClose}>
+    <Dialog title={t("Description")} onClose={onClose}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -32,7 +33,7 @@ export function CaptionDialog({ caption, onSave, onClose }: Props) {
         }}
       >
         <label>
-          Was ist zu sehen?
+          {t("What does it show?")}
           <textarea
             rows={4}
             maxLength={LONGEST}
@@ -40,15 +41,15 @@ export function CaptionDialog({ caption, onSave, onClose }: Props) {
             onInput={(event) => setText(event.currentTarget.value)}
           />
         </label>
-        <p class="dim">Die Suche findet das Bild auch über diesen Text. Die Datei bleibt unverändert.</p>
+        <p class="dim">{t("The search also finds the photo by this text. The file remains unchanged.")}</p>
         <button type="submit" class="primary" disabled={busy || !clean || clean === caption?.text}>
-          Speichern
+          {t("Save")}
         </button>
       </form>
       {caption?.hand && (
         <p class="choices">
           <button type="button" disabled={busy} onClick={() => void save(null)}>
-            Eigene Beschreibung entfernen
+            {t("Remove own description")}
           </button>
         </p>
       )}

@@ -1,10 +1,11 @@
+import "./german";
 import { expect, test } from "vitest";
 import { LAYOUT_COUNT, arrangeCells, collageAddress, crop, themeName, themeOf, themeSearch } from "./collage";
 
 test("the theme survives in the address", () => {
   const theme = "person:Oma & Opa";
   expect(themeOf(collageAddress(theme))).toBe(theme);
-  expect(themeOf("#suche")).toBeNull();
+  expect(themeOf("#search")).toBeNull();
 });
 
 test("names and searches", () => {

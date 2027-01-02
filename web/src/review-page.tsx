@@ -7,12 +7,13 @@ import { count, errorText, number, photoDate, photoName } from "./format";
 import { Slide, screenSize } from "./slide";
 import { useTiles } from "./tiles-hook";
 import { PageHeader } from "./page-header";
+import { t } from "./i18n";
 
-const PAGE = "#durchsehen?";
+const PAGE = "#review?";
 
 export const REVIEWS: [kind: ReviewKind, title: string][] = [
-  ["screenshots", "Screenshots"],
-  ["blurry", "Unscharfe Bilder"],
+  ["screenshots", t("Screenshots")],
+  ["blurry", t("Blurry photos")],
 ];
 
 export function reviewAddress(kind: ReviewKind): string {
@@ -81,7 +82,7 @@ export function ReviewPage({ kind, state, onChanged, onError }: Props) {
           ? old.filter((entry) => entry.photo !== photo)
           : [...old, { photo, decision }],
       );
-      setProblem("Eine Entscheidung wurde nicht gespeichert.");
+      setProblem(t("A decision was not saved."));
     });
   }
 
@@ -116,14 +117,13 @@ export function ReviewPage({ kind, state, onChanged, onError }: Props) {
   const shown = all.find(([id]) => id === open);
   return (
     <main class="photos" aria-busy={!found}>
-      <PageHeader title={title} back={["#aufgaben", "Aufgaben"]} />
+      <PageHeader title={title} back={["#tasks", t("Tasks")]} />
       <p class="dim">
-        Tippe ein Bild an und entscheide. Der Papierkorb blendet Bilder erst einmal nur aus. „Behalten“
-        heißt, dass ein Bild hier nicht mehr erscheint.
+        {t("Tap a photo and decide. For now, the trash only hides photos. “Keep” means that a photo does not appear here any more.")}
       </p>
       {found && (
         <p role="status" class="dim">
-          {waiting.length ? summary(waiting.length, found) : "Hier gibt es nichts zu entscheiden."}
+          {waiting.length ? summary(waiting.length, found) : t("There is nothing to decide here.")}
         </p>
       )}
       {problem && (
@@ -169,9 +169,9 @@ export function ReviewPage({ kind, state, onChanged, onError }: Props) {
 }
 
 function summary(waiting: number, { total, photos }: SearchResult): string {
-  const text = count(waiting, "Vorschlag", "Vorschläge");
+  const text = count(waiting, t("suggestion"), t("suggestions"));
   if (total === photos.length) return text;
-  return `${text}, ${number.format(total - photos.length)} ältere folgen danach`;
+  return t("{text}, {number} older ones follow afterwards", { text, number: number.format(total - photos.length) });
 }
 
 interface DecideProps {
@@ -223,23 +223,23 @@ function Decide({ photo, rotation, tile, left, problem, canUndo, ...actions }: D
         />
       </div>
       <div class="bar">
-        <button type="button" class="round" aria-label="Schließen" onClick={onClose}>
+        <button type="button" class="round" aria-label={t("Close")} onClick={onClose}>
           ✕
         </button>
         <p>
           {photoDate(photo)}
-          <small>{problem || `Noch ${number.format(left)}`}</small>
+          <small>{problem || t("{left} left", { left: number.format(left) })}</small>
         </p>
         <button type="button" disabled={!canUndo} onClick={onUndo}>
-          Rückgängig
+          {t("Undo")}
         </button>
       </div>
       <div class="bar tools">
         <button type="button" onClick={() => onDecide("trash")}>
-          In den Papierkorb
+          {t("Move to trash")}
         </button>
         <button type="button" onClick={() => onDecide("keep")}>
-          Behalten
+          {t("Keep")}
         </button>
       </div>
     </div>

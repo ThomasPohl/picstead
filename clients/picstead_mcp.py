@@ -1,7 +1,7 @@
 """Connects AI programs that only start local programs, such as Claude Desktop, to Picstead.
 
 It passes each message on to the service and needs nothing but Python 3.9 or newer. The
-environment variables PICSTEAD_MCP (address) and PICSTEAD_TOKEN come from the page "Konto".
+environment variables PICSTEAD_MCP (address) and PICSTEAD_TOKEN come from the page "Account".
 """
 
 import base64

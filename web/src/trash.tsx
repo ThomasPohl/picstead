@@ -4,6 +4,7 @@ import { randomId } from "./edits";
 import { count, fileSize } from "./format";
 import { Dialog } from "./selection";
 import { lastText, trashProblem, trashText } from "./trash-text";
+import { t } from "./i18n";
 
 interface Props {
   areas: Overview["areas"];
@@ -43,6 +44,10 @@ export function EmptyTrash({ areas, state, total }: Props) {
 
   const waiting = (area: string) => trash.requests.some((entry) => entry.area === area && !entry.finished);
   const name = (area: string) => (areas.length > 1 ? areas.find(({ id }) => id === area)?.name : undefined);
+  const inArea = (number: number, { id, name: area }: Overview["areas"][number]) => {
+    const photos = count(number, t("photo"), t("photos"));
+    return name(id) ? t("{photos} in {area}", { photos, area }) : photos;
+  };
   const entry = (request: TrashRequest) => (
     <section key={request.id} class="task">
       {trashText(request).map((text, index) => (
@@ -53,7 +58,7 @@ export function EmptyTrash({ areas, state, total }: Props) {
       {name(request.area) && <p class="dim">{name(request.area)}</p>}
       {!request.finished && (
         <button type="button" disabled={busy} onClick={() => void act(() => api.keepTrash(request.id))}>
-          Zurückziehen
+          {t("Withdraw")}
         </button>
       )}
     </section>
@@ -64,7 +69,7 @@ export function EmptyTrash({ areas, state, total }: Props) {
   return (
     <>
       {total > 0 && !open.length && (
-        <p class="dim">Endgültig löschen geht erst, wenn die Konfiguration es für einen Bereich erlaubt.</p>
+        <p class="dim">{t("Deleting for good only works once the configuration allows it for an area.")}</p>
       )}
       {problem && !asking && (
         <p role="alert" class="warning">
@@ -74,7 +79,7 @@ export function EmptyTrash({ areas, state, total }: Props) {
       {latest && entry(latest)}
       {older.length > 0 && (
         <details>
-          <summary>Frühere Aufträge</summary>
+          <summary>{t("Earlier requests")}</summary>
           {older.map(entry)}
         </details>
       )}
@@ -86,30 +91,26 @@ export function EmptyTrash({ areas, state, total }: Props) {
             {photos > 0 && (
               <p>
                 <button type="button" class="danger" disabled={busy} onClick={() => setAsking(area)}>
-                  {count(photos, "Bild", "Bilder")}
-                  {name(area.id) && ` in ${area.name}`} endgültig löschen
+                  {t("Delete {photos} for good", { photos: inArea(photos, area) })}
                 </button>
               </p>
             )}
             {later > 0 && (
               <p class="dim">
-                {count(later, "Bild liegt", "Bilder liegen")}
-                {name(area.id) && ` in ${area.name}`} noch keine {trash.days} Tage im Papierkorb. Vorher
-                lassen sie sich nicht löschen.
+                {t("Not in the trash for {days} days yet, so they cannot be deleted: {photos}.", { days: trash.days, photos: inArea(later, area) })}
               </p>
             )}
           </div>
         );
       })}
       {asking && chosen && (
-        <Dialog title="Endgültig löschen?" onClose={() => setAsking(null)}>
+        <Dialog title={t("Delete for good?")} onClose={() => setAsking(null)}>
           <p>
-            Der nächste Lauf löscht {count(chosen.photos, "Bild", "Bilder")} ({fileSize(chosen.size)}) im
-            Bereich {asking.name} vom Datenspeicher.{" "}
-            <b>Das lässt sich nicht rückgängig machen, nur aus einem Backup zurückholen.</b>
+            {t("The next run deletes {photos} ({size}) in the area {area} from the storage.", { photos: count(chosen.photos, t("photo"), t("photos")), size: fileSize(chosen.size), area: asking.name })}{" "}
+            <b>{t("This cannot be undone, only restored from a backup.")}</b>
           </p>
           <p>{lastText(chosen.photos, chosen.last)}</p>
-          <p class="dim">Bis zum Lauf kannst du den Auftrag zurückziehen oder einzelne Bilder zurückholen.</p>
+          <p class="dim">{t("Until the run you can withdraw the request or restore single photos.")}</p>
           {problem && (
             <p role="alert" class="warning">
               {problem}
@@ -117,7 +118,7 @@ export function EmptyTrash({ areas, state, total }: Props) {
           )}
           <p class="choices">
             <button type="button" disabled={busy} onClick={() => setAsking(null)}>
-              Abbrechen
+              {t("Cancel")}
             </button>
             <button
               type="button"
@@ -127,7 +128,7 @@ export function EmptyTrash({ areas, state, total }: Props) {
                 void act(() => api.emptyTrash({ id: randomId(), area: asking.id, digest: chosen.digest }))
               }
             >
-              Endgültig löschen
+              {t("Delete for good")}
             </button>
           </p>
         </Dialog>

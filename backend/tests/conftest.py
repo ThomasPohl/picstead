@@ -27,7 +27,7 @@ class Library:
 
     @property
     def photos(self) -> Path:
-        return self.folder / "fotos"
+        return self.folder / "photos"
 
     def manifest(self) -> list[dict[str, Any]]:
         entries: list[dict[str, Any]] = json.loads(

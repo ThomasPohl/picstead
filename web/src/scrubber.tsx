@@ -2,6 +2,7 @@ import { useRef, useState } from "preact/hooks";
 import { UNDATED } from "./api";
 import { monthName } from "./format";
 import { type Layout, sectionAt } from "./layout";
+import { t } from "./i18n";
 
 const KNOB = 52;
 const YEAR_DISTANCE = 26;
@@ -51,7 +52,7 @@ export function Scrubber({ layout, top, screen, onJump }: Props) {
         class="knob"
         role="slider"
         tabIndex={0}
-        aria-label="Zu einem Monat springen"
+        aria-label={t("Jump to a month")}
         aria-orientation="vertical"
         aria-valuemin={0}
         aria-valuemax={100}

@@ -1,7 +1,7 @@
 [Unit]
-Description=Picstead: Lauf beginnen, wenn jemand in der App "Jetzt einlesen" wählt
+Description=Picstead: start a run when somebody chooses "Index now" in the app
 
-# Der Dienst darf selbst nichts starten. Er ändert nur diese Datei.
+# The service may not start anything itself. It only changes this file.
 [Path]
 PathChanged=/var/lib/picstead/settings/run-request
 Unit=picstead-run.service

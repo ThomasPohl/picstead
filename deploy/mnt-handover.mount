@@ -1,0 +1,12 @@
+# Example of the folder into which another computer puts finished results. Adapt it and store it
+# as /etc/systemd/system/mnt-handover.mount. The name of the file has to match the path.
+[Unit]
+Description=Picstead: results of another computer
+
+[Mount]
+What=//nas.example.org/handover
+Where=/mnt/handover
+Type=cifs
+# Read-only. An account that may only read on the storage is enough here.
+Options=ro,soft,echo_interval=10,nosuid,nodev,noexec,credentials=/etc/picstead/smb-credentials-handover,uid=picstead-run,gid=picstead,file_mode=0440,dir_mode=0550
+TimeoutSec=60

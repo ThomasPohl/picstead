@@ -3,7 +3,7 @@
 import { type Criteria, type Overview, type Photo, type SearchResult, api } from "./api";
 import { PACK_SIZE, type Source } from "./library";
 
-const PAGE = "#suche";
+const PAGE = "#search";
 const UNKNOWN = ["place", "guess", "date", "conflict"] as const;
 
 export const EMPTY: Criteria = { q: "", area: "", camera: "", media: "", unknown: "", box: "", first: "", last: "", album: "", tag: "", person: "", by: "" };

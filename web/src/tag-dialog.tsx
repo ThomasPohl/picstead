@@ -5,6 +5,7 @@ import { withStacks } from "./date-dialog";
 import type { Edits } from "./edits";
 import { Dialog } from "./selection";
 import { tagsOf } from "./tags";
+import { t } from "./i18n";
 
 /** Adds or removes tags of photos and their stacks. Returns how to take that back. */
 export async function changeTags(
@@ -55,7 +56,7 @@ export function TagDialog({ busy, without, onAdd, onClose }: Props) {
     (tag) => !has.has(tag.toLowerCase()) && tag.toLowerCase().includes(start),
   );
   return createPortal(
-    <Dialog title="Schlagwort vergeben" onClose={onClose}>
+    <Dialog title={t("Add tag")} onClose={onClose}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -63,18 +64,18 @@ export function TagDialog({ busy, without, onAdd, onClose }: Props) {
         }}
       >
         <label>
-          Schlagwort
+          {t("Tag")}
           <input
             autocomplete="off"
             enterkeyhint="done"
             maxLength={200}
-            placeholder="z. B. Garten"
+            placeholder={t("e.g. garden")}
             value={text}
             onInput={(event) => setText(event.currentTarget.value)}
           />
         </label>
         <button type="submit" class="primary" disabled={busy || !wanted.length}>
-          Hinzufügen
+          {t("Add")}
         </button>
       </form>
       {others.length > 0 && (

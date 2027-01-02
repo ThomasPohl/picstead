@@ -22,8 +22,9 @@ import { Dialog } from "./selection";
 import { stackAddress } from "./stack-page";
 import { useTiles } from "./tiles-hook";
 import { PageHeader } from "./page-header";
+import { LOCALE, t } from "./i18n";
 
-export const METERS = "#zaehler";
+export const METERS = "#meters";
 const FIRST = 6;
 /** Opening a photo and coming back should not start at the top again. */
 let position = 0;
@@ -38,8 +39,8 @@ export function useMeterChange() {
       const undo = await edits.changeMeter(photo[0], entry);
       notify({
         text: entry
-          ? `${seriesName(entry)}: ${amount(entry.value, entry.kind)} gespeichert.`
-          : "Das Bild zählt nicht mehr als Zähler.",
+          ? t("{entry}: {amount} saved.", { entry: seriesName(entry), amount: amount(entry.value, entry.kind) })
+          : t("The photo does not count as a meter any more."),
         undo: () => void undo().then(refresh, failed),
       });
       refresh();
@@ -110,7 +111,7 @@ export function MetersPage({ state, onChanged, onError }: Props) {
 
   return (
     <main class="photos meters" aria-busy={state !== undefined && !found && !problem}>
-      <PageHeader title="Zähler" back={["#sammlungen", "Sammlungen"]} />
+      <PageHeader title={t("Meters")} back={["#collections", t("Collections")]} />
       {problem && (
         <p role="status" class="warning">
           {problem}
@@ -119,27 +120,27 @@ export function MetersPage({ state, onChanged, onError }: Props) {
       {found && !series.length && !unread.length && (
         <p class="dim">
           {found.enabled
-            ? "Noch keine Bilder von Zählern. Der nächtliche Lauf erkennt sie und liest sie ab."
-            : "Noch keine Zählerstände. Der nächtliche Lauf liest sie ab, sobald [meters] in der Konfiguration eingeschaltet ist."}
+            ? t("No photos of meters yet. The nightly run recognizes and reads them.")
+            : t("No meter readings yet. The nightly run reads them as soon as [meters] is switched on in the configuration.")}
         </p>
       )}
       {unread.length > 0 && (
         <section>
-          <h2>Noch zu klären</h2>
-          <p class="dim">Hier fehlt noch eine Angabe. Danach zählen diese Bilder im Verlauf mit.</p>
+          <h2>{t("To be clarified")}</h2>
+          <p class="dim">{t("A detail is still missing here. After that, these photos count in the history.")}</p>
           <Readings
             readings={unread}
             tiles={tiles}
             describe={({ photo, kind, value, register, sure }) => [
-              kind ? seriesName({ kind, register }) : "Art unbekannt",
-              kind && value ? `${sure ? "" : "Vielleicht "}${amount(value, kind)}` : "",
+              kind ? seriesName({ kind, register }) : t("Kind unknown"),
+              kind && value ? `${sure ? "" : t("Maybe ")}${amount(value, kind)}` : "",
               photo[1] === UNDATED
-                ? "Das Datum fehlt. Im Bild unter „Alle Angaben“ lässt es sich festlegen."
+                ? t("The date is missing. It can be set in the photo under “All details”.")
                 : value && kind === "power"
-                  ? "Bitte das Zählwerk bestätigen."
+                  ? t("Please confirm the register.")
                   : "",
             ]}
-            action="Eintragen"
+            action={t("Enter")}
             onEdit={setEditing}
           />
         </section>
@@ -160,12 +161,12 @@ export function MetersPage({ state, onChanged, onError }: Props) {
               checked={found.hidden}
               onChange={(event) => void hide(event.currentTarget.checked)}
             />
-            Bilder mit Zählerstand in meiner Zeitachse ausblenden
+            {t("Hide photos with a meter reading in my timeline")}
           </label>
           {series.length > 0 && (
             <p>
               <button type="button" onClick={() => save(table(series))}>
-                Als Tabelle herunterladen
+                {t("Download as a table")}
               </button>
             </p>
           )}
@@ -189,7 +190,7 @@ export function MetersPage({ state, onChanged, onError }: Props) {
 function save(text: string) {
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
-  link.download = `Zählerstände ${localDate()}.csv`;
+  link.download = t("Meter readings {date}.csv", { date: localDate() });
   link.click();
   // Safari still needs the address for a moment.
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
@@ -211,7 +212,7 @@ function Series({ series, tiles, onEdit }: SeriesProps) {
   return (
     <section>
       <h2>{seriesName(series)}</h2>
-      {meter && <p class="dim">Zähler {meter}</p>}
+      {meter && <p class="dim">{t("Meter")} {meter}</p>}
       {latest && (
         <p class="latest">
           <b>{amount(latest.value, kind)}</b>
@@ -226,21 +227,21 @@ function Series({ series, tiles, onEdit }: SeriesProps) {
           const use = byPhoto.get(reading.photo[0]);
           return [
             amount(reading.value, kind),
-            use ? `+${amount(use.amount, kind, decimals(reading.value))}, ${rate(use.perDay, kind)} pro Tag` : "",
+            use ? t("+{amount}, {perDay} per day", { amount: amount(use.amount, kind, decimals(reading.value)), perDay: rate(use.perDay, kind) }) : "",
             !reading.fits
-              ? "Passt nicht zu den anderen Ständen. Bitte prüfen."
+              ? t("Does not fit the other readings. Please check.")
               : !reading.sure
-                ? "Nicht sicher gelesen. Bitte prüfen."
+                ? t("Not read with certainty. Please check.")
                 : "",
           ];
         }}
-        action="Ändern"
+        action={t("Change")}
         onEdit={onEdit}
       />
       {!all && readings.length > FIRST && (
         <p>
           <button type="button" onClick={() => setAll(true)}>
-            Alle {readings.length} Stände zeigen
+            {t("Show all {count} readings", { count: readings.length })}
           </button>
         </p>
       )}
@@ -272,7 +273,7 @@ function Readings<T extends PhotoReading>({ readings, tiles, describe, action, o
           <li key={id}>
             <a
               href={stackAddress(id)}
-              aria-label={`Bild vom ${takenAt(taken)} zeigen`}
+              aria-label={t("Show photo of {taken}", { taken: takenAt(taken) })}
               onClick={() => {
                 position = window.scrollY;
               }}
@@ -336,9 +337,9 @@ function Chart({ uses, kind, name }: { uses: Use[]; kind: MeterKind; name: strin
       <figcaption aria-live="polite">
         {shown && (
           <>
-            <b>{rate(shown.perDay, kind)} pro Tag</b>
+            <b>{rate(shown.perDay, kind)} {t("per day")}</b>
             <small class="dim">
-              {day(shown.from)} bis {day(shown.to)}
+              {day(shown.from)} {t("to")} {day(shown.to)}
             </small>
           </>
         )}
@@ -349,7 +350,7 @@ function Chart({ uses, kind, name }: { uses: Use[]; kind: MeterKind; name: strin
         preserveAspectRatio="none"
         role="img"
         tabIndex={0}
-        aria-label={`${name}: Verbrauch pro Tag, höchstens ${rate(most, kind)}. Mit den Pfeiltasten durch die Zeiträume.`}
+        aria-label={t("{name}: consumption per day, at most {most}. Use the arrow keys to move through the periods.", { name, most: rate(most, kind) })}
         onPointerDown={choose}
         onPointerMove={choose}
         onPointerLeave={(event) => event.pointerType === "mouse" && setChosen(null)}
@@ -379,7 +380,7 @@ function Chart({ uses, kind, name }: { uses: Use[]; kind: MeterKind; name: strin
 }
 
 function day(time: number): string {
-  return new Date(time).toLocaleDateString("de-DE", { dateStyle: "medium" });
+  return new Date(time).toLocaleDateString(LOCALE, { dateStyle: "medium" });
 }
 
 interface DialogProps {
@@ -412,11 +413,11 @@ export function MeterDialog({ photo, reading, known, onEntry, onClose }: DialogP
   }
 
   return createPortal(
-    <Dialog title="Zählerstand" onClose={onClose}>
+    <Dialog title={t("Meter reading")} onClose={onClose}>
       <a class="shown" href={previewUrl(photo)} target="_blank" rel="noreferrer">
         <img
           src={previewUrl(photo)}
-          alt="Bild des Zählers, öffnet sich groß"
+          alt={t("Photo of the meter, opens large")}
           style={{ transform: `rotate(${edits.get(photo[0]).rotation}deg)` }}
         />
       </a>
@@ -433,9 +434,9 @@ export function MeterDialog({ photo, reading, known, onEntry, onClose }: DialogP
         }}
       >
         <label>
-          Art
+          {t("Kind")}
           <select value={kind} onChange={(event) => setKind(event.currentTarget.value as MeterKind | "")}>
-            <option value="">Bitte wählen</option>
+            <option value="">{t("Please choose")}</option>
             {Object.entries(KINDS).map(([name, text]) => (
               <option key={name} value={name}>
                 {text}
@@ -445,9 +446,9 @@ export function MeterDialog({ photo, reading, known, onEntry, onClose }: DialogP
         </label>
         {kind === "power" && (
           <label>
-            Zählwerk
+            {t("Register")}
             <select value={register} onChange={(event) => setRegister(event.currentTarget.value)}>
-              <option value="">Nur eines</option>
+              <option value="">{t("Only one")}</option>
               {Object.entries(REGISTERS).map(([code, text]) => (
                 <option key={code} value={code}>
                   {text} ({code})
@@ -457,7 +458,7 @@ export function MeterDialog({ photo, reading, known, onEntry, onClose }: DialogP
           </label>
         )}
         <label>
-          Stand{kind && ` in ${UNITS[kind]}`}
+          {t("Reading")}{kind && t(" in {unit}", { unit: UNITS[kind] })}
           <input
             inputMode="decimal"
             autocomplete="off"
@@ -468,11 +469,11 @@ export function MeterDialog({ photo, reading, known, onEntry, onClose }: DialogP
         </label>
         <p class="dim">
           {number && kind
-            ? `Gespeichert wird ${amount(number, kind)}.`
-            : "Die Nachkommastellen nach einem Komma, zum Beispiel 24315,80."}
+            ? t("{number} will be saved.", { number: amount(number, kind) })
+            : t("Decimals follow a point, for example 24315.80.")}
         </p>
         <label>
-          Zählernummer, falls bekannt
+          {t("Meter number, if known")}
           <input
             autocomplete="off"
             maxLength={30}
@@ -485,13 +486,13 @@ export function MeterDialog({ photo, reading, known, onEntry, onClose }: DialogP
           {meters.map((name) => name && <option key={name} value={name} />)}
         </datalist>
         <button type="submit" class="primary" disabled={busy || !kind || !number || !valid}>
-          Speichern
+          {t("Save")}
         </button>
       </form>
       {reading && (
         <p class="choices">
           <button type="button" disabled={busy} onClick={() => void save(null)}>
-            Das ist kein Zähler
+            {t("This is not a meter")}
           </button>
         </p>
       )}

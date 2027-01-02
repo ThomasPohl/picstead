@@ -295,13 +295,13 @@ def test_locked_areas(trial: TrashTrial) -> None:
 
 
 def test_only_members(trial: TrashTrial) -> None:
-    both = replace(trial.library.config, trash=frozenset({HERE, "privat-anna"}))
+    both = replace(trial.library.config, trash=frozenset({HERE, "private-anna"}))
     with open_app(both) as client:
         sign_in(client, "anna")
-        assert client.get("/api/trash").json()["open"].keys() == {HERE, "privat-anna"}
+        assert client.get("/api/trash").json()["open"].keys() == {HERE, "private-anna"}
         sign_in(client, "ben")
         assert client.get("/api/trash").json()["open"].keys() == {HERE}
-        body = {"id": "a" * 32, "area": "privat-anna", "digest": ""}
+        body = {"id": "a" * 32, "area": "private-anna", "digest": ""}
         assert client.post("/api/trash", json=body).status_code == 404
         assert client.delete("/api/trash/unknown").status_code == 404
 

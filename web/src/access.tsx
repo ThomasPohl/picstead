@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
 import { type Access, type AccessList, type Overview, ApiError, api } from "./api";
 import { count, dateTime } from "./format";
+import { t } from "./i18n";
 
 const TOOLS: Record<string, string> = {
-  overview: "Überblick",
-  search_photos: "Bilder gesucht",
-  get_photo: "Angaben zu einem Bild",
-  list_albums: "Alben aufgelistet",
+  overview: t("Overview"),
+  search_photos: t("Searched photos"),
+  get_photo: t("Details of a photo"),
+  list_albums: t("Listed albums"),
 };
 
 interface Props {
@@ -55,10 +56,9 @@ export function ProgramAccess({ areas, onError }: Props) {
   const names = new Map(areas.map(({ id, name }) => [id, name]));
   return (
     <section>
-      <h2>KI-Zugang</h2>
+      <h2>{t("AI access")}</h2>
       <p class="dim">
-        KI-Programme wie Claude können damit im Heimnetz Bilder suchen und Angaben wie Datum, Ort und
-        Album lesen. Diese Angaben gehen an den Anbieter des Programms, Bilder nicht.
+        {t("With this, AI programs such as Claude can search for photos in the home network and read details such as date, place and album. These details go to the provider of the program, photos do not.")}
       </p>
       <ul>
         {list.access.map((access) => (
@@ -67,23 +67,23 @@ export function ProgramAccess({ areas, onError }: Props) {
               <b>{access.name}</b>
               <small class="dim">
                 {access.areas.map((id) => names.get(id) ?? id).join(", ")}.{" "}
-                {access.lastUsed ? `Zuletzt benutzt: ${dateTime(access.lastUsed)}` : "Noch nicht benutzt"}
+                {access.lastUsed ? t("Last used: {date}", { date: dateTime(access.lastUsed) }) : t("Not used yet")}
               </small>
               {access.uses.length > 0 && (
                 <details>
-                  <summary>Letzte Abfragen</summary>
+                  <summary>{t("Latest queries")}</summary>
                   {access.uses.map((use, index) => (
                     <small key={index} class="dim">
                       {dateTime(use.at)}: {TOOLS[use.tool] ?? use.tool}
                       {asked(use.arguments)}
-                      {use.photos > 0 && `, ${count(use.photos, "Treffer", "Treffer")} gelesen`}
+                      {use.photos > 0 && t(", {photos} read", { photos: count(use.photos, t("result"), t("results")) })}
                     </small>
                   ))}
                 </details>
               )}
             </span>
             <button type="button" onClick={() => void end(access)}>
-              Widerrufen
+              {t("Revoke")}
             </button>
           </li>
         ))}
@@ -93,8 +93,8 @@ export function ProgramAccess({ areas, onError }: Props) {
       ) : (
         <form onSubmit={add}>
           <label>
-            Name des Programms
-            <input name="name" placeholder="z. B. Claude am PC" maxLength={100} autocomplete="off" required />
+            {t("Name of the program")}
+            <input name="name" placeholder={t("e.g. Claude on the PC")} maxLength={100} autocomplete="off" required />
           </label>
           {areas.map(({ id, name }) => (
             <label key={id} class="check">
@@ -113,7 +113,7 @@ export function ProgramAccess({ areas, onError }: Props) {
             </label>
           ))}
           <button type="submit" class="primary" disabled={busy || !selected.length}>
-            Zugang anlegen
+            {t("Create access")}
           </button>
         </form>
       )}
@@ -121,11 +121,11 @@ export function ProgramAccess({ areas, onError }: Props) {
   );
 }
 
-/** `{"query": "Zoo"}` becomes ` „Zoo“`. Long ones were cut and stay as they are. */
+/** `{"query": "Zoo"}` becomes ` “Zoo”`. Long ones were cut and stay as they are. */
 function asked(text: string): string {
   try {
     const values = Object.values(JSON.parse(text) as Record<string, unknown>);
-    return values.length ? ` „${values.join(", ")}“` : "";
+    return values.length ? ` ${t("“{text}”", { text: values.join(", ") })}` : "";
   } catch {
     return ` ${text}`;
   }
@@ -136,13 +136,13 @@ function NewToken({ address, token, onClose }: { address: string; token: string;
   return (
     <div role="status">
       <p>
-        <b>Der Schlüssel erscheint nur jetzt.</b> Er gilt wie ein Passwort.
+        <b>{t("The key appears only now.")}</b> {t("It is as good as a password.")}
       </p>
-      <Copied label="Schlüssel" text={token} />
-      <Copied label="Befehl für Claude Code" text={command} />
-      <p class="dim">Die Einrichtung für Claude Desktop steht in der Anleitung zu Picstead.</p>
+      <Copied label={t("Key")} text={token} />
+      <Copied label={t("Command for Claude Code")} text={command} />
+      <p class="dim">{t("The manual of Picstead describes the setup for Claude Desktop.")}</p>
       <button type="button" onClick={onClose}>
-        Fertig
+        {t("Done")}
       </button>
     </div>
   );
@@ -162,7 +162,7 @@ function Copied({ label, text }: { label: string; text: string }) {
           navigator.clipboard?.writeText(text).then(() => setDone(true), () => {});
         }}
       />
-      <small class="dim">{done ? "Kopiert" : "Zum Kopieren antippen"}</small>
+      <small class="dim">{done ? t("Copied") : t("Tap to copy")}</small>
     </label>
   );
 }

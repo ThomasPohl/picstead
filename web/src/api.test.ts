@@ -1,3 +1,4 @@
+import "./german";
 import { afterEach, expect, test, vi } from "vitest";
 import { ApiError, UNDATED, api } from "./api";
 import {

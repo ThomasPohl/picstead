@@ -1,3 +1,4 @@
+import "./german";
 import { expect, test } from "vitest";
 import { period, tripName } from "./trip-names";
 

@@ -2,6 +2,7 @@
 
 import { type Point, type View, levelOf, project } from "./map";
 import type { Size } from "./zoom";
+import { countryName, townName } from "./names";
 
 /** Name, longitude, latitude and the zoom level from which on it is shown */
 type Name = [name: string, longitude: number, latitude: number, level: number];
@@ -46,7 +47,7 @@ const LATER = 0.4;
 export function prepare({ lands, lakes, countries, cities }: MapData): World {
   const label = (isCity: boolean) => ([name, longitude, latitude, level]: Name) => ({
     ...project(longitude, latitude),
-    name,
+    name: isCity ? townName(name) : countryName(name),
     level: level + LATER,
     isCity,
   });

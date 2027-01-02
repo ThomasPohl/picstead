@@ -1,3 +1,4 @@
+import "./german";
 import { expect, test } from "vitest";
 import type { Photo } from "./api";
 import { exifDate, exportName, fileName, uniqueNames, withDate } from "./export";

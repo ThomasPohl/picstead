@@ -149,10 +149,10 @@ def travelled(library: Library) -> Library:
     every = [
         *everyday(),
         *journey(date(2027, 7, 1), "Hallstatt", "München", "Hallstatt"),
-        *(s for day in (1, 2) for s in shots(date(2027, 9, day), "Bergen", area="privat-anna")),
+        *(s for day in (1, 2) for s in shots(date(2027, 9, day), "Bergen", area="private-anna")),
     ]
     for shot in every:
-        area = "gemeinsam" if shot.area == "a" else shot.area
+        area = "shared" if shot.area == "a" else shot.area
         assert shot.point
         row = {
             **sample,
@@ -190,7 +190,7 @@ def suggestions(client: TestClient, today: str = "2028-01-01") -> list[dict[str,
 def test_suggestions(travelled: Library, client: TestClient) -> None:
     sign_in(client, "anna")
     private, shared = suggestions(client)
-    assert private["area"] == "privat-anna"
+    assert private["area"] == "private-anna"
     assert shared["stops"] == [["Hallstatt", "Österreich"], ["München", "Deutschland"]]
     assert (shared["first"], shared["last"]) == ("2027-07-01", "2027-07-03")
     assert len(suggestions(client, "2027-09-03")) == 1, "the last trip may not be complete yet"
@@ -199,7 +199,7 @@ def test_suggestions(travelled: Library, client: TestClient) -> None:
 
     # Ben does not learn about the private trip.
     sign_in(client, "ben")
-    assert [trip["area"] for trip in suggestions(client)] == ["gemeinsam"]
+    assert [trip["area"] for trip in suggestions(client)] == ["shared"]
     assert client.get(f"/api/trips/{private['id']}").status_code == 404
 
     # An album takes its place.

@@ -16,6 +16,7 @@ import { useNotify } from "./notify";
 import { PageHeader } from "./page-header";
 import { EMPTY, searchAddress } from "./search";
 import { useTiles } from "./tiles-hook";
+import { t } from "./i18n";
 
 interface Props {
   areas: Overview["areas"];
@@ -82,23 +83,22 @@ export function DateConflictsPage({ areas, state, onChanged, onError }: Props) {
   const changeRules = (rules: DateRule[], active: boolean) =>
     act(async () => {
       await setRules(rules, active);
-      const text = `${rules.map(ruleText).join(", ")}: ${active ? "gilt ab jetzt" : "gilt nicht mehr"}.`;
+      const text = `${rules.map(ruleText).join(", ")}: ${active ? t("applies from now on") : t("does not apply any more")}.`;
       return { text, undo: () => setRules(rules, !active) };
     });
 
   const decide = (group: DateConflict, source: TakenSource) =>
     act(async () => {
       const { changed, undo } = await edits.changeDates(group.photos, { source });
-      return { text: `Datum von ${count(changed, "Aufnahme", "Aufnahmen")} festgelegt.`, undo };
+      return { text: t("Date of {changed} set.", { changed: count(changed, t("item"), t("items")) }), undo };
     });
 
   const areaName = (id: string) => areas.find((area) => area.id === id)?.name ?? "";
   return (
     <main class="tasks" aria-busy={!found && !problem && state !== undefined}>
-      <PageHeader title="Widersprüchliches Datum" back={["#aufgaben", "Aufgaben"]} />
+      <PageHeader title={t("Conflicting date")} back={["#tasks", t("Tasks")]} />
       <p class="dim">
-        Hier nennen Kamera, Dateiname oder Ordner sehr verschiedene Tage. Wähle, was stimmt. Die Dateien
-        selbst bleiben unverändert.
+        {t("Here, camera, file name or folder state very different days. Choose what is right. The files themselves remain unchanged.")}
       </p>
       {problem && (
         <p role="alert" class="warning">
@@ -108,13 +108,13 @@ export function DateConflictsPage({ areas, state, onChanged, onError }: Props) {
       {found && (
         <p role="status">
           {found.total
-            ? `${count(found.total, "Aufnahme", "Aufnahmen")} in ${count(found.groups.length + found.more, "Gruppe", "Gruppen")}.`
-            : "Kein Datum ist widersprüchlich."}
+            ? t("{total} in {count}.", { total: count(found.total, t("item"), t("items")), count: count(found.groups.length + found.more, t("group"), t("groups")) })
+            : t("No date is in conflict.")}
         </p>
       )}
       {found && found.rules.length > 0 && (
         <section>
-          <h2>Regeln</h2>
+          <h2>{t("Rules")}</h2>
           <ul>
             {found.rules.map((rule) => (
               <li key={`${rule.area}/${rule.prefer}/${rule.over}`}>
@@ -125,10 +125,10 @@ export function DateConflictsPage({ areas, state, onChanged, onError }: Props) {
                 <button
                   type="button"
                   disabled={busy}
-                  aria-label={`Regel entfernen: ${ruleText(rule)}`}
+                  aria-label={t("Remove rule: {rule}", { rule: ruleText(rule) })}
                   onClick={() => void changeRules([rule], false)}
                 >
-                  Entfernen
+                  {t("Remove")}
                 </button>
               </li>
             ))}
@@ -148,7 +148,7 @@ export function DateConflictsPage({ areas, state, onChanged, onError }: Props) {
         />
       ))}
       {found && found.more > 0 && (
-        <p class="dim">{count(found.more, "weitere Gruppe folgt", "weitere Gruppen folgen")} danach.</p>
+        <p class="dim">{count(found.more, t("more group follows"), t("more groups follow"))} {t("afterwards.")}</p>
       )}
     </main>
   );
@@ -170,10 +170,10 @@ function Group({ group, settles, area, tiles, busy, onDecide, onRules }: GroupPr
   const edits = useEdits();
   const [always, setAlways] = useState(false);
   const current = group.choices.find(({ source }) => source === group.source);
-  const details = [area, count(group.photos.length, "Aufnahme", "Aufnahmen"), group.camera];
+  const details = [area, count(group.photos.length, t("item"), t("items")), group.camera];
   return (
     <section class="task">
-      <h2>{group.folder || "Ohne Ordner"}</h2>
+      <h2>{group.folder || t("Without folder")}</h2>
       <p class="dim">{details.filter(Boolean).join(" · ")}</p>
       <div class="covers">
         {group.covers.map((photo) => (
@@ -188,7 +188,7 @@ function Group({ group, settles, area, tiles, busy, onDecide, onRules }: GroupPr
           </span>
         ))}
       </div>
-      <div class="dates" role="group" aria-label={`Richtiges Datum für ${group.folder || "diese Aufnahmen"}`}>
+      <div class="dates" role="group" aria-label={t("Right date for {value}", { value: group.folder || t("these items") })}>
         {group.choices.map((choice) => {
           const rules = rulesFor(group, choice.source);
           return (
@@ -200,12 +200,12 @@ function Group({ group, settles, area, tiles, busy, onDecide, onRules }: GroupPr
             >
               <b>{sourceName(choice.source)}</b>
               <span>{datesText(choice)}</span>
-              {choice.source === group.source && <small class="dim">Gilt im Moment</small>}
+              {choice.source === group.source && <small class="dim">{t("Applies at the moment")}</small>}
               {always && (
                 <small class="dim">
                   {rules.length
-                    ? `Klärt ${count(settles(choice.source), "Aufnahme", "Aufnahmen")}`
-                    : "Als Regel nicht möglich"}
+                    ? t("Settles {source}", { source: count(settles(choice.source), t("item"), t("items")) })
+                    : t("Not possible as a rule")}
                 </small>
               )}
             </button>
@@ -218,7 +218,7 @@ function Group({ group, settles, area, tiles, busy, onDecide, onRules }: GroupPr
           checked={always}
           onChange={(event) => setAlways(event.currentTarget.checked)}
         />
-        Als Regel, auch für alle anderen und künftigen Aufnahmen{area && ` in „${area}“`}
+        {t("As a rule, also for all other and future items")}{area && t(" in “{area}”", { area })}
       </label>
       {current && (
         <p>
@@ -232,7 +232,7 @@ function Group({ group, settles, area, tiles, busy, onDecide, onRules }: GroupPr
               last: current.last.slice(0, 10),
             })}
           >
-            Einzeln ansehen oder Uhrzeit verschieben
+            {t("View one by one or shift the time")}
           </a>
         </p>
       )}

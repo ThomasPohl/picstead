@@ -31,7 +31,7 @@ def rule(
     prefer: str,
     over: str,
     active: bool = True,
-    area: str = "gemeinsam",
+    area: str = "shared",
     id: str = "",
 ) -> int:
     body = {"area": area, "prefer": prefer, "over": over, "active": active}
@@ -49,7 +49,7 @@ def conflicts(client: TestClient) -> dict[str, Any]:
 
 
 def test_groups_and_rules(client: TestClient, library: Library) -> None:
-    garden = library.photos / "gemeinsam" / "20100814_Garten"
+    garden = library.photos / "shared" / "20100814_Garten"
     photo(garden / "a.jpg", "2004:01:01 00:00:00", 1)
     photo(garden / "b.jpg", "2004:01:02 00:00:00", 2)
     photo(garden / "20100815_c.jpg", "2004:01:03 00:00:00", 3)
@@ -60,7 +60,7 @@ def test_groups_and_rules(client: TestClient, library: Library) -> None:
     found = conflicts(client)
     assert found["total"] == client.get("/api/cleanup").json()["dates"] == 3
     first, second = found["groups"]
-    assert (first["area"], first["folder"]) == ("gemeinsam", "20100814_Garten")
+    assert (first["area"], first["folder"]) == ("shared", "20100814_Garten")
     assert (first["camera"], first["source"], first["against"]) == ("Kamera", "exif", ["folder"])
     assert first["choices"] == [
         {"source": "exif", "first": "2004-01-01T00:00:00", "last": "2004-01-02T00:00:00"},
@@ -76,7 +76,7 @@ def test_groups_and_rules(client: TestClient, library: Library) -> None:
     # The photo without a contradiction keeps its time.
     assert dates(client) == ["2010-08-14"] * 3 + ["2010-08-14T10:00:00"]
     assert conflicts(client)["total"] == 0
-    assert conflicts(client)["rules"] == [{"area": "gemeinsam", "prefer": "folder", "over": "exif"}]
+    assert conflicts(client)["rules"] == [{"area": "shared", "prefer": "folder", "over": "exif"}]
     info = client.get(f"/api/photos/{first['photos'][0]}/info").json()
     assert info["takenSource"] == "folder"
 
@@ -99,7 +99,7 @@ def test_groups_and_rules(client: TestClient, library: Library) -> None:
 
 
 def test_the_camera_may_be_right(client: TestClient, library: Library) -> None:
-    folder = library.photos / "gemeinsam" / "20100814_Garten"
+    folder = library.photos / "shared" / "20100814_Garten"
     photo(folder / "20100815.jpg", "2004:01:01 00:00:00", 1)
     run(library.config)
     sign_in(client, "ben")
@@ -118,11 +118,11 @@ def test_the_camera_may_be_right(client: TestClient, library: Library) -> None:
 def test_rules_belong_to_an_area(client: TestClient, library: Library) -> None:
     sign_in(client, "anna")
     areas = {area["id"] for area in client.get("/api/overview").json()["areas"]}
-    [private] = areas - {"gemeinsam"}
+    [private] = areas - {"shared"}
     home = next(area.path for area in library.config.areas if area.id == private)
     photo(home / "20100814_Garten" / "a.jpg", "2004:01:01 00:00:00", 1)
     run(library.config)
-    assert rule(client, "folder", "exif", area="gemeinsam") == 204
+    assert rule(client, "folder", "exif", area="shared") == 204
     assert conflicts(client)["total"] == 1
 
     sign_in(client, "ben")
@@ -135,7 +135,7 @@ def test_rules_belong_to_an_area(client: TestClient, library: Library) -> None:
     sign_in(client, "anna")
     [group] = conflicts(client)["groups"]
     # The names of folders stay in their area, even if a photo leaves it.
-    body = {"id": random.randbytes(16).hex(), "photos": group["photos"], "area": "gemeinsam"}
+    body = {"id": random.randbytes(16).hex(), "photos": group["photos"], "area": "shared"}
     assert client.post("/api/areas", json=body).status_code == 200
     # Now the rule of the other area counts.
     assert conflicts(client)["total"] == 0

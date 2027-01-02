@@ -5,6 +5,7 @@ import { useEdits } from "./edits-hook";
 import { localDate, yearsAgo } from "./format";
 import { PACK_SIZE, unpack } from "./library";
 import { EMPTY, searchAddress } from "./search";
+import { t } from "./i18n";
 
 export interface Memory {
   year: number;
@@ -106,8 +107,8 @@ export function Memories({ today, list, cards }: Loaded) {
   }, []);
 
   return (
-    <section ref={strip} class="memories" aria-label="Für dich">
-      <h2>Für dich</h2>
+    <section ref={strip} class="memories" aria-label={t("For you")}>
+      <h2>{t("For you")}</h2>
       <ul>
         {list.map(({ year, photo, url }) => (
           <li key={photo}>
@@ -120,7 +121,7 @@ export function Memories({ today, list, cards }: Loaded) {
               />
               <span>
                 {yearsAgo(Number(today.slice(0, 4)) - year)}
-                <small>An diesem Tag {year}</small>
+                <small>{t("On this day")} {year}</small>
               </span>
             </a>
           </li>
@@ -144,7 +145,7 @@ export function Memories({ today, list, cards }: Loaded) {
                 <small>
                   {card.first
                     ? yearsAgo(Number(today.slice(0, 4)) - Number(card.first.slice(0, 4)))
-                    : "Collage"}
+                    : t("Collage")}
                 </small>
               </span>
             </a>

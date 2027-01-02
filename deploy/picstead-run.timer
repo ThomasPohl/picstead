@@ -1,9 +1,9 @@
 [Unit]
-Description=Picstead: jede Nacht neue Bilder einlesen
+Description=Picstead: index new photos every night
 
 [Timer]
 OnCalendar=*-*-* 01:30:00
-# Ein verpasster Lauf wird nicht am Tag nachgeholt, sondern in der nächsten Nacht.
+# A missed run is not made up for during the day, but in the next night.
 Persistent=false
 
 [Install]
