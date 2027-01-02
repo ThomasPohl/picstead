@@ -451,5 +451,4 @@ The map needs no map service. Nobody outside learns where photos were taken or w
 
 ## What is still missing
 
-- Also take over descriptions when importing, and albums for photos that are there already
-- Move files between areas
+Planned features and known gaps are in [roadmap.md](roadmap.md).

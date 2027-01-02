@@ -70,7 +70,7 @@ npm run build && npm test
 
 For work on the web app, `npm run dev` starts a development server that passes requests on to the running service.
 
-Code, comments, addresses, commit messages, documentation, issues and pull requests are in English. The app speaks English and German, so each new text needs [both languages](docs/architecture.md#languages). Real photos, private folder names and addresses belong neither in tests nor in commits. [docs/architecture.md](docs/architecture.md) explains how the parts work together.
+Code, comments, addresses, commit messages, documentation, issues and pull requests are in English. The app speaks English and German, so each new text needs [both languages](docs/architecture.md#languages). Real photos, private folder names and addresses belong neither in tests nor in commits. [docs/architecture.md](docs/architecture.md) explains how the parts work together. [docs/roadmap.md](docs/roadmap.md) lists what is planned.
 
 ## License
 
