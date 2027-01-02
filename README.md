@@ -4,7 +4,7 @@ Picstead shows your own photo collection in the browser and on the phone without
 
 **State:** Early prototype. These things work:
 
-- timeline, large view, videos, Live Photos, a map of the world and the latest state without a connection
+- timeline, large view, slideshow, videos, Live Photos, a map of the world and the latest state without a connection
 - search by date, place, folder name, people and contents, with filters
 - favorites, tags, own descriptions, rotating, sharing and downloading
 - albums from folder names and by hand, suggested albums for detected trips, memories of earlier years and collages that change every day

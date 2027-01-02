@@ -965,6 +965,17 @@ export const de = {
   "Move files": "Dateien verschieben",
   "These photos already belong to {to} in the app. The next run also moves the files of {photos} there on the storage. In the folders of {area}, they are gone then. Favorites, albums and everything else made by hand are kept.":
     "Diese Fotos gehören in der App schon zu {to}. Der nächste Lauf verschiebt auch die Dateien auf dem Datenspeicher dorthin ({photos}). In den Ordnern von {area} sind sie dann weg. Favoriten, Alben und alles andere von Hand bleibt erhalten.",
+  "Slideshow": "Diashow",
+  "Slideshow from here": "Diashow ab hier",
+  "Order": "Reihenfolge",
+  "Oldest first": "Älteste zuerst",
+  "Newest first": "Neueste zuerst",
+  "Mixed": "Gemischt",
+  "Time for each photo": "Zeit je Bild",
+  "{seconds} seconds": "{seconds} Sekunden",
+  "Play videos with sound": "Videos mit Ton abspielen",
+  "Start": "Starten",
+  "Continue": "Fortsetzen",
   "Really sort into folders?": "Wirklich einsortieren?",
   "The next run moves {photos} in the area {area} into the folders shown, also on the storage. Favorites, albums and everything else made by hand are kept.":
     "Der nächste Lauf verschiebt {photos} im Bereich {area} in die gezeigten Ordner, auch auf dem Datenspeicher. Favoriten, Alben und alles andere von Hand bleibt erhalten.",

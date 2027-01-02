@@ -694,6 +694,36 @@ input[type="radio"] {
   padding: 8px 12px max(8px, env(safe-area-inset-bottom));
 }
 
+.stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.stage img,
+.stage video {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  max-width: none;
+  object-fit: contain;
+  transition: opacity 1s;
+}
+
+.stage .gone {
+  opacity: 0;
+}
+
+.slideshow.bare {
+  cursor: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage img {
+    transition: none;
+  }
+}
+
 /* The controls of the video are there. */
 .playing .tools {
   display: none;
@@ -973,8 +1003,11 @@ main.map > header {
   font-weight: 400;
 }
 
-.zoom .select {
+.zoom .play {
   margin-left: auto;
+}
+
+.zoom .select {
   /* Next to the scrubber */
   margin-right: 28px;
 }
