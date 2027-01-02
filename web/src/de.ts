@@ -173,6 +173,7 @@ export const de = {
   "Imports photos from an export": "Übernimmt Bilder aus einem Export",
   "Checks an export": "Prüft einen Export",
   "Reads files": "Liest Dateien ein",
+  "Writes entries next to the photos": "Schreibt Eingaben zu den Fotos",
   "Assigns places and dates": "Ordnet Orte und Daten zu",
   "Compares similar photos": "Vergleicht ähnliche Bilder",
   "Checks the sharpness": "Prüft die Schärfe",

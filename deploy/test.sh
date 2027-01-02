@@ -121,8 +121,6 @@ sudo systemctl daemon-reload
 picstead run
 [ "$(sorting | field '["requests"][0]["moved"]')" -gt 0 ] || fail "Nothing was sorted."
 [ "$(contents)" = "$before" ] || fail "Files have changed while sorting."
-sudo rm -r "$writable"
-sudo systemctl daemon-reload
 
 # Entries by hand reach the copy, even if the folder is only connected after the start.
 sudo mount -t tmpfs -o "uid=$(id -u picstead-service),mode=0700" tmpfs /mnt/entries
@@ -136,6 +134,28 @@ for _ in $(seq 90); do
 done
 [ -n "$copy" ] || fail "The entries were not copied."
 sudo umount /mnt/entries
+
+# Entries by hand lie next to the photos and can be read back.
+curl -sS --fail -b "$cookies" -H 'X-Picstead: 1' -H 'Content-Type: application/json' \
+	-d "{\"id\":\"$(printf '%032d' 8)\",\"photos\":[\"$photo\"],\"tag\":\"Deployed\",\"present\":true}" \
+	"$server/api/tags"
+printf '\n[entries]\nareas = ["shared"]\n' | sudo tee -a /etc/picstead/config.toml >/dev/null
+sudo systemctl restart picstead.service
+curl -sS --fail --retry 20 --retry-delay 1 --retry-all-errors "$server/api/health"
+for _ in $(seq 30); do
+	if sudo grep -q Deployed /var/lib/picstead/settings/entries.json 2>/dev/null; then break; fi
+	sleep 1
+done
+picstead run
+sudo grep -rq --include=.picstead.json Deployed /mnt/photos/shared ||
+	fail "The entries are not next to the photos."
+if picstead read-entries 2>/dev/null; then fail "Entries were read while the service is active."; fi
+sudo systemctl stop picstead.service
+case $(picstead read-entries) in *"for 0 photos"*) ;; *) fail "Known entries were read again." ;; esac
+sudo systemctl start picstead.service
+curl -sS --fail --retry 20 --retry-delay 1 --retry-all-errors "$server/api/health"
+sudo rm -r "$writable"
+sudo systemctl daemon-reload
 
 # The same limits as the run, but with a program that tries to exceed them.
 probe=/opt/picstead/probe.py

@@ -140,6 +140,10 @@ def _renumber(log: sqlite3.Connection, snapshot: sqlite3.Connection) -> tuple[in
         # If files came back from a backup, an old request must not delete them again.
         log.execute("UPDATE empty_change SET withdrawn = 1")
         log.execute("UPDATE import_change SET withdrawn = 1")
+        # The files next to the photos may know more than the copy. They stay until somebody has
+        # read them back.
+        log.execute("DELETE FROM origin")
+        log.execute("INSERT INTO origin (id, own) VALUES (lower(hex(randomblob(16))), 1)")
     return len(entries) - len(lost) + len(found), len(lost) - len(found)
 
 

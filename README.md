@@ -25,7 +25,7 @@ Picstead shows your own photo collection in the browser and on the phone without
 - reading electricity and gas meters
 - managing users, storage locations and runs in the app
 
-Picstead only reads the originals. It only moves files into folders by year and event if this is [allowed in the configuration](docs/raspberry-pi.md#sorting-photos-into-folders) and confirmed in the app. In the same way, a photo can only be deleted for good with a [permission of its own](docs/raspberry-pi.md#emptying-the-trash) and after at least 30 days in the trash. If you want, Picstead copies missing photos from an [export](docs/raspberry-pi.md#importing-photos-from-google-photos-and-icloud) of Google Photos or iCloud, and gives AI programs in the home network read access through [MCP](docs/raspberry-pi.md#connecting-ai-programs-mcp).
+Picstead only reads the originals. It only moves files into folders by year and event if this is [allowed in the configuration](docs/raspberry-pi.md#sorting-photos-into-folders) and confirmed in the app. In the same way, a photo can only be deleted for good with a [permission of its own](docs/raspberry-pi.md#emptying-the-trash) and after at least 30 days in the trash. If you want, Picstead writes what was entered by hand [next to the photos](docs/raspberry-pi.md#entries-next-to-the-photos), copies missing photos from an [export](docs/raspberry-pi.md#importing-photos-from-google-photos-and-icloud) of Google Photos or iCloud, and gives AI programs in the home network read access through [MCP](docs/raspberry-pi.md#connecting-ai-programs-mcp).
 
 ## Trying it out
 
@@ -64,6 +64,7 @@ The service can only be reached on its own device. For other devices in the home
 | `picstead assist` | Do the expensive steps in advance on a faster computer, see the [guide](docs/raspberry-pi.md#moving-expensive-steps-elsewhere) |
 | `picstead models` | Download the models for the search for people and contents and for meters, see the [guide](docs/raspberry-pi.md#finding-people-and-contents) |
 | `picstead user add NAME` | Create an account, likewise `list`, `password`, `remove` and `admin`, which allows managing Picstead in the app |
+| `picstead read-entries` | Read back entries that lie [next to the photos](docs/raspberry-pi.md#entries-next-to-the-photos) |
 | `picstead check-backup FOLDER` | Check whether files restored from the backup match the library, see the [guide](docs/raspberry-pi.md#trying-to-restore) |
 | `picstead compare FOLDER` | Show what an import of this folder would add, without changing anything, see the [guide](docs/raspberry-pi.md#checking-in-advance-what-an-import-would-add) |
 | `picstead testdata FOLDER` | Create artificial photos for tests |

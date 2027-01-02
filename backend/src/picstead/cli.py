@@ -1,5 +1,5 @@
-"""Command line: `picstead serve`, `run`, `assist`, `models`, `user`, `restore`, `compare`,
-`check-backup` and `testdata`."""
+"""Command line: `picstead serve`, `run`, `assist`, `models`, `user`, `restore`, `read-entries`,
+`compare`, `check-backup` and `testdata`."""
 
 import argparse
 import csv
@@ -46,6 +46,8 @@ def _parser() -> argparse.ArgumentParser:
     restore = commands.add_parser("restore", help="put a copy of the change log back in place")
     restore.add_argument("copy", type=Path, help="file such as changes-2027-08-14.db")
 
+    commands.add_parser("read-entries", help="read back the entries that lie next to the photos")
+
     compare = commands.add_parser(
         "compare", help="show what an import of a folder would bring, without changing anything"
     )
@@ -85,6 +87,8 @@ def main(arguments: list[str] | None = None) -> int:
                 return _user(options)
             case "restore":
                 return _restore(options)
+            case "read-entries":
+                return _read_entries(options)
             case "compare":
                 return _compare(options)
             case "check-backup":
@@ -138,7 +142,14 @@ def _assist(options: argparse.Namespace) -> int:
         return _fail(f"{config.helper.folder} is not available")
     try:
         # Photos may come and go here. Only the other device needs to be careful about that.
-        alone = replace(config, helper=None, sorting=frozenset(), trash=frozenset(), imports=None)
+        alone = replace(
+            config,
+            helper=None,
+            sorting=frozenset(),
+            trash=frozenset(),
+            imports=None,
+            entries=frozenset(),
+        )
         run(alone, max_minutes=options.max_minutes, accept_missing=True)
         new = hand_over(config, again=options.again)
     except (RunError, OSError) as error:
@@ -216,6 +227,24 @@ def _restore(options: argparse.Namespace) -> int:
     print(f"Restored the entries of {photos} photos.")
     if unknown:
         print(f"{unknown} of them are not in the index. If they appear later, restore again.")
+    return 0
+
+
+def _read_entries(options: argparse.Namespace) -> int:
+    from picstead.service.read_entries import ReadError, read_entries
+
+    try:
+        report = read_entries(load_config(options.config))
+    except ReadError as error:
+        return _fail(error)
+    print(f"Read new entries for {len(report.photos)} photos.")
+    for file in report.damaged:
+        print(f"Not readable, left out: {file}", file=sys.stderr)
+    if report.waiting:
+        print(
+            f"{report.waiting} photos with entries are not in the index yet."
+            " Execute this again after the next complete run."
+        )
     return 0
 
 

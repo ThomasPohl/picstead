@@ -495,6 +495,15 @@ MIGRATIONS = (
         areas TEXT NOT NULL
     )
     """,
+    """
+    -- Marks the files next to the photos that come from this log, see nightly/entries.py.
+    -- Others are those that were read back, so the run may replace them.
+    CREATE TABLE origin (
+        id TEXT PRIMARY KEY,
+        own INTEGER NOT NULL
+    ) WITHOUT ROWID;
+    INSERT INTO origin (id, own) VALUES (lower(hex(randomblob(16))), 1)
+    """,
 )
 
 
@@ -676,6 +685,12 @@ LOGS = (
     "empty_change",
     "import_change",
 )
+
+
+def origins(connection: sqlite3.Connection, schema: str = "main") -> list[str]:
+    """The first one is the own one."""
+    rows = connection.execute(f"SELECT id FROM {schema}.origin ORDER BY own DESC, id")  # noqa: S608
+    return [row["id"] for row in rows]
 
 
 def entries(connection: sqlite3.Connection, schema: str = "main") -> int:
