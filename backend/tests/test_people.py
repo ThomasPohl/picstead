@@ -162,7 +162,9 @@ def test_all_faces_of_a_person(album: Library) -> None:
         assert len(faces_of("Eins")) == 6
         photo = wrong.split("-")[0]
         body = {"id": random.randbytes(16).hex(), "photo": photo, "field": "trash", "value": 1}
-        assert client.post("/api/changes", json=body).status_code == 204
+        # Whether the photo counts as a version of another one depends on the folder of the test.
+        answer = client.post("/api/changes", json={**body, "last_copy": True})
+        assert answer.status_code == 204
         assert wrong not in faces_of("Eins")
         assert faces_of("Niemand") == []
 
