@@ -104,6 +104,14 @@ enabled = false
 contact = "mailto:you@example.org"
 outbox = "/var/lib/picstead/outbox"
 
+# Links to single albums for people without an account. They need a program of their own, which only
+# reads "folder". "address" is where guests reach it, see docs/raspberry-pi.md before switching it on.
+[sharing]
+enabled = false
+address = "https://photos.example.org"
+folder = "/var/lib/picstead/shared"
+port = 8421
+
 # Access for AI programs such as Claude (MCP). They only read details of the photos, and each
 # person creates their own access on the page "Account". Only devices in the home network get in.
 [mcp]

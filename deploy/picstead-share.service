@@ -1,0 +1,49 @@
+[Unit]
+Description=Picstead: shared albums for guests
+After=network.target picstead.service
+
+[Service]
+# A user of its own, because this is the only part that may be reachable from the internet
+User=picstead-share
+Group=picstead-share
+UMask=0077
+Environment=PICSTEAD_CONFIG=/etc/picstead/config.toml
+ExecStart=/opt/picstead/venv/bin/picstead share
+Restart=on-failure
+RestartSec=5
+MemoryMax=256M
+TasksMax=64
+
+# Of all data, it only sees the copies of shared previews, and it cannot change them.
+TemporaryFileSystem=/var/lib/picstead:ro
+BindReadOnlyPaths=/var/lib/picstead/shared
+InaccessiblePaths=-/mnt -/media -/srv
+ProtectSystem=strict
+# Talks only to the proxy on this device
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+CapabilityBoundingSet=
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+NoNewPrivileges=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHome=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+
+[Install]
+WantedBy=multi-user.target
