@@ -1,7 +1,7 @@
 """The nightly run: read new files, keep photo numbers stable, publish a snapshot.
 
-Only moving.py, emptying.py and importing.py change anything where the originals are, and only
-where somebody allowed it.
+Only moving.py, emptying.py, importing.py and entries.py change anything where the originals
+are, and only where somebody allowed it.
 """
 
 import json
@@ -26,6 +26,7 @@ from picstead.nightly import (
     contents,
     dates,
     emptying,
+    entries,
     faces,
     import_check,
     importing,
@@ -143,12 +144,13 @@ def _run(
     state = "ok"
     report: dict[str, dict[str, int | str]] = {}
     handed = Handover(config)
+    folders: dict[str, set[str]] = {}
     with ImageWorker(config.image_timeout_seconds) as worker:
         for area in config.areas:
             counts: Counter[str] = Counter()
             started = time.monotonic()
             try:
-                _index_area(
+                folders[area.id] = _index_area(
                     connection,
                     config,
                     area,
@@ -196,6 +198,7 @@ def _run(
         needed = {row["sha256"] for row in connection.execute("SELECT sha256 FROM file")}
         removed = previews.remove_except(needed)
         log.info("Removed %s previews of deleted photos", removed)
+    entries.write_all(connection, config, folders)
     # After publishing, because this may take long and new photos should not wait for it.
     with ImageWorker(config.image_timeout_seconds) as worker:
         metadata.read_all(connection, config, worker, handed, deadline)
@@ -243,7 +246,8 @@ def _index_area(
     counts: Counter[str],
     deadline: float | None,
     accept_missing: bool,
-) -> None:
+) -> set[str]:
+    """Returns all folders with files."""
     progress.step("list", area=area.id)
     listing = list_area(area.path)
     counts["others"] = listing.others.total()
@@ -283,6 +287,7 @@ def _index_area(
     _update_photos(
         connection, area, {item.path for item in listing.found}, undecided, counts, accept_missing
     )
+    return listing.folders
 
 
 def _read_file(

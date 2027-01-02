@@ -68,6 +68,7 @@ const STEPS: Record<string, string> = {
   "import-check": t("Checks an export"),
   read: t("Reads files"),
   sort: t("Assigns places and dates"),
+  entries: t("Writes entries next to the photos"),
   compare: t("Compares similar photos"),
   versions: t("Compares similar photos"),
   sharpness: t("Checks the sharpness"),

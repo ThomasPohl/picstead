@@ -7,6 +7,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from picstead.run_status import ENTRIES_FILE
+
 IMAGES = frozenset({".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic", ".heif", ".dng"})
 VIDEOS = frozenset(
     {".mp4", ".mov", ".m4v", ".avi", ".mpg", ".mpeg", ".mts", ".m2ts", ".wmv", ".3gp", ".mkv"}
@@ -30,6 +32,8 @@ class Listing:
     others: Counter[str] = field(default_factory=Counter)
     # Paths that exist but cannot be stored, for example with broken encoding.
     unusable: int = 0
+    # Those with any file, relative to the area
+    folders: set[str] = field(default_factory=set)
 
 
 def list_area(root: Path) -> Listing:
@@ -40,6 +44,9 @@ def list_area(root: Path) -> Listing:
     listing = Listing()
     for entry in _walk(root):
         path = Path(entry.path).relative_to(root).as_posix()
+        listing.folders.add(Path(path).parent.as_posix())
+        if entry.name == ENTRIES_FILE:
+            continue  # our own, see entries.py
         extension = Path(entry.name).suffix.lower()
         media = "image" if extension in IMAGES else "video" if extension in VIDEOS else None
         if media is None or entry.name.startswith("."):

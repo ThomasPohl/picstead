@@ -4,8 +4,8 @@ set -eu
 options=/run/picstead-run.env
 
 case "${1:-}" in
-user | restore)
-	if [ "$1" = restore ] && systemctl is-active --quiet picstead.service; then
+user | restore | read-entries)
+	if [ "$1" != user ] && systemctl is-active --quiet picstead.service; then
 		echo "Stop the service first: sudo systemctl stop picstead" >&2
 		exit 1
 	fi
@@ -40,6 +40,7 @@ run)
 *)
 	echo "Usage: picstead user list|add|password|remove|admin [NAME]" >&2
 	echo "       picstead restore FILE" >&2
+	echo "       picstead read-entries" >&2
 	echo "       picstead models" >&2
 	echo "       picstead compare FOLDER [--csv]" >&2
 	echo "       picstead check-backup FOLDER [--all]" >&2

@@ -82,6 +82,12 @@ minutes = 30
 # [trash]
 # areas = ["test"]
 
+# In these areas, the run may write a small file named .picstead.json into each folder with photos.
+# It contains what was entered by hand for these photos, such as people, places and albums. Whoever
+# can open the folder can read it. By default nowhere, see docs/raspberry-pi.md.
+# [entries]
+# areas = ["test"]
+
 # Into these areas, the run may copy photos from Google Photos or iCloud, but only what somebody
 # has confirmed in the app under "Import". By default nowhere. "folder" contains a folder for each
 # area, named by its id, and in there each export in a folder of its own, see docs/raspberry-pi.md.
