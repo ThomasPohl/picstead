@@ -65,6 +65,7 @@ from picstead.service.admin import clean_name
 from picstead.service.backup import BackupWatch
 from picstead.service.entries import EntriesExport
 from picstead.service.log_copy import LogCopy
+from picstead.service.meter_export import MeterExport
 from picstead.service.throttle import Throttle
 
 COOKIE = "picstead_session"
@@ -536,6 +537,7 @@ def create_app(config: Config) -> FastAPI:
         if config.notifications
         else None
     )
+    meter_export = MeterExport(config, config.mqtt) if config.mqtt else None
     sharer = sharing.Sharer(config, config.sharing, area_store) if config.sharing else None
 
     @asynccontextmanager
@@ -554,7 +556,11 @@ def create_app(config: Config) -> FastAPI:
             notifier.start()
         if sharer:
             sharer.start()
+        if meter_export:
+            meter_export.start()
         yield
+        if meter_export:
+            meter_export.stop()
         if sharer:
             sharer.stop()
         if notifier:

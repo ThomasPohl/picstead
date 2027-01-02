@@ -85,7 +85,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg
       - run: deploy/install.sh
       - run: deploy/test.sh
-      - run: journalctl --no-pager -u picstead -u picstead-run -u picstead-send -u picstead-share -u "mnt*.mount"
+      - run: journalctl --no-pager -u picstead -u picstead-run -u picstead-send -u picstead-share -u picstead-publish -u "mnt*.mount"
         if: failure()
 
   web:

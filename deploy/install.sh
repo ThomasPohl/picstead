@@ -56,7 +56,7 @@ id picstead-share >/dev/null 2>&1 || sudo useradd --system --gid picstead-share 
 sudo install -d -m 0755 /etc/picstead /opt/picstead /opt/picstead/web /var/lib/picstead \
 	/mnt/photos /mnt/entries /mnt/handover
 sudo install -d -m 0700 -o picstead-service -g picstead /var/lib/picstead/service \
-	/var/lib/picstead/outbox
+	/var/lib/picstead/outbox /var/lib/picstead/readings
 # New files in there belong to the group of the program for guests.
 sudo install -d -m 2750 -o picstead-service -g picstead-share /var/lib/picstead/shared
 sudo install -d -m 0750 -o picstead-run -g picstead /var/lib/picstead/library
@@ -78,7 +78,9 @@ sudo chmod -R u=rwX,go=rX /opt/picstead/web/dist
 sudo install -m 0755 deploy/picstead /usr/local/bin/picstead
 sudo install -m 0644 deploy/picstead.service deploy/picstead-run.service \
 	deploy/picstead-run.timer deploy/picstead-run.path deploy/picstead-send.service \
-	deploy/picstead-send.timer deploy/picstead-send.path deploy/picstead-share.service /etc/systemd/system/
+	deploy/picstead-send.timer deploy/picstead-send.path deploy/picstead-share.service \
+	deploy/picstead-publish.service deploy/picstead-publish.timer deploy/picstead-publish.path \
+	/etc/systemd/system/
 first=no
 if ! sudo test -e /etc/picstead/config.toml; then
 	first=yes

@@ -48,6 +48,24 @@ class Meters:
 
 
 @dataclass(frozen=True)
+class Mqtt:
+    """Passes meter readings on to home automation, see publish.py"""
+
+    host: str
+    port: int
+    tls: bool
+    user: str
+    # The configuration itself can be read by everybody on the device.
+    password_file: Path | None
+    # All topics begin like this.
+    topic: str
+    # Meters in photos of these areas
+    areas: frozenset[str]
+    # The service leaves the readings here, and `picstead publish` may reach the broker.
+    folder: Path
+
+
+@dataclass(frozen=True)
 class Faces:
     """Search for people. Without a recognizer of its own, the standard model is used."""
 
@@ -175,6 +193,7 @@ class Config:
     entries: frozenset[str] = frozenset()
     notifications: Notifications | None = None
     sharing: Sharing | None = None
+    mqtt: Mqtt | None = None
 
     def own_folders(self) -> list[Path]:
         folders = [self.library_dir, self.service_dir, self.log_copy_dir, self.settings_dir]
@@ -186,6 +205,8 @@ class Config:
             folders.append(self.sharing.folder)
         if self.notifications:
             folders.append(self.notifications.outbox)
+        if self.mqtt:
+            folders.append(self.mqtt.folder)
         return [folder for folder in folders if folder]
 
 
@@ -245,6 +266,7 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
     entries = _Table("entries", root.take("entries", dict, {}))
     notifications = _Table("notifications", root.take("notifications", dict, {}))
     sharing = _Table("sharing", root.take("sharing", dict, {}))
+    mqtt = _Table("mqtt", root.take("mqtt", dict, {}))
     area_tables = root.take("areas", list, [])
     root.done()
 
@@ -283,10 +305,11 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
         entries=_parse_open(entries),
         notifications=_parse_notifications(notifications, path),
         sharing=_parse_sharing(sharing, path),
+        mqtt=_parse_mqtt(mqtt, path),
         areas=tuple(_parse_area(_Table("areas", item), path) for item in area_tables),
     )
     own = (storage, server, run, faces, contents, meters, mcp, helper, backup)
-    for table in (*own, sorting, trash, imports, entries, notifications, sharing):
+    for table in (*own, sorting, trash, imports, entries, notifications, sharing, mqtt):
         table.done()
     _check(config)
     return config
@@ -399,6 +422,32 @@ def _parse_sharing(table: _Table, path: Any) -> Sharing | None:
     return Sharing(address, path(folder), port)
 
 
+def _parse_mqtt(table: _Table, path: Any) -> Mqtt | None:
+    enabled = table.take("enabled", bool, False)
+    password_file = table.take("password_file", str, "")
+    folder = table.take("folder", str, "")
+    areas = table.take("areas", list, [])
+    settings = Mqtt(
+        host=table.take("host", str, ""),
+        port=table.take("port", int, 1883),
+        tls=table.take("tls", bool, False),
+        user=table.take("user", str, ""),
+        password_file=path(password_file) if password_file else None,
+        topic=table.take("topic", str, "picstead/meters").strip("/"),
+        areas=frozenset(areas),
+        folder=path(folder),
+    )
+    if not enabled:
+        return None
+    if not settings.host or not folder:
+        raise ConfigError("mqtt needs host and folder")
+    if not areas or not all(isinstance(area, str) for area in areas):
+        raise ConfigError("mqtt.areas must be a list of area ids")
+    if not re.fullmatch(r"[^#+\s/]+(/[^#+\s/]+)*", settings.topic):
+        raise ConfigError('mqtt.topic must be like "picstead/meters"')
+    return settings
+
+
 def _parse_area(table: _Table, path: Any) -> Area:
     members = table.take("members", list)
     if not all(isinstance(member, str) for member in members):
@@ -438,6 +487,10 @@ def _check(config: Config) -> None:
         folders.append(("sharing.folder", config.sharing.folder.resolve()))
     if config.notifications:
         folders.append(("notifications.outbox", config.notifications.outbox.resolve()))
+    if config.mqtt:
+        folders.append(("mqtt.folder", config.mqtt.folder.resolve()))
+    if config.mqtt and not config.meters:
+        raise ConfigError("mqtt.enabled needs meters.enabled")
     if config.meters and not config.contents:
         raise ConfigError("meters.enabled needs contents.enabled")
     if config.sorting and not config.settings_dir:

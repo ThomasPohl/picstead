@@ -1,5 +1,5 @@
 """Command line: `picstead serve`, `run`, `assist`, `models`, `user`, `restore`, `read-entries`,
-`send`, `share`, `compare`, `check-backup` and `testdata`."""
+`send`, `publish`, `share`, `compare`, `check-backup` and `testdata`."""
 
 import argparse
 import csv
@@ -50,6 +50,8 @@ def _parser() -> argparse.ArgumentParser:
 
     commands.add_parser("share", help="show shared albums to guests")
 
+    commands.add_parser("publish", help="pass meter readings on through MQTT")
+
     commands.add_parser("send", help="send waiting notifications to phones")
 
     compare = commands.add_parser(
@@ -95,6 +97,8 @@ def main(arguments: list[str] | None = None) -> int:
                 return _read_entries(options)
             case "share":
                 return _share(options)
+            case "publish":
+                return _publish(options)
             case "send":
                 return _send(options)
             case "compare":
@@ -271,6 +275,16 @@ def _share(options: argparse.Namespace) -> int:
     uvicorn.run(
         app, host=config.host, port=config.sharing.port, server_header=False, access_log=False
     )
+    return 0
+
+
+def _publish(options: argparse.Namespace) -> int:
+    from picstead.publish import publish_all
+
+    config = load_config(options.config)
+    if config.mqtt:
+        # What is left waits for the next call.
+        publish_all(config.mqtt)
     return 0
 
 
