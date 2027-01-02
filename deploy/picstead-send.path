@@ -1,0 +1,10 @@
+[Unit]
+Description=Picstead: send notifications as soon as the service has written them
+
+# The service has no access to the internet. It only changes this file.
+[Path]
+PathChanged=/var/lib/picstead/outbox/ready
+Unit=picstead-send.service
+
+[Install]
+WantedBy=multi-user.target

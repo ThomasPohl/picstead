@@ -32,6 +32,8 @@ export interface Overview {
   logCopy: { at: string | null; failed: boolean } | null;
   /** The latest backup of the photos. null if Picstead does not know how to find out. */
   backup: { at: string | null; late: boolean } | null;
+  /** Whether phones can get notifications */
+  notifications: boolean;
   /** No run has finished for days. */
   runLate: boolean;
   /**
@@ -41,6 +43,25 @@ export interface Overview {
   /** When this was loaded, if it comes from the device because the service cannot be reached */
   stored: string | null;
   run: { id: string; finished_at: string; state: "ok" | "partial" | "failed" } | null;
+}
+
+export type NotificationKind = "run" | "backup" | "memories";
+
+/** For this device */
+export interface Notifications {
+  /** The browser only accepts notifications that are signed with it. */
+  key: string;
+  offered: NotificationKind[];
+  /** null if they are switched off */
+  kinds: NotificationKind[] | null;
+}
+
+export interface PushDevice {
+  address: string;
+  p256dh: string;
+  auth: string;
+  kinds: NotificationKind[];
+  language: string;
 }
 
 /** Month and time of photos without a known date. Comes after all others. */
@@ -817,6 +838,11 @@ export const api = {
   changeAccount: async (change: { meters: boolean }): Promise<void> => {
     await request("PUT", "account", { body: change });
   },
+  notifications: async (): Promise<Notifications> => (await request("GET", "notifications")).json(),
+  switchNotificationsOn: async (device: PushDevice): Promise<void> =>
+    void (await request("PUT", "notifications", { body: device })),
+  switchNotificationsOff: async (): Promise<void> => void (await request("DELETE", "notifications")),
+  testNotification: async (): Promise<void> => void (await request("POST", "notifications/test")),
   admin: async (): Promise<Admin> => (await request("GET", "admin")).json(),
   unlock: async (password: string): Promise<void> => {
     await request("POST", "admin/unlock", { body: { password } });

@@ -1,0 +1,9 @@
+[Unit]
+Description=Picstead: try again to send notifications that are still waiting
+
+[Timer]
+OnCalendar=*:0/15
+RandomizedDelaySec=60
+
+[Install]
+WantedBy=timers.target

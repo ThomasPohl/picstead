@@ -24,6 +24,7 @@ import { ImportPage } from "./import-page";
 import { IMPORT } from "./import-text";
 import { SORTING, SortingPage } from "./sorting-page";
 import { COLLECTIONS, Navigation, TASKS } from "./navigation";
+import { NotificationSettings } from "./notifications";
 import { Notices } from "./notify";
 import { ACCOUNT, AccountLink, PageHeader } from "./page-header";
 import { CAMERAS, CamerasPage } from "./cameras-page";
@@ -381,6 +382,7 @@ function Account({ overview, onRefresh, onError }: Pick<HomeProps, "overview" | 
           </label>
         </section>
       )}
+      {overview.notifications && <NotificationSettings />}
       <OwnPassword onError={onError} />
       <HiddenThemes onError={onError} />
       <ProgramAccess areas={overview.areas} onError={onError} />

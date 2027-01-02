@@ -298,6 +298,7 @@ def test_users_who_may_only_view(managed: Library, admin: TestClient) -> None:
         own = {
             *("/api/session", "/api/password", "/api/account", "/api/access"),
             *("/api/devices/{device_id}", "/api/access/{access_id}", "/api/highlights/hidden"),
+            *("/api/notifications", "/api/notifications/test"),
         }
         closed = [
             (method, route.path)

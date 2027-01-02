@@ -12,6 +12,8 @@ Picstead is licensed under Apache-2.0. The repository contains no foreign code, 
 | pi-heif | BSD-3-Clause, contains libheif and libde265 under LGPL-3.0 | Yes, as a replaceable, separately installed library |
 | defusedxml | PSF-2.0 | Yes |
 | geonamescache | MIT, contains data of GeoNames under CC BY 4.0 | Yes, with attribution |
+| cryptography, for notifications | Apache-2.0 or BSD-3-Clause, contains OpenSSL under Apache-2.0 | Yes |
+| cffi, pycparser, for cryptography | MIT-0, BSD-3-Clause | Yes |
 | ONNX Runtime, only for people, contents and meters | MIT | Yes |
 | NumPy, only for people, contents and meters | BSD-3-Clause, contains OpenBLAS (BSD) and runtime libraries of GCC with their exception for finished programs | Yes |
 | Preact | MIT | Yes |

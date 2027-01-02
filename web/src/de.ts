@@ -1130,4 +1130,19 @@ export const de = {
   Favorite: "Favorit",
   "Previous photo": "Vorheriges Bild",
   "Next photo": "Nächstes Bild",
+  "Notifications": "Mitteilungen",
+  "The nightly run has problems": "Der nächtliche Lauf hat Probleme",
+  "The backup of the photos is too old": "Die Sicherung der Fotos ist zu alt",
+  "There are photos of this day from earlier years": "Es gibt Fotos von diesem Tag aus früheren Jahren",
+  "This browser does not support notifications. On an iPhone or iPad, add Picstead to the Home Screen first and open it from there.":
+    "Dieser Browser kann keine Mitteilungen anzeigen. Lege Picstead auf einem iPhone oder iPad zuerst auf den Home-Bildschirm und öffne es von dort.",
+  "They apply to this device only. They pass through the service of the maker of your browser, encrypted and without names, places or photos.":
+    "Sie gelten nur für dieses Gerät. Sie laufen über den Dienst des Herstellers deines Browsers, verschlüsselt und ohne Namen, Orte oder Fotos.",
+  "A test is on its way. It can take a few minutes.": "Ein Test ist unterwegs. Das kann ein paar Minuten dauern.",
+  "Send a test": "Test senden",
+  "Switch off on this device": "Auf diesem Gerät ausschalten",
+  "Switch on on this device": "Auf diesem Gerät einschalten",
+  "Notifications are blocked for this page. You can allow them in the settings of the browser.":
+    "Mitteilungen sind für diese Seite gesperrt. Du kannst sie in den Einstellungen des Browsers erlauben.",
+  "The browser cannot register for notifications at the moment.": "Der Browser kann sich gerade nicht für Mitteilungen anmelden.",
 } as const;

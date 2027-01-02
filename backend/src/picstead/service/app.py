@@ -4,11 +4,10 @@ import csv
 import io
 import sqlite3
 import threading
-import time
 from collections import Counter
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Sequence
 from contextlib import asynccontextmanager, closing, contextmanager
-from datetime import date, datetime
+from datetime import date
 from functools import partial
 from pathlib import Path as FilePath
 from typing import Annotated, Any, Literal, Self, TypeVar, cast
@@ -20,7 +19,7 @@ from pydantic import AfterValidator, BaseModel, Field, field_validator, model_va
 
 from picstead import metadata, run_status, towns
 from picstead.areas import AreaStore
-from picstead.config import Config, normalize_user
+from picstead.config import Config, Notifications, normalize_user
 from picstead.library import open_snapshot
 from picstead.previews import PreviewStore
 from picstead.service import (
@@ -43,6 +42,7 @@ from picstead.service import (
     memories,
     meters,
     nearby,
+    notifications,
     originals,
     people,
     photographers,
@@ -75,12 +75,9 @@ FOREVER = {"Cache-Control": "private, max-age=31536000, immutable", "Vary": "Coo
 # In one request that changes many photos
 MAX_PHOTOS = 500
 
-# After this time without a finished run, something is wrong.
-_RUN_LATE = 2 * 86_400 + 43_200  # seconds
-
 # What accounts that only view photos may still change. All other routes are closed, new ones too.
 _OWN = {"/api/session", "/api/password", "/api/account", "/api/access", "/api/highlights/hidden"}
-_OWN_BELOW = ("/api/devices/", "/api/access/", "/api/admin/")
+_OWN_BELOW = ("/api/notifications", "/api/devices/", "/api/access/", "/api/admin/")
 
 _NUMBER = r"-?\d{1,3}(\.\d{1,6})?"
 _BOX = rf"^{_NUMBER}(,{_NUMBER}){{3}}$"
@@ -406,6 +403,16 @@ class CaptionChange(BaseModel):
         return self
 
 
+class PushDevice(BaseModel):
+    """What a browser says about itself when somebody allows notifications"""
+
+    address: str = Field(max_length=2000)
+    p256dh: str = Field(max_length=200)
+    auth: str = Field(max_length=100)
+    kinds: list[notifications.Kind] = Field(max_length=10)
+    language: Literal["en", "de"] = "en"
+
+
 class OwnAccount(BaseModel):
     """What everybody may change about the own account"""
 
@@ -509,6 +516,12 @@ def create_app(config: Config) -> FastAPI:
     area_store = AreaStore(config)
     entries = EntriesExport(config, area_store) if config.entries else None
 
+    notifier = (
+        notifications.Notifier(config, config.notifications, area_store, backup)
+        if config.notifications
+        else None
+    )
+
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         accounts.open_accounts(config.service_dir).close()  # upgrade the schema once
@@ -521,7 +534,11 @@ def create_app(config: Config) -> FastAPI:
             entries.start()
         if backup:
             backup.start()
+        if notifier:
+            notifier.start()
         yield
+        if notifier:
+            notifier.stop()
         if backup:
             backup.stop()
         if entries:
@@ -642,6 +659,42 @@ def create_app(config: Config) -> FastAPI:
     def change_account(body: OwnAccount, current: SignedIn, connection: Database) -> None:
         accounts.set_meters(connection, current.user, body.meters)
 
+    def push_settings() -> Notifications:
+        if config.notifications is None:
+            raise HTTPException(404, "Notifications are switched off")
+        return config.notifications
+
+    PushSettings = Annotated[Notifications, Depends(push_settings)]
+
+    @app.get("/api/notifications")
+    def own_notifications(
+        current: SignedIn, connection: Database, _: PushSettings
+    ) -> dict[str, Any]:
+        """For the device that asks"""
+        return {
+            "key": notifications.public_key(connection),
+            "offered": notifications.kinds(current.admin),
+            "kinds": notifications.subscribed(connection, current.id),
+        }
+
+    @app.put("/api/notifications", status_code=204)
+    def switch_notifications_on(
+        body: PushDevice, current: SignedIn, connection: Database, _: PushSettings
+    ) -> None:
+        try:
+            notifications.subscribe(connection, current.id, **body.model_dump())
+        except ValueError as error:
+            raise HTTPException(422, "Nothing can be sent to this browser") from error
+
+    @app.delete("/api/notifications", status_code=204)
+    def switch_notifications_off(current: SignedIn, connection: Database, _: PushSettings) -> None:
+        notifications.unsubscribe(connection, current.id)
+
+    @app.post("/api/notifications/test", status_code=204)
+    def test_notification(current: SignedIn, connection: Database, settings: PushSettings) -> None:
+        if not notifications.test(connection, settings, current.id):
+            raise HTTPException(404, "Not registered")
+
     def with_meters(current: SignedIn) -> Session:
         if not current.meters:
             raise HTTPException(404, "Meters are switched off for this account")
@@ -749,9 +802,8 @@ def create_app(config: Config) -> FastAPI:
             "deletes": current.deletes,
             "imports": bool(importable(current)),
             "backup": backup and backup.state(),
-            "runLate": run is not None
-            and time.time() - datetime.fromisoformat(run["finished_at"]).timestamp() > _RUN_LATE
-            and not run_status.is_running(config.library_dir),
+            "runLate": run is not None and notifications.is_late(run["finished_at"], config),
+            "notifications": config.notifications is not None,
             "logCopy": log_copy and {"at": log_copy.finished_at, "failed": log_copy.failed},
         }
 

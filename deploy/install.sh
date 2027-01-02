@@ -51,7 +51,8 @@ for user in picstead-service picstead-run; do
 done
 sudo install -d -m 0755 /etc/picstead /opt/picstead /opt/picstead/web /var/lib/picstead \
 	/mnt/photos /mnt/entries /mnt/handover
-sudo install -d -m 0700 -o picstead-service -g picstead /var/lib/picstead/service
+sudo install -d -m 0700 -o picstead-service -g picstead /var/lib/picstead/service \
+	/var/lib/picstead/outbox
 sudo install -d -m 0750 -o picstead-run -g picstead /var/lib/picstead/library
 sudo install -d -m 0750 -o picstead-service -g picstead /var/lib/picstead/settings
 
@@ -69,7 +70,8 @@ sudo chmod -R u=rwX,go=rX /opt/picstead/web/dist
 
 sudo install -m 0755 deploy/picstead /usr/local/bin/picstead
 sudo install -m 0644 deploy/picstead.service deploy/picstead-run.service \
-	deploy/picstead-run.timer deploy/picstead-run.path /etc/systemd/system/
+	deploy/picstead-run.timer deploy/picstead-run.path deploy/picstead-send.service \
+	deploy/picstead-send.timer deploy/picstead-send.path /etc/systemd/system/
 first=no
 if ! sudo test -e /etc/picstead/config.toml; then
 	first=yes
