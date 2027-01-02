@@ -41,6 +41,7 @@ import { SharedLinks } from "./share-link";
 import { Timeline } from "./timeline";
 import { YEARBOOK, YearbookPage } from "./yearbook-page";
 import { t } from "./i18n";
+import { ExpertChoice } from "./raw-data";
 import { LanguageChoice } from "./language";
 
 /** After this time in the background, the app looks for new photos. */
@@ -370,6 +371,7 @@ function Account({ overview, onRefresh, onError }: Pick<HomeProps, "overview" | 
       <Devices user={overview.user} onError={onError} />
       <section>
         <LanguageChoice />
+        <ExpertChoice />
       </section>
       {overview.metersOffered && (
         <section>

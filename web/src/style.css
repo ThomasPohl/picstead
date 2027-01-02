@@ -641,6 +641,17 @@ input[type="radio"] {
   }
 }
 
+/* The expert mode shows all faces at once. */
+.face-name.framed {
+  box-shadow: 0 0 0 calc(2px / var(--zoom, 1)) rgb(255 255 255 / 80%);
+}
+
+.face-name.framed span {
+  display: block;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
 .viewer .play {
   position: absolute;
   top: calc(50% - 36px);
@@ -1347,6 +1358,15 @@ span.face,
 
 .sheet .persons .face {
   margin-bottom: 4px;
+}
+
+.sheet .raw-face {
+  margin-top: 14px;
+}
+
+.sheet .raw-face .face {
+  float: right;
+  width: 56px;
 }
 
 .cameras ul {

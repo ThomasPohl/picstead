@@ -396,6 +396,24 @@ MIGRATIONS = (
     -- Renaming was not possible, so the file is there twice for a moment. See moving.py.
     ALTER TABLE sort_move ADD COLUMN copying INTEGER NOT NULL DEFAULT 0
     """,
+    """
+    -- Why a face is in its group. Only for the expert mode, see service/raw.py.
+    CREATE TABLE face_raw (
+        photo TEXT NOT NULL,
+        x INTEGER NOT NULL,
+        y INTEGER NOT NULL,
+        -- How sure the model is that this is a face, and its longer edge in pixels
+        score REAL NOT NULL,
+        size REAL NOT NULL,
+        -- Average similarity to the other faces of the group. NULL if there are none
+        likeness REAL,
+        -- The most similar other groups as JSON: [[number, similarity], ...]
+        near TEXT NOT NULL,
+        PRIMARY KEY (photo, x, y)
+    ) WITHOUT ROWID;
+    -- The model that compares faces, and the similarity from which they count as the same
+    CREATE TABLE face_model (name TEXT NOT NULL, same REAL NOT NULL)
+    """,
 )
 
 
