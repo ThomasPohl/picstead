@@ -346,6 +346,8 @@ export interface Sorting {
   /** Number of targets. Only the latest are listed. */
   total: number;
   targets: {
+    /** The area with the files now, and the one where they would go */
+    source: string;
     area: string;
     folder: string;
     reason: "album" | "year" | "date" | "area";
@@ -365,6 +367,8 @@ export interface Sorting {
   named: { id: string; area: string; folder: string; photos: number }[];
   /** Areas whose files may be moved. The digest stands for exactly this preview. */
   open: Record<string, { photos: number; digest: string }>;
+  /** The same for photos that belong to another area than their files */
+  between: { area: string; to: string; photos: number; digest: string }[];
   /** The latest first */
   requests: SortRequest[];
 }
@@ -374,6 +378,8 @@ export interface SortRequest {
   at: string;
   user: string;
   area: string;
+  /** The same area or another one */
+  to: string;
   action: "sort" | "undo";
   files: number;
   /** null while the run has not done it yet */
@@ -865,6 +871,7 @@ export const api = {
   sort: async (sort: {
     id: string;
     area: string;
+    to: string;
     years: boolean;
     release: string[];
     digest: string;

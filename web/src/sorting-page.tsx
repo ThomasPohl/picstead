@@ -134,13 +134,14 @@ export function SortingPage({ areas, state, onError }: Props) {
               </a>
             </p>
           )}
-          {areas
-            .filter(({ id }) => found.open[id]?.photos && !isWaiting(found, id))
-            .map((area) => (
+          {waysOf(found)
+            .filter(({ area, to, photos }) => photos && !isWaiting(found, area, to))
+            .map((way) => (
               <Confirm
-                key={area.id}
+                key={`${way.area}/${way.to}`}
                 found={found}
-                area={area}
+                way={way}
+                areas={areas}
                 named={areas.length > 1}
                 years={years}
                 released={released}
@@ -151,8 +152,8 @@ export function SortingPage({ areas, state, onError }: Props) {
         </>
       )}
       {targets.map((target) => (
-        <section key={`${target.area}/${target.folder}`} class="task">
-          {found && canMove(found, target) && !isWaiting(found, target.area) ? (
+        <section key={keyOf(target)} class="task">
+          {found && canMove(found, target) && !isWaiting(found, target.source, target.area) ? (
             <h2>
               <label class="check">
                 <input
@@ -174,6 +175,8 @@ export function SortingPage({ areas, state, onError }: Props) {
           <p class="dim">
             {count(target.photos, t("photo"), t("photos"))}
             {areas.length > 1 && `, ${areas.find(({ id }) => id === target.area)?.name}`}. {REASONS[target.reason]}.
+            {target.source !== target.area &&
+              ` ${t("The files are still in the area {area}.", { area: nameOf(areas, target.source) })}`}
           </p>
           <div class="covers">
             {target.covers.map((photo) => (
@@ -209,11 +212,19 @@ export function SortingPage({ areas, state, onError }: Props) {
 
 type Target = Sorting["targets"][number];
 
-const keyOf = (target: Target) => `${target.area}/${target.folder}`;
-/** Moving files from one area to another is not possible yet. */
-const canMove = (found: Sorting, target: Target) => target.area in found.open && target.reason !== "area";
-const isWaiting = (found: Sorting, area: string) =>
-  found.requests.some((request) => request.area === area && !request.finished);
+type Way = Sorting["between"][number];
+
+const keyOf = (target: Target) => `${target.source}/${target.area}/${target.folder}`;
+const nameOf = (areas: Overview["areas"], area: string) => areas.find(({ id }) => id === area)?.name ?? area;
+/** Everything that can be confirmed: within one area, or from one to another */
+const waysOf = (found: Sorting): Way[] => [
+  ...Object.entries(found.open).map(([area, open]) => ({ area, to: area, ...open })),
+  ...found.between,
+];
+const isOn = (way: Way, target: Target) => target.source === way.area && target.area === way.to;
+const canMove = (found: Sorting, target: Target) => waysOf(found).some((way) => isOn(way, target));
+const isWaiting = (found: Sorting, ...areas: string[]) =>
+  found.requests.some(({ area, to, finished }) => !finished && (areas.includes(area) || areas.includes(to)));
 
 interface NamedProps {
   found: Sorting;
@@ -264,7 +275,8 @@ function NamedFolders({ found, areas, released, onChange }: NamedProps) {
 
 interface ConfirmProps {
   found: Sorting;
-  area: Overview["areas"][number];
+  way: Way;
+  areas: Overview["areas"];
   /** Whether the button has to say which area it is about */
   named: boolean;
   years: boolean;
@@ -274,14 +286,14 @@ interface ConfirmProps {
 }
 
 /** Asks once more before files move */
-function Confirm({ found, area, named, years, released, skipped, onDone }: ConfirmProps) {
+function Confirm({ found, way, areas, named, years, released, skipped, onDone }: ConfirmProps) {
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const left = found.targets.filter(
-    (target) => target.area === area.id && canMove(found, target) && skipped.has(keyOf(target)),
+    (target) => isOn(way, target) && skipped.has(keyOf(target)),
   );
-  const { photos = 0, digest = "" } = found.open[area.id] ?? {};
+  const { photos, digest } = way;
   const chosen = photos - left.reduce((sum, target) => sum + target.photos, 0);
 
   async function sort() {
@@ -289,7 +301,7 @@ function Confirm({ found, area, named, years, released, skipped, onDone }: Confi
     setProblem("");
     try {
       const skip = left.map(({ folder }) => folder);
-      await api.sort({ id: randomId(), area: area.id, years, release: [...released], digest, skip });
+      await api.sort({ id: randomId(), area: way.area, to: way.to, years, release: [...released], digest, skip });
       await onDone();
       setAsking(false);
     } catch (error) {
@@ -300,15 +312,24 @@ function Confirm({ found, area, named, years, released, skipped, onDone }: Confi
   }
 
   const pictures = count(chosen, t("photo"), t("photos"));
+  const area = nameOf(areas, way.area);
+  const to = nameOf(areas, way.to);
+  const between = way.area !== way.to;
   return (
     <p>
       <button type="button" class="primary" disabled={chosen <= 0} onClick={() => setAsking(true)}>
-        {named ? t("Sort {photos} in {area} into folders", { photos: pictures, area: area.name }) : t("Sort {photos} into folders", { photos: pictures })}
+        {between
+          ? t("Move the files of {photos} from {area} to {to}", { photos: pictures, area, to })
+          : named
+            ? t("Sort {photos} in {area} into folders", { photos: pictures, area })
+            : t("Sort {photos} into folders", { photos: pictures })}
       </button>
       {asking && (
-        <Dialog title={t("Really sort into folders?")} onClose={() => setAsking(false)}>
+        <Dialog title={between ? t("Really move files to another area?") : t("Really sort into folders?")} onClose={() => setAsking(false)}>
           <p>
-            {t("The next run moves {photos} in the area {area} into the folders shown, also on the storage. Favorites, albums and everything else made by hand are kept.", { photos: pictures, area: area.name })}
+            {between
+              ? t("These photos already belong to {to} in the app. The next run also moves the files of {photos} there on the storage. In the folders of {area}, they are gone then. Favorites, albums and everything else made by hand are kept.", { photos: pictures, area, to })
+              : t("The next run moves {photos} in the area {area} into the folders shown, also on the storage. Favorites, albums and everything else made by hand are kept.", { photos: pictures, area })}
           </p>
           <p class="dim">
             {t("Until the run you can withdraw the request, after that you can undo it. A recent backup is still important.")}
@@ -320,7 +341,7 @@ function Confirm({ found, area, named, years, released, skipped, onDone }: Confi
           )}
           <p class="choices">
             <button type="button" class="primary" disabled={busy} onClick={() => void sort()}>
-              {t("Sort into folders")}
+              {between ? t("Move files") : t("Sort into folders")}
             </button>
           </p>
         </Dialog>
@@ -350,13 +371,19 @@ function Requests({ found, areas, onDone }: { found: Sorting; areas: Overview["a
         </p>
       ))}
       <WriteHelp blocked={request.finished ? null : request.blocked} />
-      {areas.length > 1 && <p class="dim">{areas.find(({ id }) => id === request.area)?.name}</p>}
+      {request.area !== request.to ? (
+        <p class="dim">
+          {t("From {area} to {to}", { area: nameOf(areas, request.area), to: nameOf(areas, request.to) })}
+        </p>
+      ) : (
+        areas.length > 1 && <p class="dim">{nameOf(areas, request.area)}</p>
+      )}
       {!request.finished && (
         <button type="button" disabled={busy} onClick={() => void act(() => api.withdrawSorting(request.id))}>
           {t("Withdraw")}
         </button>
       )}
-      {request.canUndo && !isWaiting(found, request.area) && request.area in found.open && (
+      {request.canUndo && !isWaiting(found, request.area, request.to) && request.area in found.open && request.to in found.open && (
         <button
           type="button"
           disabled={busy}

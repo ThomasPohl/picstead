@@ -355,6 +355,7 @@ Under “Tasks”, “Sort into folders”, the app shows which photos would mov
 Then the preview can be confirmed, also for single folders only. The next run moves the files, `picstead run` does so at once. Until then, the request can be withdrawn, after that it can be undone.
 
 - **Nothing is overwritten or deleted.** If a name is taken at the destination or the file has changed, it stays, and the app gives the reason.
+- **Files for another area:** A photo that somebody moved to another area in the app still has its file in the old folder. If `[sorting]` names both areas and the run may write in both, the page also offers to move these files. If the areas are on different drives or shares, the run copies each file, reads the copy again, compares it, and only then removes the original. Photos in the trash stay. “Undo move” only brings the files back. In the app, the photos stay in their new area.
 - **Trips and outings** without an album are offered on the same page. Saved as an album, they get a folder of their own.
 - **Whole folders** of one trip or event can move to their year, for example `Hallstatt` to `2027/Hallstatt`. Choose this in the preview.
 - **Other folders with a name** such as “Scans Grandma” stay as they are at first. If their photos should go into the folders for months too, open “Also sort folders with a name” in the preview and choose the folders.

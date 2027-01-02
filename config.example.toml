@@ -71,7 +71,8 @@ minutes = 30
 # days = 8
 
 # In these areas, the run may move files into other folders, but only what somebody has confirmed
-# in the app under "Sort into folders". By default nowhere. Make a backup before and start with an
+# in the app under "Sort into folders". If it names two areas, files can also move from one to the
+# other. By default nowhere. Make a backup before and start with an
 # area for tests, see docs/raspberry-pi.md.
 # [sorting]
 # areas = ["test"]

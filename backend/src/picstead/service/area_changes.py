@@ -56,7 +56,13 @@ def undo(
             ORDER BY number DESC LIMIT 1""",
             (photo["id"], change, photo["id"]),
         ).fetchone()
-        before.append((photo, row["target"] if row else photo["area"]))
+        if row is None:
+            # It was where its file lay. The run may have moved that one since.
+            row = log.execute(
+                "SELECT area AS target FROM area_change WHERE id = ? AND photo = ?",
+                (change, photo["id"]),
+            ).fetchone()
+        before.append((photo, row["target"]))
     return _store(log, id, user, before)
 
 
