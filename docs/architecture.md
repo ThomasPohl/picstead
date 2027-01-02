@@ -319,6 +319,14 @@ The search for people is off until `[faces]` in the configuration switches it on
 - A group that only exists because of corrections has the name of the corrected faces (`taught_face`). All of this is made anew by every run, so taking a correction back is enough to undo its effect.
 - Like a tag, a person is only their name. Two groups with the same name are one person.
 
+### Raw data
+
+The expert mode shows why a face has its name. It is a choice under “Account” for each device, see `web/src/expert.ts`.
+
+- The run calculates the numbers together with the groups (`face_raw`, `face_model`), because the service has no features: the certainty and size of a face, its average similarity to its group, and the three most similar other groups with at least three faces. Everything is made anew by every run.
+- `/api/photos/{photo}/raw` adds names and sizes of the groups and where a name comes from, see `service/raw.py`. Groups of areas that the user cannot see are left out. After a photo was moved to another area, its faces have no group and no similarities until they are in one of the new area.
+- `web/src/raw-data.tsx` shows a frame around each face in the large view and a table in the details. Other raw data gets a key of its own in the answer and a part of its own there.
+
 ### Another model
 
 The model for comparing can be replaced. It has to be in the ONNX format, accept an aligned face as `1 × 3 × 112 × 112` and return a row of numbers. SFace, ArcFace and related models work like this.

@@ -341,6 +341,35 @@ export interface Change {
 export type Box = [left: number, top: number, width: number, height: number];
 
 /** Everything known about a photo */
+/** A group of similar faces from the nightly run. Its number only lasts until the next run. */
+export interface RawGroup {
+  number: number;
+  name: string | null;
+  photos: number;
+}
+
+export interface RawFace {
+  id: string;
+  name: string | null;
+  /** Also set without a name if somebody said that this is nobody to remember */
+  namedBy: "face" | "group" | "learned" | null;
+  /** In percent of the photo as it is without turning it by hand */
+  box: Box;
+  score: number;
+  /** Longer edge in pixels */
+  size: number;
+  group: RawGroup | null;
+  /** Average similarity to the other faces of the group */
+  likeness: number | null;
+  near: (RawGroup & { likeness: number })[];
+}
+
+/** For the expert mode, see raw-data.tsx */
+export interface RawData {
+  /** null if the nightly run does not search for faces. `found` goes from left to right. */
+  faces: { model: string; same: number; found: RawFace[] } | null;
+}
+
 export interface Info {
   area: string;
   /** Where the file lies, if somebody moved the photo to another area */
@@ -1020,6 +1049,8 @@ export const api = {
     request("GET", `photos/${encodeURIComponent(id)}/${kind}`, { signal }),
   info: async ([id]: Photo): Promise<Info> =>
     (await request("GET", `photos/${encodeURIComponent(id)}/info`)).json(),
+  raw: async (photo: string): Promise<RawData> =>
+    (await request("GET", `photos/${encodeURIComponent(photo)}/raw`)).json(),
   stack: async (photo: string): Promise<StackResult> =>
     (await request("GET", `photos/${encodeURIComponent(photo)}/stack`)).json(),
   /** One photo for each earlier year with photos of the same day */

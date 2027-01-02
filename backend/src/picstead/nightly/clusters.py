@@ -90,6 +90,41 @@ def _join(features: Floats, groups: list[int], same: float) -> list[int]:
     return [int(group) for group in target[members]]
 
 
+def likeness(
+    features: Floats, groups: list[int], least: int, most: int
+) -> list[tuple[float | None, list[tuple[int, float]]]]:
+    """How similar every face is to its group and to the nearest other ones.
+
+    Each value is the average similarity to the faces of a group. Other groups need at least
+    `least` faces to be listed.
+    """
+    if not groups:
+        return []
+    names, members = np.unique(np.array(groups), return_inverse=True)
+    sizes = np.bincount(members)
+    sums = np.zeros((len(names), features.shape[1]), np.float32)
+    np.add.at(sums, members, features)
+    large = np.flatnonzero(sizes >= least)
+    middles = sums[large] / sizes[large, None]
+    found: list[tuple[float | None, list[tuple[int, float]]]] = []
+    for start in range(0, len(features), _BLOCK):
+        block = features[start : start + _BLOCK]
+        similar = block @ middles.T
+        for row, face in enumerate(block):
+            group = members[start + row]
+            others = sizes[group] - 1
+            own = float(face @ (sums[group] - face)) / others if others else None
+            similar[row, large == group] = -1
+            best = np.argsort(-similar[row])[:most]
+            near = [
+                (int(names[large[column]]), round(float(similar[row, column]), 3))
+                for column in best
+                if large[column] != group
+            ]
+            found.append((None if own is None else round(own, 3), near))
+    return found
+
+
 def similar_groups(
     features: Floats, groups: list[int], least: float, most: int
 ) -> list[tuple[int, int, float]]:

@@ -15,6 +15,8 @@ import { amount, seriesName } from "./meters";
 import { MeterDialog, useMeterChange } from "./meters-page";
 import { PhotographerDialog, usePhotographerChange } from "./photographer-dialog";
 import { PlaceDialog, usePlaceChange } from "./place-dialog";
+import { RawDetails } from "./raw-data";
+import { isExpert } from "./expert";
 import { MayChange } from "./rights";
 import { TagDialog, changeTags } from "./tag-dialog";
 import { count, errorText, fileSize, number, playTime, takenAt } from "./format";
@@ -539,6 +541,7 @@ function Details({ photo, info, onChanged }: DetailsProps) {
           ),
       )}
       <AllMetadata metadata={info.metadata} />
+      {isExpert() && photo[3] === 0 && <RawDetails photo={photo} />}
     </dl>
   );
 }

@@ -45,6 +45,10 @@ _MIN_SIZE = 48
 # Groups with at least this similarity are offered as the same person.
 _SIMILAR = 0.25
 _MOST_SIMILAR = 5
+# Smaller groups are not compared with others.
+_LARGE = 3
+# As many other groups the expert mode shows for a face
+_NEAR = 3
 # Raise this if faces have to be searched again.
 _VERSION = 1
 
@@ -130,7 +134,8 @@ def update(
         with closing(open_database(config.library_dir / DATABASE, _MIGRATIONS)) as store:
             only = config.helper is not None and config.helper.only
             find_all(connection, store, previews, name, start, end, Handover(config), only)
-            group(connection, store, same, _labels(config))
+            used = config.faces.recognizer or Path(_RECOGNIZER.name)
+            group(connection, store, same, _labels(config), used.name)
     except ModelError as error:
         log.error("No faces: %s", error)
     except Exception:
@@ -143,6 +148,8 @@ def forget(connection: sqlite3.Connection, folder: Path) -> None:
         connection.execute("DELETE FROM face")
         connection.execute("DELETE FROM similar_group")
         connection.execute("DELETE FROM taught_face")
+        connection.execute("DELETE FROM face_raw")
+        connection.execute("DELETE FROM face_model")
     for ending in ("", "-wal", "-shm"):
         (folder / f"{DATABASE}{ending}").unlink(missing_ok=True)
 
@@ -304,11 +311,12 @@ def group(
     store: sqlite3.Connection,
     same: float,
     labels: Sequence[Label] = (),
+    model: str = "",
 ) -> None:
     """Areas are separate: faces in private photos never influence other areas."""
     import numpy as np
 
-    from picstead.nightly.clusters import cluster, similar_groups
+    from picstead.nightly.clusters import cluster, likeness, similar_groups
     from picstead.nightly.corrections import divide
 
     photos: dict[str, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
@@ -319,6 +327,7 @@ def group(
         photos[row["area"]][row["sha256"]].append(row["id"])
     rows = store.execute("SELECT * FROM face ORDER BY sha256, x, y, id").fetchall()
     found: list[tuple[Any, ...]] = []
+    raw: list[tuple[Any, ...]] = []
     pairs: list[tuple[int, int, float]] = []
     taught: list[tuple[int, str, int, int]] = []
     first = 1  # Numbers of groups are unique in all areas.
@@ -341,11 +350,14 @@ def group(
         origin = dict(zip(groups, whole, strict=True))
         first = max(groups) + 1
         sizes = np.unique(np.array(groups), return_counts=True)
-        large = {int(name) for name, size in zip(*sizes, strict=True) if size >= 3}
-        for face, number in zip(faces, groups, strict=True):
+        large = {int(name) for name, size in zip(*sizes, strict=True) if size >= _LARGE}
+        similarities = likeness(features, groups, _LARGE, _NEAR)
+        for face, number, (own, near) in zip(faces, groups, similarities, strict=True):
             place = (face["x"], face["y"], face["width"], face["height"])
             quality = face["size"] * face["score"]
             found += [(photo, *place, quality, number) for photo in photos[area][face["sha256"]]]
+            details = (face["x"], face["y"], face["score"], face["size"], own, json.dumps(near))
+            raw += [(photo, *details) for photo in photos[area][face["sha256"]]]
         if chosen := [position for position, number in enumerate(groups) if number in large]:
             similar = similar_groups(
                 features[chosen], [groups[position] for position in chosen], _SIMILAR, _MOST_SIMILAR
@@ -358,4 +370,8 @@ def group(
         connection.executemany("INSERT INTO similar_group VALUES (?, ?, ?)", pairs)
         connection.execute("DELETE FROM taught_face")
         connection.executemany("INSERT INTO taught_face VALUES (?, ?, ?, ?)", taught)
+        connection.execute("DELETE FROM face_raw")
+        connection.executemany("INSERT OR IGNORE INTO face_raw VALUES (?, ?, ?, ?, ?, ?, ?)", raw)
+        connection.execute("DELETE FROM face_model")
+        connection.execute("INSERT INTO face_model VALUES (?, ?)", (model, same))
     log.info("%s faces in %s groups", len(found), len({row[-1] for row in found}))

@@ -47,6 +47,7 @@ from picstead.service import (
     originals,
     people,
     photographers,
+    raw,
     review,
     search,
     sharing,
@@ -2092,6 +2093,17 @@ def create_app(config: Config) -> FastAPI:
             "photographer": photographers.of_photo(snapshot, photo),
             "metadata": metadata.find(config.library_dir, sha256),
         }
+
+    @app.get("/api/photos/{photo}/raw")
+    def raw_data(
+        photo: Annotated[str, Path(max_length=64)], current: SignedIn, snapshot: Library
+    ) -> dict[str, Any]:
+        """Only for the expert mode"""
+        areas = area_store.for_user(current.user)
+        if snapshot is None or originals.describe(snapshot, areas, photo) is None:
+            raise HTTPException(404, "Unknown photo")
+        found = faces.get(snapshot)
+        return {"faces": raw.faces(snapshot, found, area_ids(current), photo)}
 
     if config.web_dir is not None:
         app.mount("/", StaticFiles(directory=config.web_dir, html=True))

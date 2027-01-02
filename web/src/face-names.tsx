@@ -4,7 +4,7 @@ import { type Box, type Info, type Photo, api } from "./api";
 /** Nobody looks for names while skipping through photos. */
 const DELAY = 200;
 /** Below this line, in percent of the height, a name goes above its face. */
-const LOW = 88;
+export const LOW = 88;
 
 /** The people in the open photo. Loads only while `wanted`, and again after that changes. */
 export function useFaces(photo: Photo | undefined, wanted: boolean): Info["faces"] {

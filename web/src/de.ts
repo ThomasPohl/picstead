@@ -1188,4 +1188,28 @@ export const de = {
   "page": "Seite",
   "pages": "Seiten",
   "Create PDF": "PDF erstellen",
+  "Expert mode: show raw data of the recognition with each photo":
+    "Expertenmodus: zu jedem Foto die Rohdaten der Erkennung anzeigen",
+  "By hand, for this face": "Von Hand, für dieses Gesicht",
+  "By hand, for the whole group": "Von Hand, für die ganze Gruppe",
+  "Learned from a correction": "Aus einer Korrektur gelernt",
+  "Raw data: faces": "Rohdaten: Gesichter",
+  "The raw data cannot be loaded at the moment.": "Die Rohdaten können gerade nicht geladen werden.",
+  "There is none yet. It comes with the next run if the search for people is switched on.":
+    "Noch keine vorhanden. Sie kommen mit dem nächsten Lauf, wenn die Suche nach Personen eingeschaltet ist.",
+  "Compared with {model}. Faces count as the same from a similarity of {same}.":
+    "Verglichen mit {model}. Ab einer Ähnlichkeit von {same} gelten Gesichter als gleich.",
+  "Nobody to remember": "Niemand, den man sich merken muss",
+  "Certainty that it is a face": "Sicherheit, dass es ein Gesicht ist",
+  "Size in the preview": "Größe in der Vorschau",
+  "{size} pixels": "{size} Pixel",
+  Position: "Position",
+  "{left} % from the left, {top} % from the top": "{left} % von links, {top} % von oben",
+  Group: "Gruppe",
+  "None, because the photo was moved to another area":
+    "Keine, weil das Foto in einen anderen Bereich verschoben wurde",
+  "Similarity to its group": "Ähnlichkeit zu ihrer Gruppe",
+  "Nothing to compare with": "Kein Vergleich möglich",
+  "Most similar other groups": "Ähnlichste andere Gruppen",
+  "No. {number}, {photos}": "Nr. {number}, {photos}",
 } as const;
