@@ -491,6 +491,15 @@ The map needs no map service. Nobody outside learns where photos were taken or w
 - **The app draws** the collage itself on a canvas. Only sharing or downloading creates a file, and that one is on the device.
 - “Do not suggest any more” applies to an account and can be taken back under “Account”.
 
+### Review of the year
+
+The page `#yearbook` suggests photos of a year for a book and makes a PDF of it.
+
+- **Chapters:** `service/yearbook.py` makes one for each longer trip and one for each other month. Larger ones, those with favorites and trips get more photos. Within a chapter, one photo comes from each part of the time, favorites first. The same photos are left out as for collages, and so are those below another one in a stack.
+- **Changes stay on the device.** The service sends about five times as many photos as suggested. What somebody takes out or adds, and the title, are in the storage of the browser.
+- **The app writes the PDF,** so no library and no font is needed. `pdf.ts` puts the previews into the file as they are, and texts as pictures. `yearbook.ts` arranges up to four photos on a page without cutting anything off.
+- **Resolution:** Previews have at most 2016 pixels. That is about 170 dots per inch for a single photo on a page in A4, and more than 250 if two stand next to each other.
+
 ## What is still missing
 
 Planned features and known gaps are in [roadmap.md](roadmap.md).

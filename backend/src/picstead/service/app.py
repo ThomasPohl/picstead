@@ -7,6 +7,7 @@ import threading
 from collections import Counter
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Sequence
 from contextlib import asynccontextmanager, closing, contextmanager
+from dataclasses import replace
 from datetime import date
 from functools import partial
 from pathlib import Path as FilePath
@@ -57,6 +58,7 @@ from picstead.service import (
     timeline,
     trash_requests,
     trips,
+    yearbook,
 )
 from picstead.service.accounts import Session
 from picstead.service.admin import clean_name
@@ -928,6 +930,28 @@ def create_app(config: Config) -> FastAPI:
                 full_state(snapshot),
                 lambda: highlights.of_day(themes(current, snapshot), today),
             ),
+        }
+
+    @app.get("/api/yearbook/{year}")
+    def best_of_year(
+        year: Annotated[str, Path(pattern=r"^[12]\d{3}$")],
+        photos: Annotated[int, Query(ge=yearbook.FEWEST, le=yearbook.MOST)],
+        current: SignedIn,
+        snapshot: Library,
+        area: Annotated[str, Query(max_length=64)] = "",
+    ) -> dict[str, Any]:
+        """Without an area, photos from all areas of this account"""
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        source = themes(current, snapshot)
+        if area:
+            areas = [own for own in source.areas if own == area]
+            own_ones = [trip for trip in source.trips if trip.area == area]
+            source = replace(source, areas=areas, trips=own_ones)
+        below = current_stacks(snapshot).hidden
+        return {
+            "run": current_state(snapshot),
+            "chapters": yearbook.suggest(source, year, photos, below),
         }
 
     @app.get("/api/highlights/hidden")

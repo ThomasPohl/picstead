@@ -76,7 +76,7 @@ def of_day(source: Source, today: date) -> list[dict[str, Any]]:
 
 def collage(source: Source, theme: str, seed: str) -> list[str]:
     """Photos for a theme. Another seed chooses other ones."""
-    rows = _good(source, theme)
+    rows = good(source, theme)
     if len(rows) < _LEAST_PHOTOS:
         return []
     # One photo from each part of the time, so that they do not all show the same moment.
@@ -126,8 +126,10 @@ def describe(source: Source, theme: str) -> dict[str, Any]:
     """Dates and places of a trip, for its name"""
     kind, _, value = theme.partition(":")
     trip = _trip(source, value) if kind == "trip" else None
-    if trip is None:
-        return {}
+    return describe_trip(trip) if trip else {}
+
+
+def describe_trip(trip: Trip) -> dict[str, Any]:
     return {
         "first": trip.first.isoformat(),
         "last": trip.last.isoformat(),
@@ -191,7 +193,7 @@ def _themes(source: Source, today: date) -> list[str]:
     return [theme for theme in themes if theme not in source.hidden]
 
 
-def _good(source: Source, theme: str) -> list[sqlite3.Row]:
+def good(source: Source, theme: str) -> list[sqlite3.Row]:
     """Photos of a theme that are worth showing, in order of time"""
     kind, _, value = theme.partition(":")
     condition, values = "visible.id IN (SELECT value FROM json_each(?))", [value]
@@ -203,7 +205,7 @@ def _good(source: Source, theme: str) -> list[sqlite3.Row]:
     elif kind == "word":
         condition = "visible.id IN (SELECT photo FROM content WHERE word = ?)"
         values = [value]
-    elif kind == "month":
+    elif kind in ("month", "year"):
         # The inner query is only a fast preselection, see timeline.py.
         condition = """visible.taken_at BETWEEN ? AND ? AND visible.id IN
             (SELECT id FROM main.timeline WHERE taken_at BETWEEN ? AND ?
@@ -215,7 +217,7 @@ def _good(source: Source, theme: str) -> list[sqlite3.Row]:
         return []
     marks = ", ".join("?" * len(source.areas))
     rows = source.snapshot.execute(
-        f"""SELECT visible.id, visible.sha256, file.sharpness,
+        f"""SELECT visible.id, visible.sha256, visible.taken_at, file.sharpness,
             visible.id IN (SELECT photo FROM log.edit WHERE field = 'favorite' AND value = 1)
                 AS favorite
         FROM visible JOIN photo ON photo.id = visible.id
