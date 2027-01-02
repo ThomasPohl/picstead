@@ -379,6 +379,17 @@ MIGRATIONS = (
         PRIMARY KEY (area, sha256)
     ) WITHOUT ROWID
     """,
+    """
+    -- Faces with a correction by hand that made the run divide a group, by the new group.
+    -- Its name is the one of these faces.
+    CREATE TABLE taught_face (
+        number INTEGER NOT NULL,
+        photo TEXT NOT NULL,
+        x INTEGER NOT NULL,
+        y INTEGER NOT NULL,
+        PRIMARY KEY (number, photo, x, y)
+    ) WITHOUT ROWID
+    """,
 )
 
 

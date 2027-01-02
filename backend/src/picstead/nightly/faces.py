@@ -7,12 +7,14 @@ change log of the service and refer to a place in a photo, so they survive anoth
 """
 
 import io
+import json
 import logging
 import sqlite3
 import time
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import closing
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 
@@ -20,12 +22,15 @@ from PIL import Image
 
 from picstead.config import Config, Faces
 from picstead.database import open_database, transaction
+from picstead.facebox import Box, best_match
 from picstead.nightly.handover import FaceRow, Handover
 from picstead.nightly.models import Model, ModelError, find, fingerprint, need_libraries
 from picstead.nightly.progress import progress
 from picstead.previews import PreviewStore
+from picstead.run_status import FACE_EXAMPLES
 
 if TYPE_CHECKING:
+    from picstead.nightly.corrections import Example
     from picstead.nightly.facemodel import Face
 
 log = logging.getLogger(__name__)
@@ -34,6 +39,7 @@ DATABASE = "faces.db"
 # Places in photos are stored as whole numbers.
 UNIT = 10_000
 _BATCH = 50
+_BOX = ("x", "y", "width", "height")
 # Pixels in the preview. Smaller faces have too little detail to tell people apart.
 _MIN_SIZE = 48
 # Groups with at least this similarity are offered as the same person.
@@ -124,7 +130,7 @@ def update(
         with closing(open_database(config.library_dir / DATABASE, _MIGRATIONS)) as store:
             only = config.helper is not None and config.helper.only
             find_all(connection, store, previews, name, start, end, Handover(config), only)
-            group(connection, store, same)
+            group(connection, store, same, _labels(config))
     except ModelError as error:
         log.error("No faces: %s", error)
     except Exception:
@@ -136,6 +142,7 @@ def forget(connection: sqlite3.Connection, folder: Path) -> None:
     with transaction(connection):
         connection.execute("DELETE FROM face")
         connection.execute("DELETE FROM similar_group")
+        connection.execute("DELETE FROM taught_face")
     for ending in ("", "-wal", "-shm"):
         (folder / f"{DATABASE}{ending}").unlink(missing_ok=True)
 
@@ -232,11 +239,77 @@ def _whole(box: tuple[float, float, float, float]) -> tuple[int, int, int, int]:
     return x, y, width, height
 
 
-def group(connection: sqlite3.Connection, store: sqlite3.Connection, same: float) -> None:
+@dataclass(frozen=True)
+class Label:
+    """What people said about a place in a photo, see service/face_examples.py"""
+
+    photo: str
+    box: Box
+    whole: bool
+    person: int | None
+
+
+def _labels(config: Config) -> list[Label]:
+    """The latest comes last."""
+    if config.settings_dir is None:
+        return []
+    try:
+        text = (config.settings_dir / FACE_EXAMPLES).read_text(encoding="utf-8")
+        return [_label(entry) for entry in json.loads(text)["faces"]]
+    except FileNotFoundError:
+        return []
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        log.warning("Corrected faces are left out: %s", error)
+        return []
+
+
+def _label(entry: dict[str, Any]) -> Label:
+    x, y, width, height = (int(value) for value in entry["box"])
+    person = entry["person"]
+    return Label(
+        str(entry["photo"]),
+        (x, y, width, height),
+        bool(entry["whole"]),
+        None if person is None else int(person),
+    )
+
+
+def _examples(
+    labels: Sequence[Label], contents: Mapping[str, str], faces: Sequence[sqlite3.Row]
+) -> "tuple[dict[int, Example], dict[int, str]]":
+    """What is known about faces, by position, and a photo for each of them"""
+    from picstead.nightly.corrections import Example
+
+    places: dict[str, list[int]] = defaultdict(list)
+    for position, face in enumerate(faces):
+        places[face["sha256"]].append(position)
+    examples: dict[int, Example] = {}
+    photos: dict[int, str] = {}
+    for label in labels:
+        positions = places.get(contents.get(label.photo, ""), [])
+        boxes = [tuple(faces[position][name] for name in _BOX) for position in positions]
+        best = best_match(label.box, boxes)
+        if best is None:
+            continue
+        position = positions[best]
+        kind = "whole" if label.whole else "single"
+        known = examples.get(position, Example())
+        examples[position] = replace(known, **{kind: (label.person,)})
+        photos[position] = label.photo
+    return examples, photos
+
+
+def group(
+    connection: sqlite3.Connection,
+    store: sqlite3.Connection,
+    same: float,
+    labels: Sequence[Label] = (),
+) -> None:
     """Areas are separate: faces in private photos never influence other areas."""
     import numpy as np
 
     from picstead.nightly.clusters import cluster, similar_groups
+    from picstead.nightly.corrections import divide
 
     photos: dict[str, dict[str, list[str]]] = defaultdict(lambda: defaultdict(list))
     for row in connection.execute(
@@ -247,14 +320,26 @@ def group(connection: sqlite3.Connection, store: sqlite3.Connection, same: float
     rows = store.execute("SELECT * FROM face ORDER BY sha256, x, y, id").fetchall()
     found: list[tuple[Any, ...]] = []
     pairs: list[tuple[int, int, float]] = []
+    taught: list[tuple[int, str, int, int]] = []
     first = 1  # Numbers of groups are unique in all areas.
     for area in sorted(photos):
         faces = [row for row in rows if row["sha256"] in photos[area]]
         if not faces:
             continue
         features = np.stack([np.frombuffer(row["features"], "<f4") for row in faces])
-        groups = [first + number for number in cluster(features, same)]
-        first += len(faces)
+        whole = cluster(features, same)
+        contents = {id: sha256 for sha256, ids in photos[area].items() for id in ids}
+        examples, known = _examples(labels, contents, faces)
+        divided = divide(features, whole, examples, same)
+        groups = [first + number for number in divided.groups]
+        taught += [
+            (first + number, known[position], faces[position]["x"], faces[position]["y"])
+            for number, positions in divided.taught.items()
+            for position in positions
+        ]
+        # Parts of one group look alike, but people said that they are not the same.
+        origin = dict(zip(groups, whole, strict=True))
+        first = max(groups) + 1
         sizes = np.unique(np.array(groups), return_counts=True)
         large = {int(name) for name, size in zip(*sizes, strict=True) if size >= 3}
         for face, number in zip(faces, groups, strict=True):
@@ -262,12 +347,15 @@ def group(connection: sqlite3.Connection, store: sqlite3.Connection, same: float
             quality = face["size"] * face["score"]
             found += [(photo, *place, quality, number) for photo in photos[area][face["sha256"]]]
         if chosen := [position for position, number in enumerate(groups) if number in large]:
-            pairs += similar_groups(
+            similar = similar_groups(
                 features[chosen], [groups[position] for position in chosen], _SIMILAR, _MOST_SIMILAR
             )
+            pairs += [pair for pair in similar if origin[pair[0]] != origin[pair[1]]]
     with transaction(connection):
         connection.execute("DELETE FROM face")
         connection.executemany("INSERT OR IGNORE INTO face VALUES (?, ?, ?, ?, ?, ?, ?)", found)
         connection.execute("DELETE FROM similar_group")
         connection.executemany("INSERT INTO similar_group VALUES (?, ?, ?)", pairs)
+        connection.execute("DELETE FROM taught_face")
+        connection.executemany("INSERT INTO taught_face VALUES (?, ?, ?, ?)", taught)
     log.info("%s faces in %s groups", len(found), len({row[-1] for row in found}))

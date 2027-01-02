@@ -6,6 +6,9 @@ places in photos and not to a group, because the groups are made anew by every r
 - An entry for a whole group names all faces that end up in one group with this face.
 - An entry for a single face only counts there and is stronger. It corrects mistakes.
 - An entry without a name says that a face or a group is nobody to remember.
+
+The run learns from both kinds, see nightly/corrections.py. If it makes a group because of
+entries for single faces, this group has their name.
 """
 
 import io
@@ -19,6 +22,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from picstead.database import transaction
+from picstead.facebox import Box, best_match
 from picstead.service.tags import key_of
 from picstead.text import search_text
 
@@ -29,11 +33,7 @@ MAX_FACES = 500
 MIN_GROUP = 3
 MAX_GROUPS = 60
 SAMPLES = 9
-_MIN_OVERLAP = 0.3
 _TILE = 200
-
-
-Box = tuple[int, int, int, int]
 
 
 @dataclass(frozen=True, slots=True)
@@ -73,6 +73,8 @@ class People:
     named: dict[str, list[Face]] = field(default_factory=dict)
     # Numbers of groups that are similar, the most similar first
     similar: dict[int, list[int]] = field(default_factory=dict)
+    # Faces whose own entries give a group its name, by group
+    taught: dict[int, list[str]] = field(default_factory=dict)
 
     def name_of(self, face: Face) -> str | None:
         if face.id in self.single:
@@ -123,12 +125,18 @@ def _load(snapshot: sqlite3.Connection) -> People:
         people.by_group.setdefault(face.group, []).append(face)
     for row in snapshot.execute("SELECT * FROM similar_group ORDER BY similarity DESC"):
         people.similar.setdefault(row["number"], []).append(row["other"])
+    for row in snapshot.execute("SELECT * FROM taught_face ORDER BY number, photo, x, y"):
+        example = people.faces.get(f"{row['photo']}-{row['x']}-{row['y']}")
+        members = people.by_group.get(row["number"])
+        # A photo that went to another area must not give names to this one.
+        if example and members and example.group > 0 and example.area == members[0].area:
+            people.taught.setdefault(row["number"], []).append(example.id)
     return people
 
 
 def _label(snapshot: sqlite3.Connection, old: People) -> People:
     """The same faces with the current names"""
-    people = People(old.faces, old.by_photo, old.by_group, similar=old.similar)
+    people = People(old.faces, old.by_photo, old.by_group, similar=old.similar, taught=old.taught)
     votes: dict[int, Counter[str | None]] = defaultdict(Counter)
     # The latest entry comes last, so it wins.
     for row in snapshot.execute("SELECT * FROM log.face_label ORDER BY number"):
@@ -143,7 +151,12 @@ def _label(snapshot: sqlite3.Connection, old: People) -> People:
             votes[face.group][row["name"]] = count + 1
         else:
             people.single[face.id] = row["name"]
+    for group, examples in people.taught.items():
+        if group not in votes:
+            votes[group].update(name for id in examples if (name := people.single.get(id)))
     for group, names in votes.items():
+        if not names:
+            continue
         most = max(names.values())
         people.groups[group] = [name for name, count in names.items() if count == most][-1]
     faces = {face.id: face for group in people.groups for face in people.by_group[group]}
@@ -160,17 +173,8 @@ def _find(people: People, label: sqlite3.Row) -> Face | None:
         return exact
     box = (label["x"], label["y"], label["width"], label["height"])
     faces = people.by_photo.get(label["photo"], [])
-    best = max(faces, key=lambda face: _overlap(face.box, box), default=None)
-    return best if best and _overlap(best.box, box) >= _MIN_OVERLAP else None
-
-
-def _overlap(first: Sequence[int], second: Sequence[int]) -> float:
-    width = min(first[0] + first[2], second[0] + second[2]) - max(first[0], second[0])
-    height = min(first[1] + first[3], second[1] + second[3]) - max(first[1], second[1])
-    if width <= 0 or height <= 0:
-        return 0.0
-    shared = width * height
-    return shared / (first[2] * first[3] + second[2] * second[3] - shared)
+    best = best_match(box, [face.box for face in faces])
+    return None if best is None else faces[best]
 
 
 def _in_trash(snapshot: sqlite3.Connection) -> set[str]:
@@ -376,6 +380,7 @@ def before_move(people: People, photos: Collection[str]) -> list[Entry]:
             entries.append(Entry(face.photo, face.box, False, True, name))
         if (face.id, True) in people.labels:
             groups.add(face.group)
+        groups.update(group for group, ids in people.taught.items() if face.id in ids)
     for group in sorted(groups):
         # Those that stay may have their name only from a face that leaves.
         staying = [face for face in people.by_group[group] if face.photo not in photos]

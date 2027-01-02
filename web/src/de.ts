@@ -546,7 +546,8 @@ export const de = {
     "Der Name gilt auch für {others} mit diesem Gesicht.",
   "other item": "andere Aufnahme",
   "other items": "andere Aufnahmen",
-  "The name applies to this photo only.": "Der Name gilt nur für dieses Bild.",
+  "The name applies to this photo only. From the next run on, similar faces can follow.":
+    "Der Name gilt nur für dieses Bild. Ab dem nächsten Lauf können ähnliche Gesichter folgen.",
   "No name": "Kein Name",
   Place: "Ort",
   "Probably {name}": "Vermutlich {name}",
@@ -726,7 +727,8 @@ export const de = {
   "{faces} without {name}.": "{faces} ohne {name}.",
   "{faces} with {name}.": "{faces} mit {name}.",
   "Someone else": "Jemand anderes",
-  "The name applies only to {faces}.": "Der Name gilt nur für {faces}.",
+  "The name applies only to {faces}. From the next run on, similar ones can follow.":
+    "Der Name gilt nur für {faces}. Ab dem nächsten Lauf können ähnliche folgen.",
 
   // people-page.tsx
   "Check faces": "Gesichter prüfen",

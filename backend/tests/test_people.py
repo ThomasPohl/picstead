@@ -1,5 +1,6 @@
 import hashlib
 import random
+import sqlite3
 from collections.abc import Callable
 from contextlib import closing
 from dataclasses import replace
@@ -12,17 +13,27 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from picstead.config import Config, ConfigError, Faces, parse_config
+from picstead.library import DATABASE
 from picstead.nightly import faces
 from picstead.nightly.clusters import cluster, similar_groups
+from picstead.nightly.corrections import Example, divide
 from picstead.nightly.facemodel import Face, _similarity, overlap
 from picstead.nightly.run import run
+from picstead.run_status import FACE_EXAMPLES
 from picstead.service import accounts
 from picstead.service.app import create_app
 
 from .conftest import GUARD, PASSWORD, Library, sign_in
 
 ANNA, BEN, STRANGER = (220, 40, 40), (40, 40, 220), (40, 200, 40)
-_DIRECTIONS = {ANNA: 0, BEN: 1, STRANGER: 2}
+# Looks so much like the first person that both end up in one group
+DOUBLE = (220, 200, 40)
+_FEATURES = {
+    ANNA: (1.0, 0.0, 0.0, 0.0),
+    BEN: (0.0, 1.0, 0.0, 0.0),
+    STRANGER: (0.0, 0.0, 1.0, 0.0),
+    DOUBLE: (0.8, 0.0, 0.0, 0.6),
+}
 
 
 class ColorFinder:
@@ -38,10 +49,9 @@ class ColorFinder:
             half = image.crop((left, 0, left + image.width // 2, image.height))
             color = half.convert("RGB").resize((1, 1)).getpixel((0, 0))
             assert isinstance(color, tuple)
-            for known, direction in _DIRECTIONS.items():
+            for known, looks in _FEATURES.items():
                 if max(abs(a - b) for a, b in zip(color, known, strict=True)) < 12:
-                    features = np.zeros(8, np.float32)
-                    features[direction] = 1
+                    features = np.array(looks, np.float32)
                     box = (side / 2 + 0.1 + self.move, 0.2, 0.3, 0.6)
                     found.append(Face(box, 0.9, 100 + image.width / 100, features))
         return found
@@ -285,12 +295,152 @@ def test_settings() -> None:
             parse_config({**raw, "faces": wrong}, base)
 
 
+@pytest.fixture
+def mistaken(album: Library) -> Library:
+    """Two people in one group"""
+    for number in range(3):
+        # Different backgrounds, so that these do not count as versions of one photo
+        gray = (number * 60,) * 3
+        picture(album.photos / "shared" / "Leute" / f"c{number}.png", DOUBLE, gray)
+    settings = album.folder / "settings"
+    settings.mkdir(exist_ok=True)
+    config = replace(album.config, settings_dir=settings)
+    run(config)
+    return replace(album, config=config)
+
+
+def face_in(library: Library, client: TestClient, name: str) -> dict[str, Any]:
+    """The only face in a shared photo"""
+    with closing(sqlite3.connect(library.config.library_dir / DATABASE)) as connection:
+        query = "SELECT id FROM photo WHERE area = 'shared' AND path = ?"
+        [photo] = connection.execute(query, (f"Leute/{name}.png",)).fetchone()
+    [face] = client.get(f"/api/photos/{photo}/info").json()["faces"]
+    found: dict[str, Any] = face
+    return found
+
+
+def test_corrections_teach_the_next_run(mistaken: Library) -> None:
+    with open_app(mistaken.config) as client:
+        sign_in(client, "ben")
+        [large] = [group for group in groups(client) if group["photos"] == 8]
+        face = face_in(mistaken, client, "c0")
+        other = face_in(mistaken, client, "a0")
+        change(client, faces=[other["id"]], whole=True, name="Anna")
+        assert people(client) == {"Anna": 8}
+        change(client, faces=[face["id"]], name="Carla")
+        assert people(client) == {"Anna": 7, "Carla": 1}
+        text = (mistaken.folder / "settings" / FACE_EXAMPLES).read_text()
+        assert "Carla" not in text and "Anna" not in text
+
+        picture(mistaken.photos / "shared" / "Leute" / "c9.png", DOUBLE, (0, 0, 0))
+        run(mistaken.config)
+        assert people(client) == {"Anna": 5, "Carla": 4}
+        assert face_in(mistaken, client, "c9")["name"] == "Carla"
+        # Nobody has to be told that these look alike.
+        assert not any("Anna" in group["similar"] for group in groups(client))
+
+        # Those that followed the correction do so again, and the run divides nothing anymore.
+        change(client, faces=[face["id"]], whole=False, name="Anna")
+        assert people(client) == {"Anna": 9}
+        run(mistaken.config)
+        assert people(client) == {"Anna": 9}
+        assert large["photos"] == 8
+
+
+def test_not_this_person_teaches_the_next_run(mistaken: Library) -> None:
+    with open_app(mistaken.config) as client:
+        sign_in(client, "ben")
+        anna = face_in(mistaken, client, "a0")["id"]
+        change(client, faces=[anna], whole=True, name="Anna")
+        change(client, faces=[face_in(mistaken, client, "c0")["id"]], name=None)
+        run(mistaken.config)
+        assert people(client) == {"Anna": 5}
+        assert face_in(mistaken, client, "c1")["name"] is None
+
+
+def test_corrections_in_private_stay_private(mistaken: Library) -> None:
+    with open_app(mistaken.config) as client:
+        sign_in(client, "anna")
+        shared = face_in(mistaken, client, "a0")["id"]
+        change(client, faces=[shared], whole=True, name="Anna")
+        face = face_in(mistaken, client, "c0")["id"]
+        change(client, faces=[face], name="Carla")
+        run(mistaken.config)
+        assert people(client)["Carla"] == 3
+        id = random.randbytes(16).hex()
+        body = {"id": id, "photos": [face.split("-")[0]], "area": "private-anna"}
+        assert client.post("/api/areas", json=body).status_code == 200
+        # Only the photo in the private area gets the new name.
+        change(client, faces=[face], name="Geheim")
+        sign_in(client, "ben")
+        assert people(client) == {"Anna": 5, "Carla": 2}
+        run(mistaken.config)
+        assert "Geheim" not in people(client)
+        assert people(client)["Carla"] == 2
+
+
+def test_damaged_corrections_are_left_out(
+    mistaken: Library, caplog: pytest.LogCaptureFixture
+) -> None:
+    file = mistaken.folder / "settings" / FACE_EXAMPLES
+    for text in ("{", "[]", '{"faces": [{"photo": "x"}]}', '{"faces": [3]}'):
+        caplog.clear()
+        file.write_text(text)
+        run(mistaken.config)
+        assert "Corrected faces are left out" in caplog.text
+    with open_app(mistaken.config) as client:
+        sign_in(client, "ben")
+        assert [group["photos"] for group in groups(client)] == [8, 5]
+
+
+def unit(rows: Any) -> Any:
+    return (rows / np.linalg.norm(rows, axis=-1, keepdims=True)).astype(np.float32)
+
+
+def test_dividing_groups() -> None:
+    rng = np.random.default_rng(1)
+    common = unit(rng.normal(size=128))
+    # Three people who look alike, in one group
+    centers = unit(common + 0.75 * unit(rng.normal(size=(3, 128))))
+    true = np.repeat([0, 1, 2], [200, 60, 12])
+    features = unit(centers[true] + 0.7 * unit(rng.normal(size=(272, 128))))
+    one = [0] * 272
+
+    def shares(examples: dict[int, Example]) -> list[list[int]]:
+        found = np.array(divide(features, one, examples, 0.45).groups)
+        return [np.bincount(found[true == person], minlength=3).tolist() for person in range(3)]
+
+    # One name, or a name and a correction that agree: nothing changes.
+    assert divide(features, one, {}, 0.45).groups == one
+    assert divide(features, one, {0: Example(whole=(7,))}, 0.45).groups == one
+    agreeing = {0: Example(whole=(7,)), 5: Example(single=(7,))}
+    assert divide(features, one, agreeing, 0.45).groups == one
+
+    # A few corrections bring most faces of this person, and nobody else leaves.
+    corrected = {0: Example(whole=(7,)), **{n: Example(single=(8,)) for n in (260, 261, 262)}}
+    [first, second, third] = shares(corrected)
+    assert first == [200, 0, 0]
+    assert second[1] <= 1
+    assert third[1] >= 9
+    found = divide(features, one, corrected, 0.45)
+    assert found.taught == {1: [260, 261, 262]}
+
+    # Two names for the group, although one has far fewer examples
+    named = {0: Example(whole=(7,)), **{n: Example(whole=(8,)) for n in range(200, 209)}}
+    [first, second, _] = shares(named)
+    assert first[0] >= 195
+    assert second[1] >= 57
+
+
+def test_a_named_face_with_a_correction_keeps_the_name_of_the_group() -> None:
+    features = unit(np.array([[1, 0.1], [1, 0], [1, 0.05], [1, 0.02]]))
+    examples = {0: Example(whole=(1,), single=(2,))}
+    # The name of the group is attached to the first face.
+    assert divide(features, [4] * 4, examples, 0.45).groups[0] == 4
+
+
 def test_groups_of_similar_faces() -> None:
     rng = np.random.default_rng(1)
-
-    def unit(rows: Any) -> Any:
-        return (rows / np.linalg.norm(rows, axis=1, keepdims=True)).astype(np.float32)
-
     centers = unit(rng.normal(size=(6, 128)))
     true = np.repeat(np.arange(6), 50)
     features = unit(centers[true] + 0.8 * unit(rng.normal(size=(300, 128))))

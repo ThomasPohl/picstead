@@ -199,7 +199,7 @@ This also works after a new installation, as soon as a run has indexed all photo
 
 Both are off until you switch them on yourself. Photos and results do not leave the Pi.
 
-- **People:** The run looks for faces in the previews and groups similar ones. You give names in the app under “Collections”, “People”. To find mistakes, open a person and then “Check faces”.
+- **People:** The run looks for faces in the previews and groups similar ones. You give names in the app under “Collections”, “People”. To find mistakes, open a person and then “Check faces”. The next run learns from corrections, if `settings` is set under `[storage]`.
 - **Contents:** The run recognizes about 350 things such as “beach”, “dog” or “Christmas tree”. The search finds them like places, in English and German.
 
 ```sh

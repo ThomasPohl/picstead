@@ -112,7 +112,7 @@ function People({ photo, first }: { photo: Photo; first: Info["faces"] }) {
           hint={
             asking.whole && asking.others
               ? t("The name also applies to {others} with this face.", { others: count(asking.others, t("other item"), t("other items")) })
-              : t("The name applies to this photo only.")
+              : t("The name applies to this photo only. From the next run on, similar faces can follow.")
           }
           nobody={t("No name")}
           busy={busy}

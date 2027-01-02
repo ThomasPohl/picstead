@@ -7,7 +7,7 @@ import threading
 import time
 from collections import Counter
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Sequence
-from contextlib import asynccontextmanager, contextmanager
+from contextlib import asynccontextmanager, closing, contextmanager
 from datetime import date, datetime
 from functools import partial
 from pathlib import Path as FilePath
@@ -34,6 +34,7 @@ from picstead.service import (
     changes,
     date_rules,
     duplicates,
+    face_examples,
     highlights,
     import_requests,
     locations,
@@ -472,7 +473,9 @@ def create_app(config: Config) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         accounts.open_accounts(config.service_dir).close()  # upgrade the schema once
-        changes.open_changes(config.service_dir).close()
+        with closing(changes.open_changes(config.service_dir)) as log:
+            # The app may be newer than the names, or the log was restored.
+            face_examples.export(log, config.settings_dir)
         if log_copy:
             log_copy.start()
         if backup:
@@ -1456,6 +1459,7 @@ def create_app(config: Config) -> FastAPI:
         ids = area_ids(current)
         if body.undo:
             people.undo(log, ids, id=body.id, user=current.user, change=body.undo)
+            face_examples.export(log, config.settings_dir)
             return
         known = faces.get(snapshot)
         if body.person is None:
@@ -1469,6 +1473,7 @@ def create_app(config: Config) -> FastAPI:
         else:
             entries = people.not_this(known, ids, set(body.photos), body.person)
         people.save(log, snapshot, id=body.id, user=current.user, entries=entries)
+        face_examples.export(log, config.settings_dir)
 
     @app.get("/api/faces/{face}")
     def face_tile(face: FaceId, current: SignedIn, snapshot: Library) -> Response:
@@ -1585,6 +1590,7 @@ def create_app(config: Config) -> FastAPI:
             changed = area_changes.undo(
                 log, id=body.id, user=current.user, photos=photos, change=body.undo
             )
+            face_examples.export(log, config.settings_dir)
             return {"changed": changed}
         if body.area is None or body.area not in ids:
             raise HTTPException(404, "Unknown area")
@@ -1598,6 +1604,7 @@ def create_app(config: Config) -> FastAPI:
         changed = area_changes.move(
             log, id=body.id, user=current.user, photos=photos, area=body.area
         )
+        face_examples.export(log, config.settings_dir)
         return {"changed": changed}
 
     @app.get("/api/cameras")
