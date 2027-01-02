@@ -275,6 +275,8 @@ The search for people is off until `[faces]` in the configuration switches it on
 - A name applies to the whole group or only to one face. The entry for a single face comes first. “Nobody” is an empty name.
 - In the full-screen view, a name appears while the mouse is over the face, see `web/src/face-names.tsx`. On phones, the names are in the details.
 - `/api/people/faces` lists all faces of a person, see `web/src/faces-page.tsx`. Faces of one group stay next to each other, the largest group first. So a wrong group stands out, and single mistakes can be selected and corrected together.
+- **Corrections teach the run.** The service leaves `faces.json` in the folder for settings, see `service/face_examples.py`. It has places in photos and numbers in place of names, and nothing about photos that were moved to another area. `nightly/corrections.py` then divides groups: if one got two names, its faces are divided among them. And a face that looks clearly more like a corrected one than like its own group follows the correction. Groups without a contradiction stay exactly as they are.
+- A group that only exists because of corrections has the name of the corrected faces (`taught_face`). All of this is made anew by every run, so taking a correction back is enough to undo its effect.
 - Like a tag, a person is only their name. Two groups with the same name are one person.
 
 ### Another model

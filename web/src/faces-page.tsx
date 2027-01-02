@@ -135,7 +135,7 @@ export function FacesPage({ name, state, onError }: Props) {
           faces={chosen.slice(0, SAMPLES)}
           first={[]}
           known={known.filter((other) => other !== name)}
-          hint={t("The name applies only to {faces}.", { faces: chosenText })}
+          hint={t("The name applies only to {faces}. From the next run on, similar ones can follow.", { faces: chosenText })}
           nobody={t("No name")}
           busy={busy}
           onName={(right) => void correct(right)}
