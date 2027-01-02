@@ -70,7 +70,11 @@ export function CollectionsPage({ overview, onError }: Props) {
         <a class="hint" href={ALBUMS}>
           {picture(trip.covers[0])}
           <b>
-            {trips.length === 1 ? t("Trip detected") : count(trips.length, t("trip"), t("trips")) + t(" detected")}
+            {trips.length > 1
+              ? t("Trips and outings detected")
+              : trip.first === trip.last
+                ? t("Outing detected")
+                : t("Trip detected")}
             <small>{tripName(trip)}{trips.length > 1 && t(" and more")}</small>
           </b>
           <span class="button">{t("View")}</span>

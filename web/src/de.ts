@@ -307,9 +307,9 @@ export const de = {
 
   // collections-page.tsx
   "Trip detected": "Reise erkannt",
+  "Outing detected": "Ausflug erkannt",
   trip: "Reise",
   trips: "Reisen",
-  " detected": " erkannt",
   " and more": " und weitere",
   View: "Ansehen",
   People: "Personen",

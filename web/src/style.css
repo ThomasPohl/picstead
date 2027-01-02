@@ -2,15 +2,15 @@
   color-scheme: light dark;
   --background: light-dark(#fff, #000);
   --text: light-dark(#101415, #f3f6f6);
-  --dim: light-dark(#566064, #a3aeb1);
-  --soft: light-dark(#eef2f2, #1a1f20);
-  --line: light-dark(#d9e0e1, #2c3335);
-  --accent: light-dark(#00616b, #74d5de);
-  --on-accent: light-dark(#fff, #00282d);
+  --dim: light-dark(#5a5f70, #a9adbb);
+  --soft: light-dark(#f0f1f6, #1b1d25);
+  --line: light-dark(#dcdee8, #2f323d);
+  --accent: light-dark(#3d4bb8, #b4bdff);
+  --on-accent: light-dark(#fff, #141c5c);
   --warning: light-dark(#8a4b00, #ffc168);
   --danger: light-dark(#a8201a, #ffb4ab);
   --on-danger: light-dark(#fff, #3b0705);
-  --tint: light-dark(#d5eef0, #0d3a40);
+  --tint: light-dark(#e3e6fb, #2a3160);
   /* Space that the navigation takes, see .sections */
   --below: 0px;
   --beside: 0px;
@@ -711,7 +711,7 @@ input[type="radio"] {
   overflow-y: auto;
   overscroll-behavior: contain;
   border-radius: 20px 20px 0 0;
-  background: #1d2325;
+  background: #1d1f27;
 }
 
 .sheet header {
@@ -731,7 +731,7 @@ input[type="radio"] {
 
 .sheet dt {
   margin-top: 14px;
-  color: #a9b4b6;
+  color: #a9adbb;
   font-size: 15px;
 }
 
@@ -742,7 +742,7 @@ input[type="radio"] {
 
 .sheet dd small {
   margin-left: 8px;
-  color: #a9b4b6;
+  color: #a9adbb;
 }
 
 .sheet dd.choices {
@@ -754,7 +754,7 @@ input[type="radio"] {
 }
 
 .sheet dd.other {
-  color: #a9b4b6;
+  color: #a9adbb;
 }
 
 .bar p {
@@ -794,7 +794,7 @@ input[type="radio"] {
   margin: 0 auto;
   padding: 6px 6px 6px 18px;
   border-radius: 28px;
-  background: #2c3335;
+  background: #2f323d;
 }
 
 .notice[hidden] {
@@ -1375,7 +1375,7 @@ span.face,
 }
 
 .sheet th {
-  color: #a9b4b4;
+  color: #a9adbb;
 }
 
 /* Managing Picstead */
@@ -1458,6 +1458,10 @@ progress {
   padding: 12px;
   border: 1px solid var(--line);
   border-radius: 18px;
+}
+
+.trip p small {
+  display: block;
 }
 
 .trip p {
