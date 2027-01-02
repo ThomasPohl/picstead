@@ -213,7 +213,8 @@ def sign_in(connection: sqlite3.Connection, name: str, password: str, device: st
 def find_session(connection: sqlite3.Connection, token: str) -> Session | None:
     row = connection.execute(
         """SELECT id, user, last_seen, admin, meters
-        FROM session JOIN user ON user.name = session.user WHERE token_hash = ? AND last_seen >= ?""",
+        FROM session JOIN user ON user.name = session.user
+        WHERE token_hash = ? AND last_seen >= ?""",
         (token_hash(token), _oldest()),
     ).fetchone()
     if row is None:
