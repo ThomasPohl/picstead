@@ -3,6 +3,7 @@ import { type Photo, api, liveUrl, originalUrl, previewUrl } from "./api";
 import { photoName } from "./format";
 import { Play } from "./icons";
 import { type Size, fit } from "./zoom";
+import { t } from "./i18n";
 
 /** Used until the size of a photo is known */
 const UNKNOWN: Size = { width: 4, height: 3 };
@@ -28,7 +29,7 @@ interface Props {
 export function Slide({ photo, screen, margin, playing, onPlay, onEnd, ...rest }: Props) {
   if (!photo) return null;
   const isVideo = photo[3] === 1;
-  if (!photo[2] && !isVideo) return <p>Dieses Bild ist nicht lesbar.</p>;
+  if (!photo[2] && !isVideo) return <p>{t("This photo is not readable.")}</p>;
   if (playing) {
     const room = { width: screen.width, height: screen.height - 2 * margin };
     return <Player photo={photo} rotation={rest.rotation} screen={room} onEnd={onEnd} />;
@@ -37,7 +38,7 @@ export function Slide({ photo, screen, margin, playing, onPlay, onEnd, ...rest }
     <>
       {photo[2] && <Picture key={photo[0]} photo={photo} screen={screen} {...rest} />}
       {isVideo && (
-        <button type="button" class="play" aria-label="Abspielen" onClick={onPlay}>
+        <button type="button" class="play" aria-label={t("Play")} onClick={onPlay}>
           <Play />
         </button>
       )}
@@ -69,7 +70,7 @@ function Picture({ photo, rotation, tile, screen, sharp, onProblem }: PicturePro
         <img src={tile} alt="" class="stand-in" draggable={false} style={style} />
       )}
       {state === "failed" ? (
-        <p>Das Bild lässt sich gerade nicht laden.</p>
+        <p>{t("The photo cannot be loaded at the moment.")}</p>
       ) : (
         <img
           src={previewUrl(photo)}
@@ -153,11 +154,11 @@ function Player({ photo, rotation, screen, onEnd }: PlayerProps) {
 }
 
 function problemText(status: number): string {
-  if (status === 200) return "Dieser Browser kann das Video nicht abspielen.";
+  if (status === 200) return t("This browser cannot play the video.");
   if (status === 404) {
-    return "Für dieses Video gibt es noch keine abspielbare Fassung. Sie entsteht nachts.";
+    return t("There is no playable version of this video yet. It will be made at night.");
   }
-  return "Das Video ist gerade nicht erreichbar.";
+  return t("The video cannot be reached at the moment.");
 }
 
 /** Whether the screen shows more pixels than the preview has. */

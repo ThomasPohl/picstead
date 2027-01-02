@@ -1,3 +1,4 @@
+import "./german";
 import { expect, test } from "vitest";
 import { cameraSettings, metadataName, metadataValue, sections } from "./metadata";
 

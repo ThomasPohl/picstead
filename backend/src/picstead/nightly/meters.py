@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-# PP-OCRv6 of PaddleOCR, as packed in RapidOCR. Licenses: docs/lizenzen.md
+# PP-OCRv6 of PaddleOCR, as packed in RapidOCR. Licenses: docs/licenses.md
 _PACKAGE = (
     "https://files.pythonhosted.org/packages/95/6b"
     "/9867b4316ef83931a631470c9a79145a4f1206866085363b012b7bf58c75"

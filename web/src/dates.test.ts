@@ -1,3 +1,4 @@
+import "./german";
 import { expect, test } from "vitest";
 import { dateOf, farApart, minutesBetween, partsOf, shiftText } from "./dates";
 import { monthName, takenAt } from "./format";

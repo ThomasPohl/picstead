@@ -2,28 +2,29 @@
 
 import { ApiError, type SortRequest } from "./api";
 import { count, dateTime, errorText } from "./format";
+import { t } from "./i18n";
 
 const PROBLEMS: Record<string, string> = {
-  taken: "weil am Ziel schon eine Datei mit diesem Namen liegt",
-  gone: "weil sie nicht mehr am alten Ort liegen",
-  changed: "weil sie sich inzwischen geändert haben",
-  invalid: "weil der Name oder der Ordner nicht erlaubt ist",
-  withdrawn: "weil du es zurückgezogen hast",
-  other: "weil sie gerade gesperrt sind",
+  taken: t("because a file with this name is already at the destination"),
+  gone: t("because they are not at the old location any more"),
+  changed: t("because they have changed in the meantime"),
+  invalid: t("because the name or the folder is not allowed"),
+  withdrawn: t("because you have withdrawn it"),
 };
+const OTHER = t("because they are locked at the moment");
 
 const BLOCKED: Record<NonNullable<SortRequest["blocked"]>, string> = {
-  "read-only": "Der Lauf darf in diesem Ordner nicht schreiben. Die Anleitung erklärt, wie das geht.",
-  unreachable: "Der Ordner war nicht erreichbar.",
-  full: "Auf dem Datenspeicher ist kein Platz mehr.",
-  locked: "Die Konfiguration erlaubt das Einsortieren hier nicht mehr.",
+  "read-only": t("The run may not write to this folder. The manual explains how to allow it."),
+  unreachable: t("The folder could not be reached."),
+  full: t("There is no space left on the storage."),
+  locked: t("The configuration does not allow sorting here any more."),
 };
 
 const REFUSED: Record<string, string> = {
-  outdated: "Die Vorschau hat sich inzwischen geändert. Bitte sieh sie dir noch einmal an.",
-  waiting: "Für diesen Bereich wartet schon ein Auftrag.",
-  nothing: "Es gibt nichts zu verschieben.",
-  undone: "Das wurde schon rückgängig gemacht.",
+  outdated: t("The preview has changed in the meantime. Please look at it again."),
+  waiting: t("A request is already waiting for this area."),
+  nothing: t("There is nothing to move."),
+  undone: t("This has already been undone."),
 };
 
 export function sortProblem(error: unknown): string {
@@ -32,19 +33,19 @@ export function sortProblem(error: unknown): string {
 
 /** What became of a request, one sentence each */
 export function requestText({ at, user, action, files, finished, blocked, moved, problems }: SortRequest): string[] {
-  const what = action === "undo" ? "Rückgängig" : "Einsortieren";
-  const start = `${what} vom ${dateTime(at)} (${user})`;
+  const what = action === "undo" ? t("Undo") : t("Sort into folders");
+  const start = t("{what} of {date} ({user})", { what, date: dateTime(at), user });
   if (!finished) {
     return [
-      `${start}: ${count(files, "Datei wartet", "Dateien warten")} auf den nächsten Lauf.`,
+      t("{start}: {files} for the next run.", { start, files: count(files, t("file waits"), t("files wait")) }),
       ...(blocked ? [BLOCKED[blocked]] : []),
     ];
   }
   return [
-    `${start}: ${count(moved, "Datei", "Dateien")} verschoben.`,
+    t("{start}: {moved} moved.", { start, moved: count(moved, t("file"), t("files")) }),
     ...Object.entries(problems).map(
       ([problem, number]) =>
-        `${count(number, "Datei blieb", "Dateien blieben")} liegen, ${PROBLEMS[problem] ?? PROBLEMS.other}.`,
+        t("{number} in place {value}.", { number: count(number, t("file stayed"), t("files stayed")), value: PROBLEMS[problem] ?? OTHER }),
     ),
   ];
 }

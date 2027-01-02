@@ -1,6 +1,7 @@
 import { ApiError, type Overview, type Photo, UNDATED } from "./api";
+import { LOCALE, t } from "./i18n";
 
-export const number = new Intl.NumberFormat("de-DE");
+export const number = new Intl.NumberFormat(LOCALE);
 
 export function count(value: number, one: string, many: string): string {
   return `${number.format(value)} ${value === 1 ? one : many}`;
@@ -8,23 +9,23 @@ export function count(value: number, one: string, many: string): string {
 
 export function mediaSummary({ images, videos }: { images: number; videos: number }): string {
   const parts = [];
-  if (images || !videos) parts.push(count(images, "Bild", "Bilder"));
-  if (videos) parts.push(count(videos, "Video", "Videos"));
+  if (images || !videos) parts.push(count(images, t("photo"), t("photos")));
+  if (videos) parts.push(count(videos, t("video"), t("videos")));
   return parts.join(", ");
 }
 
 /** "2027-08" becomes "August 2027" */
 export function monthName(month: string): string {
-  if (month === UNDATED) return "Ohne Datum";
-  const [year, number] = month.split("-").map(Number);
-  if (!number) return `${year}, Monat unbekannt`;
+  if (month === UNDATED) return t("Without date");
+  const [year = 0, number] = month.split("-").map(Number);
+  if (!number) return t("{year}, month unknown", { year });
   // Noon on the 15th is the same month in every time zone.
-  const date = new Date(year ?? 0, (number ?? 1) - 1, 15, 12);
-  return date.toLocaleDateString("de-DE", { month: "long", year: "numeric" });
+  const date = new Date(year, number - 1, 15, 12);
+  return date.toLocaleDateString(LOCALE, { month: "long", year: "numeric" });
 }
 
 export function monthNames(): string[] {
-  const format = new Intl.DateTimeFormat("de-DE", { month: "long" });
+  const format = new Intl.DateTimeFormat(LOCALE, { month: "long" });
   return Array.from({ length: 12 }, (_, month) => format.format(new Date(2001, month, 15, 12)));
 }
 
@@ -34,9 +35,9 @@ export function takenAt(value: string): string {
   if (value.length < 10) return monthName(value);
   if (value.length > 10) {
     const time = new Date(value);
-    return time.toLocaleString("de-DE", { dateStyle: "long", timeStyle: "short" });
+    return time.toLocaleString(LOCALE, { dateStyle: "long", timeStyle: "short" });
   }
-  return new Date(`${value}T12:00:00`).toLocaleDateString("de-DE", { dateStyle: "long" });
+  return new Date(`${value}T12:00:00`).toLocaleDateString(LOCALE, { dateStyle: "long" });
 }
 
 export function photoDate(photo: Photo): string {
@@ -45,7 +46,7 @@ export function photoDate(photo: Photo): string {
 
 /** How long ago a year is */
 export function yearsAgo(years: number): string {
-  return years === 1 ? "Vor einem Jahr" : `Vor ${years} Jahren`;
+  return years === 1 ? t("One year ago") : t("{years} years ago", { years });
 }
 
 /** 75 seconds become "1:15" */
@@ -60,25 +61,25 @@ export function fileSize(bytes: number): string {
   const [value, unit] =
     bytes < 1e6 ? [bytes / 1e3, "KB"] : bytes < 1e9 ? [bytes / 1e6, "MB"] : [bytes / 1e9, "GB"];
   const digits = value < 10 ? 1 : 0;
-  return `${value.toLocaleString("de-DE", { maximumFractionDigits: digits })} ${unit}`;
+  return `${value.toLocaleString(LOCALE, { maximumFractionDigits: digits })} ${unit}`;
 }
 
 /** Description for screen readers */
 export function photoName(photo: Photo): string {
   const [, , color, isVideo] = photo;
-  const kind = isVideo ? "Video" : color ? "Bild" : "Nicht lesbares Bild";
-  const length = photo[7] ? ` von ${playTime(photo[7])} Minuten` : "";
-  const stack = photo[8] ? `, Stapel mit ${photo[8]} Bildern` : "";
+  const kind = isVideo ? t("Video") : color ? t("Picture") : t("Unreadable picture");
+  const length = photo[7] ? t(" of {time} minutes", { time: playTime(photo[7]) }) : "";
+  const stack = photo[8] ? t(", stack of {value} photos", { value: photo[8] }) : "";
   return `${kind}${length}, ${photoDate(photo)}${stack}`;
 }
 
 export function dateTime(iso: string): string {
-  return new Date(iso).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
+  return new Date(iso).toLocaleString(LOCALE, { dateStyle: "medium", timeStyle: "short" });
 }
 
 /** "3. Dezember 2026" */
 export function day(iso: string): string {
-  return new Date(iso).toLocaleDateString("de-DE", { dateStyle: "long" });
+  return new Date(iso).toLocaleDateString(LOCALE, { dateStyle: "long" });
 }
 
 /** Today where the device is, not in Greenwich */
@@ -89,28 +90,28 @@ export function localDate(): string {
 }
 
 export function runSummary(run: Overview["run"]): string {
-  if (!run) return "Noch kein Index. Die Bilder erscheinen nach dem nächsten Lauf.";
+  if (!run) return t("No index yet. The photos appear after the next run.");
   const when = dateTime(run.finished_at);
   switch (run.state) {
     case "ok":
-      return `Stand: ${when}`;
+      return t("As of {when}", { when });
     case "partial":
-      return `Stand: ${when}. Einige Dateien folgen beim nächsten Lauf.`;
+      return t("As of {when}. Some files follow in the next run.", { when });
     case "failed":
-      return `Der Lauf vom ${when} hatte ein Problem. Der Stand kann veraltet sein.`;
+      return t("The run of {when} had a problem. This may be out of date.", { when });
   }
 }
 
 /** Favorites, albums, dates and everything else entered by hand */
 export function copySummary({ at, failed }: NonNullable<Overview["logCopy"]>): string {
-  const last = at ? `Zuletzt vollständig: ${dateTime(at)}.` : "";
-  if (failed) return `Eigene Eingaben wie Favoriten lassen sich gerade nicht sichern. ${last}`.trim();
-  return at ? `Eigene Eingaben gesichert: ${dateTime(at)}` : "Eigene Eingaben: noch keine Kopie.";
+  const last = at ? t("Last complete: {date}.", { date: dateTime(at) }) : "";
+  if (failed) return t("Own entries such as favorites cannot be backed up at the moment. {last}", { last }).trim();
+  return at ? t("Own entries backed up: {date}", { date: dateTime(at) }) : t("Own entries: no copy yet.");
 }
 
 export function backupSummary({ at, late }: NonNullable<Overview["backup"]>): string {
-  if (!at) return "Vom Backup der Fotos gibt es noch kein Lebenszeichen.";
-  return late ? `Das letzte Backup der Fotos ist vom ${dateTime(at)}.` : `Backup der Fotos: ${dateTime(at)}`;
+  if (!at) return t("There is no sign of life yet from the backup of the photos.");
+  return late ? t("The latest backup of the photos is from {date}.", { date: dateTime(at) }) : t("Backup of the photos: {date}", { date: dateTime(at) });
 }
 
 /** What somebody who manages Picstead should look at, the most important first */
@@ -119,7 +120,7 @@ export function warnings({ backup, logCopy, run, runLate }: Overview): string[] 
     ...(backup?.late ? [backupSummary(backup)] : []),
     ...(logCopy?.failed ? [copySummary(logCopy)] : []),
     ...(run && runLate && run.state !== "failed"
-      ? [`Der letzte Lauf war am ${dateTime(run.finished_at)}. Neue Bilder fehlen deshalb.`]
+      ? [t("The latest run was on {date}. New photos are therefore missing.", { date: dateTime(run.finished_at) })]
       : []),
   ];
 }
@@ -129,21 +130,21 @@ export function deviceName(agent: string): string {
   const devices: [RegExp, string][] = [
     [/iPhone/, "iPhone"],
     [/iPad/, "iPad"],
-    [/Android/, "Android-Gerät"],
-    [/Windows/, "Windows-PC"],
-    [/Macintosh/, "Mac oder iPad"],
-    [/Linux/, "Linux-Gerät"],
+    [/Android/, t("Android device")],
+    [/Windows/, t("Windows PC")],
+    [/Macintosh/, t("Mac or iPad")],
+    [/Linux/, t("Linux device")],
   ];
-  return devices.find(([pattern]) => pattern.test(agent))?.[1] ?? "Unbekanntes Gerät";
+  return devices.find(([pattern]) => pattern.test(agent))?.[1] ?? t("Unknown device");
 }
 
 export function errorText(error: unknown): string {
   if (error instanceof ApiError) {
-    if (error.status === 0) return "Picstead ist gerade nicht erreichbar.";
-    if (error.status === 401) return "Name oder Passwort stimmt nicht.";
+    if (error.status === 0) return t("Picstead cannot be reached at the moment.");
+    if (error.status === 401) return t("The name or password is wrong.");
     if (error.status === 429) {
-      return `Zu viele Versuche. Bitte ${count(error.retryAfter || 30, "Sekunde", "Sekunden")} warten.`;
+      return t("Too many attempts. Please wait {count}.", { count: count(error.retryAfter || 30, t("second"), t("seconds")) });
     }
   }
-  return "Das hat nicht geklappt. Bitte versuche es noch einmal.";
+  return t("That did not work. Please try again.");
 }

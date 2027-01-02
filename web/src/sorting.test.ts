@@ -1,3 +1,4 @@
+import "./german";
 import { expect, test } from "vitest";
 import { ApiError, type SortRequest } from "./api";
 import { requestText, sortProblem } from "./sorting";

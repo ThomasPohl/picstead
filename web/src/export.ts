@@ -1,5 +1,6 @@
 /** Copies of photos for other people or other apps, made on this device */
 import { ApiError, type Photo, api } from "./api";
+import { t } from "./i18n";
 
 const QUALITY = 0.92;
 /** Safari on phones refuses larger drawings. */
@@ -75,10 +76,10 @@ async function draw(source: Blob, rotation: number): Promise<Blob> {
   return blob;
 }
 
-/** "Foto 2027-08-14 15.30.00". Colons are not allowed everywhere. */
+/** "Photo 2027-08-14 15.30.00". Colons are not allowed everywhere. */
 export function exportName([, taken, , isVideo]: Photo): string {
   const date = taken.replace(/(-00)+$/, "").replace("T", " ").replaceAll(":", ".").slice(0, 19);
-  return `${isVideo ? "Video" : "Foto"}${/^\d{4}/.test(date) && !date.startsWith("0000") ? ` ${date}` : ""}`;
+  return `${isVideo ? t("Video") : t("Photo")}${/^\d{4}/.test(date) && !date.startsWith("0000") ? ` ${date}` : ""}`;
 }
 
 /** Each name only once, as they may end up in the same folder. */

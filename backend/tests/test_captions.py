@@ -54,10 +54,10 @@ def write(client: TestClient, status: int = 204, **body: Any) -> str:
 
 
 def test_search_and_own_captions(client: TestClient, library: Library) -> None:
-    for area in ("gemeinsam", "privat-anna"):
+    for area in ("shared", "private-anna"):
         path = library.photos / area / "20010203_Ausflug" / f"IMG_7{len(area)}.jpg"
         path.parent.mkdir()
-        save(path, **({"xmp": b""} if area == "privat-anna" else {}))
+        save(path, **({"xmp": b""} if area == "private-anna" else {}))
     run(library.config)
     sign_in(client, "ben")
     [photo] = find(client, "käthe")
@@ -92,7 +92,7 @@ def test_search_and_own_captions(client: TestClient, library: Library) -> None:
 
 def test_file_names(client: TestClient, library: Library) -> None:
     for name in ("IMG_4711.jpg", "DSC04712.JPG"):
-        path = library.photos / "gemeinsam" / "Sommer2001" / name
+        path = library.photos / "shared" / "Sommer2001" / name
         path.parent.mkdir(exist_ok=True)
         save(path)
     run(library.config)

@@ -1,0 +1,13 @@
+# Example of the folder to which Picstead copies favorites, albums and other entries by hand.
+# Adapt it and store it as /etc/systemd/system/mnt-entries.mount.
+[Unit]
+Description=Picstead: folder for the copy of entries by hand
+
+[Mount]
+# A folder of its own, not the one with the photos.
+What=//nas.example.org/picstead
+Where=/mnt/entries
+Type=cifs
+# Only the service may read and write here. Best use an account of its own.
+Options=rw,soft,echo_interval=10,nosuid,nodev,noexec,credentials=/etc/picstead/smb-credentials-entries,uid=picstead-service,gid=picstead,file_mode=0600,dir_mode=0700
+TimeoutSec=60

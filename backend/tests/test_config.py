@@ -16,7 +16,7 @@ def test_example_is_valid() -> None:
     config = load_config(Path(__file__).parents[2] / "config.example.toml")
     assert config.secure_cookies
     assert config.host == "127.0.0.1"
-    assert [area.id for area in config.areas if "ben" in area.members] == ["gemeinsam"]
+    assert [area.id for area in config.areas if "ben" in area.members] == ["shared"]
 
 
 def test_paths_are_relative_to_the_file(tmp_path: Path) -> None:

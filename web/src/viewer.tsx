@@ -11,6 +11,8 @@ import { ShareDialog } from "./share-dialog";
 import { Slide, needsOriginal, screenSize, sizeOf } from "./slide";
 import { type StackTools, stackAddress } from "./stack-page";
 import { fit } from "./zoom";
+import { t } from "./i18n";
+import { townName } from "./names";
 
 const SLIDE_GAP = 16;
 const DURATION = 220;
@@ -64,7 +66,7 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem, 
     if (!photo) return;
     setNotice(null);
     edits.change(photo[0], field, value).catch(() => {
-      setNotice({ text: "Die Änderung wurde nicht gespeichert." });
+      setNotice({ text: t("The change was not saved.") });
       onProblem();
     });
   }
@@ -73,7 +75,7 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem, 
     if (!photo?.[2]) return;
     change("rotation", (rotation + 90) % 360);
     const undo = () => change("rotation", rotation);
-    setNotice({ text: "Gedreht. Das Original bleibt unverändert.", undo });
+    setNotice({ text: t("Rotated. The original remains unchanged."), undo });
   }
 
   /** The gestures live longer than one render and always need the latest values. */
@@ -187,7 +189,7 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem, 
       class={`viewer${bars ? "" : " bare"}${playing ? " playing" : ""}`}
       role="dialog"
       aria-modal="true"
-      aria-label={photo ? photoName(photo) : "Großansicht"}
+      aria-label={photo ? photoName(photo) : t("Large view")}
       tabIndex={-1}
       onKeyDown={key}
     >
@@ -236,19 +238,19 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem, 
         })}
       </div>
       <div class="bar" ref={bar}>
-        <button type="button" class="round" aria-label="Schließen" onClick={onClose}>
+        <button type="button" class="round" aria-label={t("Close")} onClick={onClose}>
           ✕
         </button>
         <p>
           {photo && photoDate(photo)}
-          {photo?.[6] && <small>{photo[10] ? `vermutlich ${photo[6]}` : photo[6]}</small>}
+          {photo?.[6] && <small>{photo[10] ? t("probably {name}", { name: townName(photo[6]) }) : townName(photo[6])}</small>}
         </p>
       </div>
       <div class="bar tools">
         {photo?.[9] === 1 && (
           <div class="choices">
             <button type="button" onClick={() => setPlaying(true)}>
-              <Play /> Live abspielen
+              <Play /> {t("Play live")}
             </button>
           </div>
         )}
@@ -256,22 +258,22 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem, 
           <div class="choices">
             {/* Replaces the entry of this view, so that "back" leads to the timeline. */}
             <button type="button" onClick={() => location.replace(stackAddress(photo[0]))}>
-              <Stack /> Stapel mit {photo[8]} Bildern
+              <Stack /> {t("Stack of {count} photos", { count: photo[8] })}
             </button>
           </div>
         )}
         {photo && stack && (
           <div class="choices">
             {photo[0] === stack.cover ? (
-              <span>Titelbild</span>
+              <span>{t("Cover photo")}</span>
             ) : (
               <button type="button" onClick={() => stack.onCover(photo[0])}>
-                Als Titelbild
+                {t("Use as cover photo")}
               </button>
             )}
             {photo[0] !== stack.first && (
               <button type="button" onClick={() => stack.onSplit(photo[0])}>
-                Ab hier abtrennen
+                {t("Split off from here")}
               </button>
             )}
           </div>
@@ -279,7 +281,7 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem, 
         <button
           type="button"
           class="round"
-          aria-label="Teilen"
+          aria-label={t("Share")}
           disabled={!photo}
           onClick={() => setSharing(true)}
         >
@@ -288,7 +290,7 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem, 
         <button
           type="button"
           class="round"
-          aria-label="Nach rechts drehen"
+          aria-label={t("Rotate right")}
           disabled={!photo?.[2]}
           onClick={rotate}
         >
@@ -297,7 +299,7 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem, 
         <button
           type="button"
           class="round"
-          aria-label="Alle Angaben"
+          aria-label={t("All details")}
           aria-expanded={details}
           disabled={!photo}
           onClick={() => setDetails(!details)}
@@ -307,7 +309,7 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem, 
         <button
           type="button"
           class="round"
-          aria-label="Favorit"
+          aria-label={t("Favorite")}
           aria-pressed={favorite === 1}
           disabled={!photo}
           onClick={toggleFavorite}
@@ -319,7 +321,7 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem, 
         {notice?.text}
         {notice?.undo && (
           <button type="button" onClick={notice.undo}>
-            Rückgängig
+            {t("Undo")}
           </button>
         )}
       </p>
@@ -330,7 +332,7 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem, 
               key={side}
               type="button"
               class={side < 0 ? "round side previous" : "round side next"}
-              aria-label={side < 0 ? "Vorheriges Bild" : "Nächstes Bild"}
+              aria-label={side < 0 ? t("Previous photo") : t("Next photo")}
               onClick={() => step(side)}
             >
               {side < 0 ? "‹" : "›"}

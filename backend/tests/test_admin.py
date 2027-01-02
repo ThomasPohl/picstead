@@ -61,7 +61,7 @@ def test_only_with_the_right_and_the_password(admin: TestClient) -> None:
         ("POST", "/areas"),
         ("PUT", "/users/anna"),
         ("DELETE", "/users/anna"),
-        ("DELETE", "/areas/gemeinsam"),
+        ("DELETE", "/areas/shared"),
     ):
         assert admin.request(method, f"/api/admin{path}", json=add).status_code == 403, path
     assert not admin.get("/api/overview").json()["admin"]
@@ -166,7 +166,7 @@ def test_private_areas_of_others_stay_private(managed: Library, admin: TestClien
 
 def test_messages_hide_names_in_foreign_areas(managed: Library, admin: TestClient) -> None:
     folder = private_area_of_ben(managed, admin)
-    for path in (f"{folder}/Geheim/IMG_1.jpg", f"{managed.photos}/gemeinsam/IMG_2.jpg"):
+    for path in (f"{folder}/Geheim/IMG_1.jpg", f"{managed.photos}/shared/IMG_2.jpg"):
         with open(path, "wb") as file:  # noqa: PTH123
             file.write(b"no picture")
     config = replace(managed.config, settle_seconds=0)
@@ -188,9 +188,9 @@ def test_progress_while_a_run_is_active(managed: Library, admin: TestClient) -> 
     with _only_run(managed.config.library_dir):
         progress = Progress()
         progress.open(managed.config.library_dir)
-        progress.step("read", 100, "gemeinsam")
+        progress.step("read", 100, "shared")
         running = admin.get("/api/admin/run").json()["running"]
-        assert (running["step"], running["area"], running["total"]) == ("read", "Gemeinsam", 100)
+        assert (running["step"], running["area"], running["total"]) == ("read", "Shared", 100)
         assert problem(admin.post("/api/admin/run")) == (409, "running")
     assert admin.get("/api/admin/run").json()["running"] is None
 

@@ -102,7 +102,7 @@ def test_the_copy_must_not_lie_among_the_photos(tmp_path: Path) -> None:
 
 def test_restore_after_the_index_was_lost(library: Library, tmp_path: Path) -> None:
     config = library.config
-    folder = library.photos / "gemeinsam" / "2001"
+    folder = library.photos / "shared" / "2001"
     folder.mkdir()
     for name, color in (("a", "red"), ("copy", "red"), ("b", "blue"), ("gone", "green")):
         Image.new("RGB", (60, 40), color).save(folder / f"{name}.png")

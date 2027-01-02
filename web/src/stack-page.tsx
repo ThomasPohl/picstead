@@ -6,8 +6,9 @@ import { useLibrary } from "./library-hook";
 import { arrange } from "./search";
 import { Timeline } from "./timeline";
 import { PageHeader } from "./page-header";
+import { t } from "./i18n";
 
-const PAGE = "#stapel?foto=";
+const PAGE = "#stack?photo=";
 
 export function stackAddress(photo: string): string {
   return PAGE + encodeURIComponent(photo);
@@ -62,7 +63,7 @@ export function StackPage({ photo, state, onChanged, onError }: Props) {
       changes.map((change) => edits.change(change.photo, change.field, change.value)),
     );
     if (results.some(({ status }) => status === "rejected")) {
-      setNotice({ text: "Nicht alles wurde gespeichert. Bitte versuche es noch einmal." });
+      setNotice({ text: t("Not everything was saved. Please try again.") });
     } else if (text) {
       setNotice(undo ? { text, undo: () => void save(undo, "") } : { text });
     }
@@ -87,23 +88,23 @@ export function StackPage({ photo, state, onChanged, onError }: Props) {
         onCover: (chosen) =>
           void save(
             [{ photo: chosen, field: "cover", value: 1 }],
-            "Das Titelbild ist geändert.",
+            t("The cover photo has changed."),
             [{ photo: cover, field: "cover", value: 1 }],
           ),
         onSplit: (from) =>
-          split([from], "Geteilt. Dieses und die späteren Bilder stehen jetzt für sich."),
+          split([from], t("Split. This photo and the later ones now stand on their own.")),
       }
     : undefined;
 
   return (
     <main class="photos" aria-busy={busy || !found}>
-      <PageHeader title={result && !cover ? "Einzelnes Bild" : "Stapel"} back={["#", "Fotos"]} />
-      {found === "missing" && <p class="dim">Dieses Bild gibt es nicht mehr.</p>}
+      <PageHeader title={result && !cover ? t("Single photo") : t("Stack")} back={["#", t("Photos")]} />
+      {found === "missing" && <p class="dim">{t("This photo does not exist any more.")}</p>}
       {result && (
         <p class="dim">
           {cover
-            ? `${count(ids.length, "Bild", "Bilder")} aus demselben Moment. Die Zeitachse zeigt nur das Titelbild. Zum Ändern ein Bild öffnen.`
-            : "Dieses Bild gehört zu keinem Stapel."}
+            ? t("{count} from the same moment. The timeline only shows the cover photo. Open a photo to make changes.", { count: count(ids.length, t("photo"), t("photos")) })
+            : t("This photo does not belong to a stack.")}
         </p>
       )}
       {notice && (
@@ -111,7 +112,7 @@ export function StackPage({ photo, state, onChanged, onError }: Props) {
           {notice.text}
           {notice.undo && (
             <button type="button" disabled={busy} onClick={notice.undo}>
-              Rückgängig
+              {t("Undo")}
             </button>
           )}
         </p>
@@ -121,9 +122,9 @@ export function StackPage({ photo, state, onChanged, onError }: Props) {
           <button
             type="button"
             disabled={busy}
-            onClick={() => split(ids.slice(0, -1), "Der Stapel ist aufgelöst.")}
+            onClick={() => split(ids.slice(0, -1), t("The stack is dissolved."))}
           >
-            Stapel auflösen
+            {t("Dissolve stack")}
           </button>
         </p>
       )}

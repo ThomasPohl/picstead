@@ -7,21 +7,22 @@ import { PageHeader } from "./page-header";
 import { Dialog } from "./selection";
 import { requestText, sortProblem } from "./sorting";
 import { useTiles } from "./tiles-hook";
+import { language, t } from "./i18n";
 
-export const SORTING = "#einsortieren";
+export const SORTING = "#sorting";
 const AT_ONCE = 30;
 
 const REASONS = {
-  album: "Aus einem eigenen Album",
-  year: "Ordner kommt in sein Jahr",
-  date: "Nach Aufnahmedatum",
-  area: "Gehört in einen anderen Bereich",
+  album: t("From an own album"),
+  year: t("Folder moves to its year"),
+  date: t("By date taken"),
+  area: t("Belongs to another area"),
 } as const;
 const STAYS = [
-  ["event", "in Ereignisordnern"],
-  ["named", "in anderen Ordnern mit Namen"],
-  ["sorted", "schon im richtigen Monat"],
-  ["undated", "ohne Datum"],
+  ["event", t("in event folders")],
+  ["named", t("in other folders with a name")],
+  ["sorted", t("already in the right month")],
+  ["undated", t("without date")],
 ] as const;
 
 interface Props {
@@ -65,29 +66,28 @@ export function SortingPage({ areas, state, onError }: Props) {
   );
   const stays = STAYS.flatMap(([reason, text]) => {
     const photos = found?.stays[reason];
-    return photos ? [`${count(photos, "Bild", "Bilder")} ${text}`] : [];
+    return photos ? [`${count(photos, t("photo"), t("photos"))} ${text}`] : [];
   });
   return (
     <main class="tasks sorting" aria-busy={!found && state !== undefined}>
-      <PageHeader title="Einsortieren" back={["#aufgaben", "Aufgaben"]} />
+      <PageHeader title={t("Sort into folders")} back={["#tasks", t("Tasks")]} />
       <p class="dim">
         {found && Object.keys(found.open).length > 0
-          ? "Das ist eine Vorschau. Erst wenn du sie bestätigst, verschiebt der nächste Lauf die Dateien. Nichts wird überschrieben oder gelöscht."
-          : "Nur eine Vorschau. Picstead verschiebt keine Dateien, solange die Konfiguration es nicht erlaubt."}
+          ? t("This is a preview. Only when you confirm it does the next run move the files. Nothing is overwritten or deleted.")
+          : t("Only a preview. Picstead does not move files as long as the configuration does not allow it.")}
       </p>
       {found && <Requests found={found} areas={areas} onDone={reload} />}
       {found && (
         <>
           <p role="status">
             {found.photos
-              ? `${count(found.photos, "Bild käme", "Bilder kämen")} in ${count(found.total, "Ordner", "Ordner")}.`
-              : "Nichts zu verschieben."}
+              ? t("{photos} to {total}.", { photos: count(found.photos, t("photo would move"), t("photos would move")), total: count(found.total, t("folder"), t("folders")) })
+              : t("Nothing to move.")}
           </p>
-          {stays.length > 0 && <p class="dim">Es bleiben: {stays.join(", ")}.</p>}
+          {stays.length > 0 && <p class="dim">{t("These stay:")} {stays.join(", ")}.</p>}
           {found.renamed > 0 && (
             <p class="dim">
-              {count(found.renamed, "Datei bekäme", "Dateien bekämen")} eine Nummer an den Namen, weil es ihn
-              dort schon gibt.
+              {count(found.renamed, t("file would get"), t("files would get"))} {t("a number added to the name, because the name exists there already.")}
             </p>
           )}
           {found.outside > 0 && (
@@ -100,14 +100,13 @@ export function SortingPage({ areas, state, onError }: Props) {
                   setYears(event.currentTarget.checked);
                 }}
               />
-              Auch {count(found.outside, "vorhandenen Ereignisordner", "vorhandene Ereignisordner")} in
-              Jahresordner verschieben
+              {t("Also move {folders} into folders for years", { folders: count(found.outside, t("existing event folder"), t("existing event folders")) })}
             </label>
           )}
           {found.photos > 0 && (
             <p>
-              <a class="button" href={`/api/sorting/table?years=${years}`} download>
-                Liste aller Dateien laden
+              <a class="button" href={`/api/sorting/table?years=${years}&language=${language}`} download>
+                {t("Load list of all files")}
               </a>
             </p>
           )}
@@ -141,14 +140,14 @@ export function SortingPage({ areas, state, onError }: Props) {
                     setSkipped(next);
                   }}
                 />
-                {target.folder || "Oberster Ordner"}
+                {target.folder || t("Top folder")}
               </label>
             </h2>
           ) : (
-            <h2>{target.folder || "Oberster Ordner"}</h2>
+            <h2>{target.folder || t("Top folder")}</h2>
           )}
           <p class="dim">
-            {count(target.photos, "Bild", "Bilder")}
+            {count(target.photos, t("photo"), t("photos"))}
             {areas.length > 1 && `, ${areas.find(({ id }) => id === target.area)?.name}`}. {REASONS[target.reason]}.
           </p>
           <div class="covers">
@@ -165,19 +164,19 @@ export function SortingPage({ areas, state, onError }: Props) {
             ))}
           </div>
           <p class="dim">
-            Bisher in {target.from.map((folder) => folder || "oberster Ordner").join(", ")}
+            {t("So far in")} {target.from.map((folder) => folder || t("top folder")).join(", ")}
             {target.sources > target.from.length &&
-              ` und ${count(target.sources - target.from.length, "weiteren Ordner", "weiteren Ordnern")}`}
+              t(" and {count}", { count: count(target.sources - target.from.length, t("other folder"), t("other folders")) })}
           </p>
         </section>
       ))}
       {found && shown < found.targets.length && (
         <button type="button" onClick={() => setShown(shown + AT_ONCE)}>
-          Mehr anzeigen
+          {t("Show more")}
         </button>
       )}
       {found && shown >= found.targets.length && found.total > found.targets.length && (
-        <p class="dim">Weitere Ordner stehen in der Liste.</p>
+        <p class="dim">{t("Further folders are in the list.")}</p>
       )}
     </main>
   );
@@ -227,22 +226,19 @@ function Confirm({ found, area, named, years, skipped, onDone }: ConfirmProps) {
     setBusy(false);
   }
 
-  const pictures = count(chosen, "Bild", "Bilder");
+  const pictures = count(chosen, t("photo"), t("photos"));
   return (
     <p>
       <button type="button" class="primary" disabled={chosen <= 0} onClick={() => setAsking(true)}>
-        {pictures}
-        {named && ` in ${area.name}`} einsortieren
+        {named ? t("Sort {photos} in {area} into folders", { photos: pictures, area: area.name }) : t("Sort {photos} into folders", { photos: pictures })}
       </button>
       {asking && (
-        <Dialog title="Wirklich einsortieren?" onClose={() => setAsking(false)}>
+        <Dialog title={t("Really sort into folders?")} onClose={() => setAsking(false)}>
           <p>
-            Der nächste Lauf verschiebt {pictures} im Bereich {area.name} in die gezeigten Ordner, auch auf
-            dem Datenspeicher. Favoriten, Alben und alles andere von Hand bleibt erhalten.
+            {t("The next run moves {photos} in the area {area} into the folders shown, also on the storage. Favorites, albums and everything else made by hand are kept.", { photos: pictures, area: area.name })}
           </p>
           <p class="dim">
-            Bis zum Lauf kannst du den Auftrag zurückziehen, danach rückgängig machen. Ein aktuelles Backup
-            ist trotzdem wichtig.
+            {t("Until the run you can withdraw the request, after that you can undo it. A recent backup is still important.")}
           </p>
           {problem && (
             <p role="alert" class="warning">
@@ -251,7 +247,7 @@ function Confirm({ found, area, named, years, skipped, onDone }: ConfirmProps) {
           )}
           <p class="choices">
             <button type="button" class="primary" disabled={busy} onClick={() => void sort()}>
-              Einsortieren
+              {t("Sort into folders")}
             </button>
           </p>
         </Dialog>
@@ -283,7 +279,7 @@ function Requests({ found, areas, onDone }: { found: Sorting; areas: Overview["a
       {areas.length > 1 && <p class="dim">{areas.find(({ id }) => id === request.area)?.name}</p>}
       {!request.finished && (
         <button type="button" disabled={busy} onClick={() => void act(() => api.withdrawSorting(request.id))}>
-          Zurückziehen
+          {t("Withdraw")}
         </button>
       )}
       {request.canUndo && !isWaiting(found, request.area) && request.area in found.open && (
@@ -292,7 +288,7 @@ function Requests({ found, areas, onDone }: { found: Sorting; areas: Overview["a
           disabled={busy}
           onClick={() => void act(() => api.undoSorting(request.id, { id: randomId() }))}
         >
-          Rückgängig machen
+          {t("Undo move")}
         </button>
       )}
     </section>
@@ -309,7 +305,7 @@ function Requests({ found, areas, onDone }: { found: Sorting; areas: Overview["a
       {latest && entry(latest)}
       {older.length > 0 && (
         <details>
-          <summary>Frühere Aufträge</summary>
+          <summary>{t("Earlier requests")}</summary>
           {older.map(entry)}
         </details>
       )}

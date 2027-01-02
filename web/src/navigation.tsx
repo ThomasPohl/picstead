@@ -14,9 +14,10 @@ import { PEOPLE } from "./people-page";
 import { reviewOf } from "./review-page";
 import { EMPTY, criteriaOf, searchAddress } from "./search";
 import { SORTING } from "./sorting-page";
+import { t } from "./i18n";
 
-export const COLLECTIONS = "#sammlungen";
-export const TASKS = "#aufgaben";
+export const COLLECTIONS = "#collections";
+export const TASKS = "#tasks";
 
 export type Section = "photos" | "collections" | "search" | "tasks" | "account";
 
@@ -40,22 +41,22 @@ export interface Collection {
 export function collections({ areas, faces, meters }: Overview): Collection[] {
   const own = areas.length > 1 ? areas.filter(({ others }) => !others.length) : [];
   return [
-    { name: "Alben", address: ALBUMS, icon: <Album /> },
-    ...(faces ? [{ name: "Personen", address: PEOPLE, icon: <Person /> }] : []),
-    { name: "Karte", address: mapAddress(), icon: <Pin /> },
+    { name: t("Albums"), address: ALBUMS, icon: <Album /> },
+    ...(faces ? [{ name: t("People"), address: PEOPLE, icon: <Person /> }] : []),
+    { name: t("Map"), address: mapAddress(), icon: <Pin /> },
     {
-      name: "Favoriten",
-      address: searchAddress({ ...EMPTY, q: "Favoriten" }),
+      name: t("Favorites"),
+      address: searchAddress({ ...EMPTY, q: t("Favorites") }),
       icon: <Heart filled={false} />,
     },
-    { name: "Videos", address: searchAddress({ ...EMPTY, media: "video" }), icon: <Video /> },
+    { name: t("Videos"), address: searchAddress({ ...EMPTY, media: "video" }), icon: <Video /> },
     ...own.map(({ id, name }) => ({
       name,
       address: searchAddress({ ...EMPTY, area: id }),
       icon: <Lock />,
     })),
-    ...(meters ? [{ name: "Zähler", address: METERS, icon: <Chart /> }] : []),
-    { name: "Kameras", address: CAMERAS, icon: <Camera /> },
+    ...(meters ? [{ name: t("Meters"), address: METERS, icon: <Chart /> }] : []),
+    { name: t("Cameras"), address: CAMERAS, icon: <Camera /> },
   ];
 }
 
@@ -80,7 +81,7 @@ export function Navigation({ page, overview, waiting }: Props) {
         {count > 0 && (
           <b>
             {count}
-            <span class="hidden"> offen</span>
+            <span class="hidden"> {t("open")}</span>
           </b>
         )}
       </span>
@@ -88,13 +89,13 @@ export function Navigation({ page, overview, waiting }: Props) {
     </a>
   );
   return (
-    <nav class="sections" aria-label="Bereiche der App">
+    <nav class="sections" aria-label={t("Parts of the app")}>
       <p class="wide">
         <img src="/icon.svg" alt="" width="32" height="32" />
         Picstead
       </p>
-      {link("Fotos", "#", <Photos />, "photos")}
-      {link("Sammlungen", COLLECTIONS, <Collections />, "collections")}
+      {link(t("Photos"), "#", <Photos />, "photos")}
+      {link(t("Collections"), COLLECTIONS, <Collections />, "collections")}
       <ul class="wide">
         {collections(overview).map(({ name, address, icon }) => (
           <li key={address}>
@@ -105,9 +106,9 @@ export function Navigation({ page, overview, waiting }: Props) {
           </li>
         ))}
       </ul>
-      {link("Suche", searchAddress(), <Search />, "search")}
-      {link("Aufgaben", TASKS, <Tasks />, "tasks", waiting)}
-      {link("Konto", ACCOUNT, <Person />, "account")}
+      {link(t("Search"), searchAddress(), <Search />, "search")}
+      {link(t("Tasks"), TASKS, <Tasks />, "tasks", waiting)}
+      {link(t("Account"), ACCOUNT, <Person />, "account")}
     </nav>
   );
 }

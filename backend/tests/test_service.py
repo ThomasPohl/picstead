@@ -47,7 +47,7 @@ def test_users_only_see_their_areas(client: TestClient, library: Library) -> Non
     run(library.config)
     overview = client.get("/api/overview").json()
     assert overview["user"] == "ben"
-    assert [area["id"] for area in overview["areas"]] == ["gemeinsam"]
+    assert [area["id"] for area in overview["areas"]] == ["shared"]
     assert overview["run"]["state"] == "ok"
 
     assert "2027-08" in dict(overview["months"])
@@ -55,7 +55,7 @@ def test_users_only_see_their_areas(client: TestClient, library: Library) -> Non
     assert sign_in(client, "anna") == 204
     overview = client.get("/api/overview").json()
     shared, private = overview["areas"]
-    assert (private["id"], private["images"], private["videos"]) == ("privat-anna", 2, 0)
+    assert (private["id"], private["images"], private["videos"]) == ("private-anna", 2, 0)
     skipped = ("other", "ignored")
     entries = [e for e in library.manifest() if e["case"] not in skipped]
     assert shared["images"] + shared["videos"] + 2 == len(entries)
@@ -182,7 +182,7 @@ def test_changes_are_logged_and_the_last_one_wins(client: TestClient, library: L
 
 
 def test_filters(client: TestClient, library: Library) -> None:
-    Image.new("RGB", (40, 30)).save(library.photos / "gemeinsam" / "ohne Angaben.jpg")
+    Image.new("RGB", (40, 30)).save(library.photos / "shared" / "ohne Angaben.jpg")
     run(library.config)
     sign_in(client, "anna")
 
@@ -194,7 +194,7 @@ def test_filters(client: TestClient, library: Library) -> None:
     entries = [e for e in library.manifest() if e["case"] not in ("other", "ignored")]
     assert count() == 0
     assert count(media="image") + count(media="video") == len(entries) + 1
-    assert count(area="privat-anna") == 2
+    assert count(area="private-anna") == 2
     cameras = client.get("/api/suggestions").json()["cameras"]
     for camera in cameras:
         # Damaged photos may have a camera, but the manifest does not mention it.
@@ -203,7 +203,7 @@ def test_filters(client: TestClient, library: Library) -> None:
     assert 0 < count(unknown="place", q="2027") < count(q="2027")
     assert client.get("/api/search?media=text").status_code == 422
     sign_in(client, "ben")
-    assert count(area="privat-anna") == 0
+    assert count(area="private-anna") == 0
 
 
 def test_trash_hides_copies_but_never_the_last_one(client: TestClient, library: Library) -> None:
@@ -241,7 +241,7 @@ def test_trash_hides_copies_but_never_the_last_one(client: TestClient, library: 
 
 
 def test_duplicates_stay_in_their_area(client: TestClient, library: Library) -> None:
-    shared, private = library.photos / "gemeinsam", library.photos / "privat-anna"
+    shared, private = library.photos / "shared", library.photos / "private-anna"
     picture = private / "nur einmal.png"
     Image.new("RGB", (40, 30), "teal").save(picture)
     (shared / picture.name).write_bytes(picture.read_bytes())

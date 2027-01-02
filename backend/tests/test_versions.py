@@ -37,7 +37,7 @@ def test_only_the_same_picture_counts() -> None:
 
 
 def save(library: Library, name: str, size: tuple[int, int], taken: str = "") -> None:
-    path = library.photos / "gemeinsam" / name
+    path = library.photos / "shared" / name
     path.parent.mkdir(parents=True, exist_ok=True)
     exif = Image.Exif()
     if taken:
@@ -64,7 +64,7 @@ def test_the_best_version_comes_first(client: TestClient, library: Library) -> N
     save(library, "2001/medium.jpg", (1200, 900), day)
     save(library, "2001/later.jpg", (1400, 1050), "2001:02:03 12:00:01")
     save(library, "2001/wide.jpg", (1600, 1000))
-    private = library.photos / "privat-anna" / "private.jpg"
+    private = library.photos / "private-anna" / "private.jpg"
     scene().resize((1000, 750)).save(private)
     run(library.config)
     sign_in(client, "anna")
@@ -109,6 +109,6 @@ def test_results_are_kept(library: Library, monkeypatch: pytest.MonkeyPatch) -> 
         patch.setattr(versions, "same_shrunk", None)  # would fail
         run(library.config)
     assert rows() == 2
-    (library.photos / "gemeinsam" / "2001" / "b.jpg").unlink()
+    (library.photos / "shared" / "2001" / "b.jpg").unlink()
     run(library.config)
     assert rows() == 0

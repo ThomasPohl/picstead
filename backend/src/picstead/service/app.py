@@ -1212,14 +1212,24 @@ def create_app(config: Config) -> FastAPI:
                 sort_requests.withdraw(log, snapshot, request_folder(), request)
 
     @app.get("/api/sorting/table")
-    def sorting_table(current: SignedIn, snapshot: Library, years: bool = False) -> Response:
-        """The same with every file, for a spreadsheet"""
+    def sorting_table(
+        current: SignedIn,
+        snapshot: Library,
+        years: bool = False,
+        language: Literal["en", "de"] = "en",
+    ) -> Response:
+        """The same with every file, for a spreadsheet in the language of the person"""
         if snapshot is None:
             raise HTTPException(404, "Nothing indexed yet")
         names = {area.id: area.name for area in area_store.for_user(current.user)}
         lines = io.StringIO(newline="")
-        table = csv.writer(lines, delimiter=";")
-        table.writerow(("Bereich", "Datei", "Neuer Bereich", "Neuer Ort"))
+        # German spreadsheet programs expect semicolons.
+        table = csv.writer(lines, delimiter=";" if language == "de" else ",")
+        table.writerow(
+            ("Bereich", "Datei", "Neuer Bereich", "Neuer Ort")
+            if language == "de"
+            else ("Area", "File", "New area", "New place")
+        )
         for area, path, new_area, new_path in sorting.table(
             sorting.plan(snapshot, list(names), years=years)
         ):
@@ -1228,7 +1238,7 @@ def create_app(config: Config) -> FastAPI:
             # With the mark, spreadsheet programs recognize the encoding.
             lines.getvalue().encode("utf-8-sig", "replace"),
             media_type="text/csv",
-            headers={"Content-Disposition": 'attachment; filename="einsortieren.csv"'},
+            headers={"Content-Disposition": 'attachment; filename="sorting.csv"'},
         )
 
     @app.get("/api/review/{kind}")

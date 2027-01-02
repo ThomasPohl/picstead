@@ -322,7 +322,7 @@ def test_requests_are_not_trusted(trial: ImportTrial) -> None:
         {"id": "1", "area": HERE, "export": NAME, "digest": "other"},
         {"id": "2", "area": HERE, "export": "../..", "digest": ""},
         {"id": "3", "area": HERE},
-        {"id": "4", "area": "privat-anna", "export": NAME, "digest": digest},
+        {"id": "4", "area": "private-anna", "export": NAME, "digest": digest},
     ]
     file.write_text(json.dumps({"requests": requests}))
     trial.run()
@@ -332,7 +332,7 @@ def test_requests_are_not_trusted(trial: ImportTrial) -> None:
 
 def test_who_may_import(trial: ImportTrial) -> None:
     trial.confirm(409, digest="other")
-    trial.confirm(404, area="privat-anna")
+    trial.confirm(404, area="private-anna")
     assert trial.client.get("/api/overview").json()["imports"] is True
     id = trial.confirm()
     config = replace(
@@ -423,10 +423,10 @@ def test_broken_sidecars(tmp_path: Path) -> None:
 def test_configuration(tmp_path: Path) -> None:
     raw: dict[str, Any] = {
         "storage": {"library": "library", "service": "service", "settings": "settings"},
-        "areas": [{"id": "test", "name": "Test", "path": "fotos", "members": ["anna"]}],
+        "areas": [{"id": "test", "name": "Test", "path": "photos", "members": ["anna"]}],
     }
     assert parse_config({**raw, "import": {"folder": "x"}}, tmp_path).imports is None
-    for wrong in ({"areas": ["test"]}, {"areas": ["test"], "folder": "fotos/import"}):
+    for wrong in ({"areas": ["test"]}, {"areas": ["test"], "folder": "photos/import"}):
         with pytest.raises(ConfigError):
             parse_config({**raw, "import": wrong}, tmp_path)
     found = parse_config({**raw, "import": {"areas": ["test"], "folder": "x"}}, tmp_path)

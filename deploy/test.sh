@@ -1,11 +1,11 @@
 #!/bin/bash
-# Prüft eine frische Installation mit künstlichen Bildern. Nur für Testsysteme gedacht:
-# Das Skript legt Bilder in /mnt/fotos ab und ändert die Konfiguration.
+# Checks a fresh installation with artificial photos. Only meant for test systems:
+# The script puts photos into /mnt/photos and changes the configuration.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 fail() {
-	echo "Fehler: $*" >&2
+	echo "Error: $*" >&2
 	exit 1
 }
 
@@ -15,72 +15,72 @@ photos=$(mktemp -d)
 (cd backend && uv run --quiet --no-default-groups picstead testdata "$photos/test" \
 	--count 20 --size 640 --no-heic)
 if command -v ffmpeg >/dev/null; then
-	# Ein Format, das kein Browser kennt. Der Lauf muss es umwandeln.
-	film=$photos/test/fotos/gemeinsam/2001/20010203_Filmtest
+	# A format that no browser knows. The run has to convert it.
+	film=$photos/test/photos/shared/2001/20010203_Old_film
 	mkdir -p "$film"
-	ffmpeg -v error -f lavfi -i testsrc=duration=2 -c:v mpeg4 "$film/alt.avi"
-	touch -d 2020-01-01 "$film/alt.avi" # ganz neue Dateien wartet der Lauf noch ab
+	ffmpeg -v error -f lavfi -i testsrc=duration=2 -c:v mpeg4 "$film/old.avi"
+	touch -d 2020-01-01 "$film/old.avi" # the run does not take brand-new files yet
 fi
-sudo cp -a "$photos/test/fotos/." /mnt/fotos/
-sudo chown -R picstead-run:picstead /mnt/fotos
-sudo chmod -R ug=rX,o= /mnt/fotos
+sudo cp -a "$photos/test/photos/." /mnt/photos/
+sudo chown -R picstead-run:picstead /mnt/photos
+sudo chmod -R ug=rX,o= /mnt/photos
 sudo sed -i 's/^secure_cookies = true/secure_cookies = false/' /etc/picstead/config.toml
 sudo sed -i 's|^# log_copy = |log_copy = |' /etc/picstead/config.toml
 sudo sed -i '/^\[faces\]/,/^enabled/s/^enabled = false/enabled = true/' /etc/picstead/config.toml
 
 picstead models
 picstead run
-# So, als kämen die Bilder aus einem Backup zurück. Der Dienst zeigt das Ergebnis.
-sudo cp -a /mnt/fotos /mnt/probe
-picstead check-backup /mnt/probe
+# As if the photos came back from a backup. The service shows the result.
+sudo cp -a /mnt/photos /mnt/restored
+picstead check-backup /mnt/restored
 sudo -u picstead-service grep -q '"missing": 0' /var/lib/picstead/library/restore-test.json ||
-	fail "Der Dienst kann das Ergebnis der Probe-Rücksicherung nicht lesen."
-sudo journalctl -u picstead-run | grep -q ' faces in ' || fail "Der Lauf hat keine Gesichter gesucht."
-printf 'test-passwort\ntest-passwort\n' | picstead user add anna 2>/dev/null
+	fail "The service cannot read the result of the trial restore."
+sudo journalctl -u picstead-run | grep -q ' faces in ' || fail "The run has not looked for faces."
+printf 'test-password\ntest-password\n' | picstead user add anna 2>/dev/null
 sudo systemctl start picstead.service
 server=http://127.0.0.1:8420
 curl -sS --fail --retry 20 --retry-delay 1 --retry-all-errors "$server/api/health"
 
 cookies=$photos/cookies
 curl -sS --fail -c "$cookies" -H 'X-Picstead: 1' -H 'Content-Type: application/json' \
-	-d '{"name":"anna","password":"test-passwort"}' "$server/api/session"
+	-d '{"name":"anna","password":"test-password"}' "$server/api/session"
 curl -sS --fail -b "$cookies" "$server/api/overview" | grep -q '"state":"ok"' ||
-	fail "Der Lauf ist in der App nicht angekommen."
+	fail "The app does not show the run."
 curl -sS --fail -b "$cookies" "$server/api/search?q=hallstatt" | grep -q '"total":[1-9]' ||
-	fail "Die Suche findet nichts."
+	fail "The search finds nothing."
 
-# Der Dienst liest Originale, darf sie aber nicht ändern.
+# The service reads originals, but may not change them.
 first() {
 	curl -sS --fail -b "$cookies" "$server/api/search?q=$1&media=$2" |
 		python3 -c 'import json, sys; print(json.load(sys.stdin)["photos"][0][0])'
 }
 photo=$(first hallstatt image)
 curl -sS --fail -b "$cookies" -o /dev/null "$server/api/photos/$photo/original" ||
-	fail "Der Dienst liefert das Original nicht."
+	fail "The service does not deliver the original."
 curl -sS --fail -b "$cookies" -o /dev/null "$server/api/photos/$photo/file" ||
-	fail "Der Dienst gibt die Originaldatei nicht heraus."
+	fail "The service does not hand out the original file."
 curl -sS --fail -b "$cookies" "$server/api/photos/$photo/info" | grep -q '"metadata":\[\[' ||
-	fail "Der Dienst kann die Metadaten nicht lesen."
+	fail "The service cannot read the metadata."
 curl -sS --fail -b "$cookies" "$server/api/towns?q=hallstatt" | grep -q '"id":' ||
-	fail "Der Dienst kann die Ortsliste nicht lesen."
+	fail "The service cannot read the list of towns."
 if command -v ffmpeg >/dev/null; then
-	video=$(first filmtest video)
+	video=$(first film video)
 	curl -sS --fail -b "$cookies" -r 4-7 "$server/api/photos/$video/original" | grep -q ftyp ||
-		fail "Das alte Video wurde nicht umgewandelt."
+		fail "The old video was not converted."
 fi
 
-# Verwaltung: ein neuer Speicherort, den ein Lauf aus der App heraus einliest.
+# Administration: a new storage location that a run requested in the app reads.
 send() {
 	curl -sS --fail -b "$cookies" -H 'X-Picstead: 1' -H 'Content-Type: application/json' \
 		-d "$2" "$server/api/admin/$1"
 }
-sudo cp -a /mnt/fotos/gemeinsam /mnt/fotos/zweitkopie
-sudo chown -R picstead-run:picstead /mnt/fotos/zweitkopie
+sudo cp -a /mnt/photos/shared /mnt/photos/second-copy
+sudo chown -R picstead-run:picstead /mnt/photos/second-copy
 sudo systemctl start picstead-run.path
-send unlock '{"password":"test-passwort"}'
-send areas '{"name":"Zweitkopie","path":"/mnt/fotos/zweitkopie","members":["anna"]}'
-if send areas '{"name":"Falsch","path":"/var/lib/picstead","members":["anna"]}' 2>/dev/null; then
-	fail "Die App kann beliebige Ordner einlesen."
+send unlock '{"password":"test-password"}'
+send areas '{"name":"Second copy","path":"/mnt/photos/second-copy","members":["anna"]}'
+if send areas '{"name":"Wrong","path":"/var/lib/picstead","members":["anna"]}' 2>/dev/null; then
+	fail "The app can index any folder."
 fi
 send run ''
 for _ in $(seq 90); do
@@ -91,53 +91,53 @@ for _ in $(seq 90); do
 	fi
 	sleep 1
 done
-[ "${found:-}" = yes ] || fail "Der Lauf aus der App hat den neuen Speicherort nicht eingelesen."
+[ "${found:-}" = yes ] || fail "The run from the app has not indexed the new storage location."
 curl -sS --fail -b "$cookies" "$server/api/admin/run" | grep -q 'The run has started' ||
-	fail "Das Protokoll des Laufs fehlt in der App."
+	fail "The log of the run is missing in the app."
 while [ "$(systemctl is-active picstead-run.service)" = activating ]; do sleep 1; done
 
-# Einsortieren: Ohne Freigabe geht es nicht, ohne Schreibrecht wartet der Auftrag.
+# Sorting: impossible unless allowed, and without the right to write the request waits.
 sorting() { curl -sS --fail -b "$cookies" "$server/api/sorting"; }
 field() { python3 -c "import json, sys; print(json.load(sys.stdin)$1)"; }
 confirm() {
 	curl -sS --fail -b "$cookies" -H 'X-Picstead: 1' -H 'Content-Type: application/json' \
-		-d "{\"id\":\"$(printf '%032d' 7)\",\"area\":\"gemeinsam\",\"digest\":\"$1\"}" "$server/api/sorting"
+		-d "{\"id\":\"$(printf '%032d' 7)\",\"area\":\"shared\",\"digest\":\"$1\"}" "$server/api/sorting"
 }
-if confirm x 2>/dev/null; then fail "Einsortieren geht ohne Freigabe."; fi
-printf '\n[sorting]\nareas = ["gemeinsam"]\n' | sudo tee -a /etc/picstead/config.toml >/dev/null
+if confirm x 2>/dev/null; then fail "Sorting works without being allowed."; fi
+printf '\n[sorting]\nareas = ["shared"]\n' | sudo tee -a /etc/picstead/config.toml >/dev/null
 sudo systemctl restart picstead.service
 curl -sS --fail --retry 20 --retry-delay 1 --retry-all-errors "$server/api/health"
-contents() { sudo find /mnt/fotos/gemeinsam -type f -exec sha256sum {} + | cut -d' ' -f1 | sort | sha256sum; }
+contents() { sudo find /mnt/photos/shared -type f -exec sha256sum {} + | cut -d' ' -f1 | sort | sha256sum; }
 before=$(contents)
-confirm "$(sorting | field '["open"]["gemeinsam"]["digest"]')"
+confirm "$(sorting | field '["open"]["shared"]["digest"]')"
 picstead run
 [ "$(sorting | field '["requests"][0]["blocked"]')" = read-only ] ||
-	fail "Der Lauf hat ohne Schreibrecht verschoben oder den Grund nicht genannt."
+	fail "The run has moved files without the right to write, or has not named the reason."
 writable=/run/systemd/system/picstead-run.service.d
 sudo mkdir -p "$writable"
-printf '[Service]\nReadWritePaths=/mnt/fotos/gemeinsam\n' | sudo tee "$writable/sorting.conf" >/dev/null
-sudo chmod -R u+w /mnt/fotos/gemeinsam
+printf '[Service]\nReadWritePaths=/mnt/photos/shared\n' | sudo tee "$writable/sorting.conf" >/dev/null
+sudo chmod -R u+w /mnt/photos/shared
 sudo systemctl daemon-reload
 picstead run
-[ "$(sorting | field '["requests"][0]["moved"]')" -gt 0 ] || fail "Nichts wurde einsortiert."
-[ "$(contents)" = "$before" ] || fail "Beim Einsortieren haben sich Dateien verändert."
+[ "$(sorting | field '["requests"][0]["moved"]')" -gt 0 ] || fail "Nothing was sorted."
+[ "$(contents)" = "$before" ] || fail "Files have changed while sorting."
 sudo rm -r "$writable"
 sudo systemctl daemon-reload
 
-# Handangaben landen in der Kopie, auch wenn der Ordner erst nach dem Start verbunden wird.
-sudo mount -t tmpfs -o "uid=$(id -u picstead-service),mode=0700" tmpfs /mnt/handangaben
+# Entries by hand reach the copy, even if the folder is only connected after the start.
+sudo mount -t tmpfs -o "uid=$(id -u picstead-service),mode=0700" tmpfs /mnt/entries
 curl -sS --fail -b "$cookies" -H 'X-Picstead: 1' -H 'Content-Type: application/json' \
 	-d "{\"id\":\"$(printf '%032d' 1)\",\"photo\":\"$photo\",\"field\":\"favorite\",\"value\":1}" \
 	"$server/api/changes"
 for _ in $(seq 90); do
-	copy=$(sudo find /mnt/handangaben -name 'changes-*.db')
+	copy=$(sudo find /mnt/entries -name 'changes-*.db')
 	[ -z "$copy" ] || break
 	sleep 1
 done
-[ -n "$copy" ] || fail "Die Handangaben wurden nicht kopiert."
-sudo umount /mnt/handangaben
+[ -n "$copy" ] || fail "The entries were not copied."
+sudo umount /mnt/entries
 
-# Dieselben Grenzen wie der Lauf, aber mit einem Programm, das sie zu überschreiten versucht.
+# The same limits as the run, but with a program that tries to exceed them.
 probe=/opt/picstead/probe.py
 override=/run/systemd/system/picstead-run.service.d
 sudo tee "$probe" >/dev/null <<'PYTHON'
@@ -153,21 +153,21 @@ def refused(action):
     return False
 
 
-assert os.listdir("/mnt/fotos")
-assert refused(lambda: open("/mnt/fotos/neu", "w"))
+assert os.listdir("/mnt/photos")
+assert refused(lambda: open("/mnt/photos/new", "w"))
 assert refused(lambda: os.listdir("/var/lib/picstead/service"))
 assert open("/var/lib/picstead/settings/areas.json").read()
-assert refused(lambda: open("/var/lib/picstead/settings/neu", "w"))
+assert refused(lambda: open("/var/lib/picstead/settings/new", "w"))
 assert refused(lambda: socket.socket(socket.AF_INET))
 PYTHON
 sudo mkdir -p "$override"
 printf '[Service]\nExecStart=\nExecStart=/usr/bin/python3 %s\n' "$probe" |
 	sudo tee "$override/test.conf" >/dev/null
 sudo systemctl daemon-reload
-sudo systemctl start picstead-run.service || fail "Der Lauf hat zu viele Rechte."
+sudo systemctl start picstead-run.service || fail "The run has too many rights."
 sudo rm -r "$override" "$probe"
 sudo systemctl daemon-reload
-if sudo -u picstead-service touch /mnt/fotos/gemeinsam/neu 2>/dev/null; then
-	fail "Der Dienst kann Fotos ändern."
+if sudo -u picstead-service touch /mnt/photos/shared/new 2>/dev/null; then
+	fail "The service can change photos."
 fi
-echo "Alles in Ordnung."
+echo "Everything is fine."

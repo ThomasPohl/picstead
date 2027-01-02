@@ -1,49 +1,49 @@
 #!/bin/sh
-# Führt jeden Befehl unter dem Benutzer aus, dem die Daten gehören.
+# Runs each command as the user who owns the data.
 set -eu
 options=/run/picstead-run.env
 
 case "${1:-}" in
 user | restore)
 	if [ "$1" = restore ] && systemctl is-active --quiet picstead.service; then
-		echo "Zuerst den Dienst anhalten: sudo systemctl stop picstead" >&2
+		echo "Stop the service first: sudo systemctl stop picstead" >&2
 		exit 1
 	fi
 	exec sudo -u picstead-service /opt/picstead/venv/bin/picstead \
 		--config /etc/picstead/config.toml "$@"
 	;;
 models | check-backup)
-	# Modelle lädt dieser Befehl, weil der Lauf kein Netz hat. Das Ergebnis der Prüfung liest
-	# der Dienst.
+	# This command downloads models, because the run has no network. The service reads the
+	# result of the check.
 	exec sudo -u picstead-run sh -c 'umask 027; exec "$@"' sh /opt/picstead/venv/bin/picstead \
 		--config /etc/picstead/config.toml "$@"
 	;;
 compare)
-	# Liest den Ordner und schreibt nichts. Die Tabelle landet dort, wohin der Aufruf sie lenkt.
+	# Reads the folder and writes nothing. The table goes to where the caller directs it.
 	exec sudo -u picstead-run /opt/picstead/venv/bin/picstead \
 		--config /etc/picstead/config.toml "$@"
 	;;
 run)
 	shift
 	if [ "$(systemctl is-active picstead-run.service)" = activating ]; then
-		echo "Es läuft schon ein Lauf. Zusehen: journalctl -fu picstead-run" >&2
+		echo "A run is active already. Watch it: journalctl -fu picstead-run" >&2
 		exit 1
 	fi
-	# Die Optionen gelten nur für diesen einen Lauf.
+	# The options only apply to this one run.
 	trap 'sudo rm -f "$options"' EXIT
 	trap 'exit 130' INT TERM
 	printf 'OPTIONS=%s\n' "$*" | sudo tee "$options" >/dev/null
-	echo "Der Lauf arbeitet im Hintergrund weiter, auch nach Strg+C."
-	echo "Zusehen: journalctl -fu picstead-run"
+	echo "The run continues in the background, even after Ctrl+C."
+	echo "Watch it: journalctl -fu picstead-run"
 	sudo systemctl start picstead-run.service
 	;;
 *)
-	echo "Aufruf: picstead user list|add|password|remove|admin [NAME]" >&2
-	echo "        picstead restore DATEI" >&2
-	echo "        picstead models" >&2
-	echo "        picstead compare ORDNER [--csv]" >&2
-	echo "        picstead check-backup ORDNER [--all]" >&2
-	echo "        picstead run [--max-minutes N] [--accept-missing]" >&2
+	echo "Usage: picstead user list|add|password|remove|admin [NAME]" >&2
+	echo "       picstead restore FILE" >&2
+	echo "       picstead models" >&2
+	echo "       picstead compare FOLDER [--csv]" >&2
+	echo "       picstead check-backup FOLDER [--all]" >&2
+	echo "       picstead run [--max-minutes N] [--accept-missing]" >&2
 	exit 2
 	;;
 esac

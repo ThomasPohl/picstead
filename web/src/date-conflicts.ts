@@ -1,26 +1,27 @@
 import type { DateConflict, DateRule, TakenSource } from "./api";
 import { takenAt } from "./format";
+import { t } from "./i18n";
 
-export const DATE_CONFLICTS = "#datum";
+export const DATE_CONFLICTS = "#dates";
 
 const NAMES: Record<TakenSource, string> = {
-  exif: "Kamera",
-  video: "Kamera",
-  filename: "Dateiname",
-  container: "Videodatei",
-  export: "Google Fotos",
-  folder: "Ordnername",
-  file: "Änderungsdatum",
+  exif: t("Camera"),
+  video: t("Camera"),
+  filename: t("File name"),
+  container: t("Video file"),
+  export: t("Google Photos"),
+  folder: t("Folder name"),
+  file: t("Modification date"),
 };
 
 export function sourceName(source: TakenSource): string {
   return NAMES[source];
 }
 
-/** "14. August 2020 bis 16. August 2020". The time of day does not matter here. */
+/** "14 August 2020 to 16 August 2020". The time of day does not matter here. */
 export function datesText({ first, last }: { first: string; last: string }): string {
   const [from, to] = [takenAt(first.slice(0, 10)), takenAt(last.slice(0, 10))];
-  return from === to ? from : `${from} bis ${to}`;
+  return from === to ? from : t("{from} to {to}", { from, to });
 }
 
 /** The rules that decide this conflict the same way from now on. None if no rule can do that. */
@@ -30,7 +31,7 @@ export function rulesFor({ area, source, against }: DateConflict, chosen: TakenS
 }
 
 export function ruleText({ prefer, over }: DateRule): string {
-  return `${sourceName(prefer)} vor ${sourceName(over)}`;
+  return t("{prefer} before {over}", { prefer: sourceName(prefer), over: sourceName(over) });
 }
 
 /** How many of the photos that wait for a decision a rule would settle */

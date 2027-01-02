@@ -9,10 +9,11 @@ import { PACK_SIZE, unpack } from "./library";
 import { REVIEWS, reviewAddress } from "./review-page";
 import { PageHeader } from "./page-header";
 import { EmptyTrash } from "./trash";
+import { t } from "./i18n";
 
-export const CLEANUP = "#aufraeumen";
+export const CLEANUP = "#cleanup";
 /** The same page, at its last part */
-export const TRASH = `${CLEANUP}?papierkorb`;
+export const TRASH = `${CLEANUP}?trash`;
 
 type Version = Cleanup["versions"]["groups"][number][number];
 
@@ -59,7 +60,7 @@ export function CleanupPage({ areas, state, atTrash, onChanged, onError }: Props
     setNotice(null);
     const saved = await saveAll(edits, changes);
     if (!saved) {
-      setNotice({ text: "Nicht alles wurde gespeichert. Bitte versuche es noch einmal." });
+      setNotice({ text: t("Not everything was saved. Please try again.") });
     } else if (undo.length) {
       setNotice({ text: message, undo: () => void save(undo, "", []) });
     }
@@ -82,14 +83,14 @@ export function CleanupPage({ areas, state, atTrash, onChanged, onError }: Props
       ...favorites.map((id): Decision => [id, "favorite", value]),
       ...others.map(({ id }): Decision => [id, "trash", value]),
     ];
-    const what = count(others.length, "Kopie", "Kopien");
-    void save(all(1), `${what} im Papierkorb.`, all(0));
+    const what = count(others.length, t("copy"), t("copies"));
+    void save(all(1), t("{what} in the trash.", { what }), all(0));
   }
 
   function keepAll(group: Copy[]) {
     const all = (value: 0 | 1) =>
       othersOf(group).map(({ id }): Decision => [id, "distinct", value]);
-    void save(all(1), "Alle Fassungen bleiben.", all(0));
+    void save(all(1), t("All versions stay."), all(0));
   }
 
   const groups = data?.duplicates.groups ?? [];
@@ -103,26 +104,25 @@ export function CleanupPage({ areas, state, atTrash, onChanged, onError }: Props
 
   return (
     <main class="cleanup" aria-busy={busy || !data}>
-      <PageHeader title="Aufräumen" back={["#aufgaben", "Aufgaben"]} />
+      <PageHeader title={t("Clean up")} back={["#tasks", t("Tasks")]} />
       <p class="dim">
-        Der Papierkorb blendet Bilder nur aus. Die Dateien bleiben auf dem Datenspeicher, bis jemand
-        sie dort endgültig löscht.
+        {t("The trash only hides photos. The files stay on the storage until somebody deletes them there for good.")}
       </p>
       {notice && (
         <p role="status" class="message">
           {notice.text}
           {notice.undo && (
             <button type="button" disabled={busy} onClick={notice.undo}>
-              Rückgängig
+              {t("Undo")}
             </button>
           )}
         </p>
       )}
 
-      <h2>Exakte Duplikate</h2>
+      <h2>{t("Exact duplicates")}</h2>
       {data && (
         <p class="dim">
-          {summary(data.duplicates, "Keine Duplikate gefunden.", "mehrfach vorhanden")}
+          {summary(data.duplicates, t("No duplicates found."), t("present more than once"))}
         </p>
       )}
       <TidyAll groups={groups} {...common} />
@@ -136,14 +136,13 @@ export function CleanupPage({ areas, state, atTrash, onChanged, onError }: Props
         );
       })}
 
-      <h2>Andere Fassungen</h2>
+      <h2>{t("Other versions")}</h2>
       <p class="dim">
-        Dasselbe Bild in einer anderen Datei, etwa verkleinert oder umgewandelt. Die beste Fassung
-        steht oben.
+        {t("The same photo in another file, for example smaller or converted. The best version comes first.")}
       </p>
       {data && (
         <p class="dim">
-          {summary(data.versions, "Keine anderen Fassungen gefunden.", "in mehreren Fassungen da")}
+          {summary(data.versions, t("No other versions found."), t("present in several versions"))}
         </p>
       )}
       <TidyAll groups={versions} {...common} />
@@ -171,9 +170,9 @@ export function CleanupPage({ areas, state, atTrash, onChanged, onError }: Props
         />
       )}
 
-      <h2>Aussortieren</h2>
+      <h2>{t("Sort out")}</h2>
       <p class="dim">
-        Vorschläge, die du einzeln durchsiehst. Von selbst passiert nichts.
+        {t("Suggestions that you look through one by one. Nothing happens on its own.")}
       </p>
       <p class="choices">
         {REVIEWS.map(([kind, title]) => (
@@ -184,12 +183,11 @@ export function CleanupPage({ areas, state, atTrash, onChanged, onError }: Props
         ))}
       </p>
 
-      <h2 ref={trash}>Papierkorb</h2>
-      {data && data.trash.total === 0 && <p class="dim">Der Papierkorb ist leer.</p>}
+      <h2 ref={trash}>{t("Trash")}</h2>
+      {data && data.trash.total === 0 && <p class="dim">{t("The trash is empty.")}</p>}
       {data && data.trash.total > data.trash.photos.length && (
         <p class="dim">
-          {count(data.trash.total, "Bild", "Bilder")}, die neuesten {data.trash.photos.length} sind
-          zu sehen.
+          {count(data.trash.total, t("photo"), t("photos"))}{t(", the latest")} {data.trash.photos.length} {t("are shown.")}
         </p>
       )}
       <EmptyTrash areas={areas} state={data ? state : undefined} total={data?.trash.total ?? 0} />
@@ -200,11 +198,11 @@ export function CleanupPage({ areas, state, atTrash, onChanged, onError }: Props
             <span>
               {takenAt(copy.takenAt)}
               <small class="dim">
-                <CopyName copy={copy} detail={`Im Papierkorb seit ${day(copy.trashedAt)}`} />
+                <CopyName copy={copy} detail={t("In the trash since {date}", { date: day(copy.trashedAt) })} />
               </small>
             </span>
             <button type="button" disabled={busy} onClick={() => void save([[copy.id, "trash", 0]], "", [])}>
-              Zurückholen
+              {t("Restore")}
             </button>
           </li>
         ))}
@@ -235,7 +233,7 @@ function Comparison({ group, kept, onKeep, onClose }: ComparisonProps) {
         title: copy.name,
         detail: detailOf(copy),
       }))}
-      keep="Dieses wählen"
+      keep={t("Choose this one")}
       onKeep={onKeep}
       onNext={others.length > 1 ? () => setIndex((index + 1) % others.length) : undefined}
       onClose={onClose}
@@ -258,7 +256,7 @@ function TidyAll<T extends Copy>({ groups, busy, onTidy }: Choice<T> & { groups:
   if (groups.length < 2) return null;
   return (
     <button type="button" class="primary" disabled={busy} onClick={() => onTidy(groups)}>
-      Alle Vorschläge übernehmen
+      {t("Accept all suggestions")}
     </button>
   );
 }
@@ -297,15 +295,15 @@ function Group<T extends Copy>({ group, children, tile, detail, ...choice }: Gro
         <p class="choices">
           {onCompare && (
             <button type="button" disabled={busy} onClick={() => onCompare(group)}>
-              Vergleichen
+              {t("Compare")}
             </button>
           )}
           <button type="button" disabled={busy} onClick={() => onTidy([group])}>
-            {others === 1 ? "Andere" : `${others} andere`} in den Papierkorb
+            {others === 1 ? t("Move the other to trash") : t("Move {others} others to trash", { others })}
           </button>
           {onKeepAll && (
             <button type="button" disabled={busy} onClick={() => onKeepAll(group)}>
-              {others === 1 ? "Beide" : "Alle"} behalten
+              {others === 1 ? t("Keep both") : t("Keep all")}
             </button>
           )}
         </p>
@@ -320,9 +318,9 @@ function summary(
   what: string,
 ): string {
   if (!total) return none;
-  const shown = total > groups.length ? ` Die ersten ${groups.length} sind zu sehen.` : "";
-  const all = count(total, "Bild ist", "Bilder sind");
-  return `${all} ${what}.${shown} Behalten wird die ausgewählte Datei.`;
+  const shown = total > groups.length ? t(" The first {count} are shown.", { count: groups.length }) : "";
+  const all = count(total, t("photo is"), t("photos are"));
+  return t("{all} {what}.{shown} The chosen file is kept.", { all, what, shown });
 }
 
 /** Photo numbers never change, so the smallest one names a group in any order. */
@@ -342,7 +340,7 @@ function CopyName({ copy, detail }: { copy: Copy; detail?: string | undefined })
   return (
     <span class="path">
       {copy.name}
-      <small class="dim">{copy.folder || "Oberster Ordner"}</small>
+      <small class="dim">{copy.folder || t("Top folder")}</small>
       {detail && <small class="dim">{detail}</small>}
     </span>
   );

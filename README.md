@@ -1,12 +1,23 @@
 # Picstead
 
-Picstead zeigt die eigene Fotosammlung im Browser und auf dem Handy, ohne sie aus der Hand zu geben. Die Originale bleiben auf dem eigenen Datenspeicher. Ein nächtlicher Lauf liest sie ein, ein kleiner Dienst liefert die Web-App aus. Beides ist für sparsame Geräte wie einen Raspberry Pi gedacht und läuft auch unter Windows.
+Picstead shows your own photo collection in the browser and on the phone without giving it away. The originals stay on your own storage. A nightly run indexes them, a small service delivers the web app. Both are meant for frugal devices such as a Raspberry Pi and also run on Windows. The app speaks English and German.
 
-**Stand:** Früher Prototyp. Anmeldung, nächtlicher Lauf, Zeitachse, Großansicht, Videos, Live Photos, die Suche nach Datum, Ort und Ordnername, Filter, Favoriten, Schlagwörter, die Suche nach Personen und Bildinhalten, die Zuordnung von Kameras zu Personen, Drehen, Alben aus Ordnernamen und von Hand, das Festlegen von Aufnahmedatum und Ort, das Klären widersprüchlicher Datumsangaben, eigene Beschreibungen, das Ansehen des letzten Stands ohne Verbindung, das Teilen und Herunterladen, eine Weltkarte, das Zuordnen einzelner Bilder zu einem privaten Bereich, das Einsortieren in Ordner nach Jahr und Ereignis, Stapel ähnlicher Bilder, Albumvorschläge für erkannte Reisen, Rückblicke auf frühere Jahre, täglich wechselnde Collagen, das Ablesen von Strom- und Gaszählern, das Ausblenden exakter Duplikate und kleinerer Fassungen und Vorschläge zum Aussortieren von Screenshots und unscharfen Bildern funktionieren. Benutzer, Speicherorte und Läufe lassen sich in der App verwalten. Wer möchte, gibt KI-Programmen im Heimnetz lesenden Zugang über [MCP](docs/raspberry-pi.md#ki-programme-anbinden-mcp). Picstead liest die Originale nur. Dateien in andere Ordner verschiebt es erst, wenn man das [in der Konfiguration erlaubt](docs/raspberry-pi.md#bilder-einsortieren) und in der App bestätigt. Endgültig löschen lässt sich ein Bild genauso nur mit [eigener Erlaubnis](docs/raspberry-pi.md#papierkorb-leeren) und frühestens nach 30 Tagen im Papierkorb. Fehlende Bilder aus Google Fotos oder iCloud kopiert Picstead auf Wunsch aus einem [Export](docs/raspberry-pi.md#bilder-aus-google-fotos-und-icloud-übernehmen) dazu.
+**State:** Early prototype. These things work:
 
-## Ausprobieren
+- timeline, large view, videos, Live Photos, a map of the world and the latest state without a connection
+- search by date, place, folder name, people and contents, with filters
+- favorites, tags, own descriptions, rotating, sharing and downloading
+- albums from folder names and by hand, suggested albums for detected trips, memories of earlier years and collages that change every day
+- setting date and place, clarifying conflicting dates, assigning cameras to people, assigning single photos to a private area
+- stacks of similar photos, hiding exact duplicates and smaller versions, suggestions for sorting out screenshots and blurry photos
+- reading electricity and gas meters
+- managing users, storage locations and runs in the app
 
-Gebraucht werden [uv](https://docs.astral.sh/uv/) und Node.js ab Version 22. Der Testordner enthält nur künstliche Bilder. Für Videos zusätzlich [FFmpeg](https://ffmpeg.org/) installieren, es ist nicht Teil von Picstead.
+Picstead only reads the originals. It only moves files into folders by year and event if this is [allowed in the configuration](docs/raspberry-pi.md#sorting-photos-into-folders) and confirmed in the app. In the same way, a photo can only be deleted for good with a [permission of its own](docs/raspberry-pi.md#emptying-the-trash) and after at least 30 days in the trash. If you want, Picstead copies missing photos from an [export](docs/raspberry-pi.md#importing-photos-from-google-photos-and-icloud) of Google Photos or iCloud, and gives AI programs in the home network read access through [MCP](docs/raspberry-pi.md#connecting-ai-programs-mcp).
+
+## Trying it out
+
+You need [uv](https://docs.astral.sh/uv/) and Node.js from version 22. The folder for tests only contains artificial photos. For videos, also install [FFmpeg](https://ffmpeg.org/), it is not part of Picstead.
 
 ```sh
 cd web
@@ -20,34 +31,34 @@ uv run picstead --config ../data/test/config.toml user add anna
 uv run picstead --config ../data/test/config.toml serve
 ```
 
-Danach läuft die App unter <http://127.0.0.1:8420>. `anna` sieht beide Bereiche des Testordners, `ben` nur den gemeinsamen.
+Then the app runs at <http://127.0.0.1:8420>. `anna` sees both areas of the folder for tests, `ben` only the shared one.
 
-Die Suche nach Personen braucht zusätzlich `uv sync --extra models`, `enabled = true` im Abschnitt `[faces]` der Konfiguration und einmal `picstead models`. Für die Suche nach Bildinhalten gilt dasselbe mit dem Abschnitt `[contents]`, für das Ablesen von Zählern zusätzlich mit `[meters]`.
+The search for people also needs `uv sync --extra models`, `enabled = true` in the section `[faces]` of the configuration and `picstead models` once. The same applies to the search for contents with the section `[contents]`, and to reading meters with `[meters]` in addition.
 
-Für Tempomessungen lassen sich mehr und größere Bilder erzeugen, zum Beispiel mit `--count 1000 --size 4032`.
+To measure speed, more and larger photos can be created, for example with `--count 1000 --size 4032`.
 
-## Einrichten
+## Setting it up
 
-Für einen Raspberry Pi und andere Linux-Geräte gibt es eine [Schritt-für-Schritt-Anleitung](docs/raspberry-pi.md) mit Installationsskript und Dienstdateien. Von Hand geht es so:
+For a Raspberry Pi and other Linux devices, there is a [step-by-step guide](docs/raspberry-pi.md) with an installation script and service files. By hand, it works like this:
 
-[config.example.toml](config.example.toml) kopieren, anpassen und außerhalb des Repositorys ablegen. Domain, Pfade, Konten und Zugangsdaten gehören nie ins Repository.
+Copy [config.example.toml](config.example.toml), adapt it and store it outside of the repository. Domain, paths, accounts and credentials never belong in the repository.
 
-Der Dienst ist nur auf dem eigenen Gerät erreichbar. Für andere Geräte im Heimnetz braucht er einen Proxy mit HTTPS davor, zum Beispiel [Caddy](https://caddyserver.com/).
+The service can only be reached on its own device. For other devices in the home network, it needs a proxy with HTTPS in front of it, for example [Caddy](https://caddyserver.com/).
 
-| Befehl | Zweck |
+| Command | Purpose |
 | --- | --- |
-| `picstead run` | Alle Bereiche einmal einlesen. Mit `--max-minutes 120` hört der Lauf rechtzeitig auf und macht beim nächsten Mal weiter. |
-| `picstead serve` | Den Dienst starten |
-| `picstead assist` | Auf einem schnelleren Rechner die aufwendigen Schritte vorab erledigen, siehe [Anleitung](docs/raspberry-pi.md#aufwendige-schritte-auslagern) |
-| `picstead models` | Die Modelle für die Suche nach Personen und Bildinhalten und für Zählerstände laden, siehe [Anleitung](docs/raspberry-pi.md#personen-und-bildinhalte-finden) |
-| `picstead user add NAME` | Konto anlegen, ebenso `list`, `password`, `remove` und `admin`, das die Verwaltung in der App erlaubt |
-| `picstead check-backup ORDNER` | Prüfen, ob aus dem Backup zurückgeholte Dateien mit dem Bestand übereinstimmen, siehe [Anleitung](docs/raspberry-pi.md#die-rücksicherung-proben) |
-| `picstead compare ORDNER` | Zeigen, was ein Import dieses Ordners brächte, ohne etwas zu ändern, siehe [Anleitung](docs/raspberry-pi.md#vorab-prüfen-was-ein-import-brächte) |
-| `picstead testdata ORDNER` | Künstliche Testbilder erzeugen |
+| `picstead run` | Index all areas once. With `--max-minutes 120`, the run stops in time and continues the next time. |
+| `picstead serve` | Start the service |
+| `picstead assist` | Do the expensive steps in advance on a faster computer, see the [guide](docs/raspberry-pi.md#moving-expensive-steps-elsewhere) |
+| `picstead models` | Download the models for the search for people and contents and for meters, see the [guide](docs/raspberry-pi.md#finding-people-and-contents) |
+| `picstead user add NAME` | Create an account, likewise `list`, `password`, `remove` and `admin`, which allows managing Picstead in the app |
+| `picstead check-backup FOLDER` | Check whether files restored from the backup match the library, see the [guide](docs/raspberry-pi.md#trying-to-restore) |
+| `picstead compare FOLDER` | Show what an import of this folder would add, without changing anything, see the [guide](docs/raspberry-pi.md#checking-in-advance-what-an-import-would-add) |
+| `picstead testdata FOLDER` | Create artificial photos for tests |
 
-Nach einem Update zeigt die App erst wieder Bilder, wenn `picstead run` einmal gelaufen ist.
+After an update, the app only shows photos again when `picstead run` has run once.
 
-## Entwickeln
+## Developing
 
 ```sh
 cd backend
@@ -57,10 +68,10 @@ cd ../web
 npm run build && npm test
 ```
 
-Für die Arbeit an der Oberfläche startet `npm run dev` einen Entwicklungsserver, der Anfragen an den laufenden Dienst weiterreicht.
+For work on the web app, `npm run dev` starts a development server that passes requests on to the running service.
 
-Echte Fotos, private Ordnernamen und Adressen gehören weder in Tests noch in Commits. Wie die Teile zusammenspielen, steht in [docs/architektur.md](docs/architektur.md).
+Code, comments, addresses, commit messages, documentation, issues and pull requests are in English. The app speaks English and German, so each new text needs [both languages](docs/architecture.md#languages). Real photos, private folder names and addresses belong neither in tests nor in commits. [docs/architecture.md](docs/architecture.md) explains how the parts work together.
 
-## Lizenz
+## License
 
-[Apache License 2.0](LICENSE). Die Lizenzen der verwendeten Bibliotheken stehen in [docs/lizenzen.md](docs/lizenzen.md).
+[Apache License 2.0](LICENSE). The licenses of the libraries used are in [docs/licenses.md](docs/licenses.md).

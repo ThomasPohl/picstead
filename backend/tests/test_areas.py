@@ -45,7 +45,7 @@ def test_folder_has_to_be_inside_of_the_allowed_ones(library: Library, config: C
     for path, problem in (
         (library.folder / "elsewhere", "outside"),
         (library.photos / "reisen" / ".." / ".." / "elsewhere", "outside"),
-        (library.photos / "gemeinsam" / "2027", "overlap"),
+        (library.photos / "shared" / "2027", "overlap"),
         (library.photos, "overlap"),
         (library.photos / "nothing", "missing"),
     ):

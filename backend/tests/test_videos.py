@@ -65,7 +65,7 @@ def test_playlists_cannot_reach_other_files(tmp_path: Path) -> None:
 
 @needs_ffmpeg
 def test_videos_in_the_service(client: TestClient, library: Library) -> None:
-    folder = library.photos / "gemeinsam" / "2001" / "20010203_Filme"
+    folder = library.photos / "shared" / "2001" / "20010203_Filme"
     modern = film(folder / "neu.mp4", "-c:v", "libx264", "-pix_fmt", "yuv420p")
     film(folder / "alt.avi", "-c:v", "mpeg4", seconds=3)
     assert nightly.run(library.config) == "ok"
@@ -92,7 +92,7 @@ def test_videos_in_the_service(client: TestClient, library: Library) -> None:
 def test_impossible_conversions_are_tried_once(
     client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    film(library.photos / "gemeinsam" / "2001" / "20010203_Filme" / "alt.avi", "-c:v", "mpeg4")
+    film(library.photos / "shared" / "2001" / "20010203_Filme" / "alt.avi", "-c:v", "mpeg4")
     tried = []
 
     def fail(source: Path, target: Path, timeout: float) -> None:
@@ -113,7 +113,7 @@ def test_impossible_conversions_are_tried_once(
 def test_interrupted_conversions_continue_the_next_night(
     client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    film(library.photos / "gemeinsam" / "2001" / "20010203_Filme" / "alt.avi", "-c:v", "mpeg4")
+    film(library.photos / "shared" / "2001" / "20010203_Filme" / "alt.avi", "-c:v", "mpeg4")
     convert = videos._convert
 
     def interrupt(source: Path, target: Path, timeout: float) -> None:
@@ -132,7 +132,7 @@ def test_interrupted_conversions_continue_the_next_night(
 def test_videos_are_read_again_once_ffmpeg_is_there(
     client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    film(library.photos / "gemeinsam" / "2001" / "20010203_Filme" / "neu.mp4", "-c:v", "libx264")
+    film(library.photos / "shared" / "2001" / "20010203_Filme" / "neu.mp4", "-c:v", "libx264")
     monkeypatch.setattr(videos, "available", lambda: False)
     nightly.run(library.config)
     sign_in(client, "anna")
@@ -157,7 +157,7 @@ def test_videos_are_read_again_once_ffmpeg_is_there(
 
 
 def test_originals_stay_inside_the_area(client: TestClient, library: Library) -> None:
-    target = library.photos / "gemeinsam" / "2001" / "20010203_Bild" / "a.png"
+    target = library.photos / "shared" / "2001" / "20010203_Bild" / "a.png"
     target.parent.mkdir(parents=True)
     Image.new("RGB", (60, 40), "red").save(target)
     nightly.run(library.config)

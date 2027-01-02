@@ -1,6 +1,7 @@
 import { type ComponentChildren, createContext } from "preact";
 import { createPortal } from "preact/compat";
 import { useContext, useEffect, useState } from "preact/hooks";
+import { t } from "./i18n";
 
 const DURATION = 10_000;
 
@@ -40,7 +41,7 @@ export function Notices({ children }: { children: ComponentChildren }) {
                     notice.undo?.();
                   }}
                 >
-                  Rückgängig
+                  {t("Undo")}
                 </button>
               )}
             </p>

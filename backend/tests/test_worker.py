@@ -6,7 +6,7 @@ from .conftest import Library
 
 
 def test_worker_survives_a_crash(library: Library) -> None:
-    good = library.photos / "gemeinsam/Eingang/IMG_kopie.JPG"
+    good = library.photos / "shared/Eingang/IMG_kopie.JPG"
     with ImageWorker(timeout=30) as worker:
         assert worker.analyze(good).error is None
         assert worker._process is not None
@@ -17,7 +17,7 @@ def test_worker_survives_a_crash(library: Library) -> None:
 
 
 def test_slow_image_is_given_up(library: Library) -> None:
-    good = library.photos / "gemeinsam/Eingang/IMG_kopie.JPG"
+    good = library.photos / "shared/Eingang/IMG_kopie.JPG"
     with ImageWorker(timeout=0) as worker:
         assert worker.analyze(good).error == "Timeout"
 

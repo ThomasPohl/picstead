@@ -2,27 +2,28 @@
 
 import { ApiError, type TrashRequest } from "./api";
 import { count, dateTime, errorText } from "./format";
+import { t } from "./i18n";
 
 const PROBLEMS: Record<string, string> = {
-  gone: "weil sie nicht mehr an ihrem Ort liegen",
-  changed: "weil sie sich inzwischen geändert haben",
-  invalid: "weil der Name oder der Ordner nicht erlaubt ist",
-  withdrawn: "weil jemand sie zurückgeholt hat",
-  early: "weil sie noch nicht lange genug im Papierkorb liegen",
-  other: "weil sie gerade gesperrt sind",
+  gone: t("because they are not at their location any more"),
+  changed: t("because they have changed in the meantime"),
+  invalid: t("because the name or the folder is not allowed"),
+  withdrawn: t("because somebody has restored them"),
+  early: t("because they have not been in the trash long enough"),
 };
+const OTHER = t("because they are locked at the moment");
 
 const BLOCKED: Record<NonNullable<TrashRequest["blocked"]>, string> = {
-  "read-only": "Der Lauf darf in diesem Ordner nicht schreiben. Die Anleitung erklärt, wie das geht.",
-  unreachable: "Der Ordner war nicht erreichbar.",
-  full: "Auf dem Datenspeicher ist kein Platz mehr.",
-  locked: "Die Konfiguration erlaubt das Löschen hier nicht mehr.",
+  "read-only": t("The run may not write to this folder. The manual explains how to allow it."),
+  unreachable: t("The folder could not be reached."),
+  full: t("There is no space left on the storage."),
+  locked: t("The configuration does not allow deleting here any more."),
 };
 
 const REFUSED: Record<string, string> = {
-  outdated: "Der Papierkorb hat sich inzwischen geändert. Bitte sieh ihn dir noch einmal an.",
-  waiting: "Für diesen Bereich wartet schon ein Auftrag.",
-  nothing: "Es gibt nichts zu löschen.",
+  outdated: t("The trash has changed in the meantime. Please look at it again."),
+  waiting: t("A request is already waiting for this area."),
+  nothing: t("There is nothing to delete."),
 };
 
 export function trashProblem(error: unknown): string {
@@ -31,25 +32,25 @@ export function trashProblem(error: unknown): string {
 
 /** What became of a request, one sentence each */
 export function trashText({ at, user, files, finished, blocked, deleted, problems }: TrashRequest): string[] {
-  const start = `Löschen vom ${dateTime(at)} (${user})`;
+  const start = t("Deletion of {date} ({user})", { date: dateTime(at), user });
   if (!finished) {
     return [
-      `${start}: ${count(files - deleted, "Datei wartet", "Dateien warten")} auf den nächsten Lauf.`,
+      t("{start}: {count} for the next run.", { start, count: count(files - deleted, t("file waits"), t("files wait")) }),
       ...(blocked ? [BLOCKED[blocked]] : []),
     ];
   }
   return [
-    `${start}: ${count(deleted, "Datei", "Dateien")} gelöscht.`,
+    t("{start}: {deleted} deleted.", { start, deleted: count(deleted, t("file"), t("files")) }),
     ...Object.entries(problems).map(
       ([problem, number]) =>
-        `${count(number, "Datei blieb", "Dateien blieben")} liegen, ${PROBLEMS[problem] ?? PROBLEMS.other}.`,
+        t("{number} in place {value}.", { number: count(number, t("file stayed"), t("files stayed")), value: PROBLEMS[problem] ?? OTHER }),
     ),
   ];
 }
 
 /** Whether identical files remain */
 export function lastText(photos: number, last: number): string {
-  if (!last) return "Von jedem gibt es in diesem Bereich noch eine gleiche Datei.";
-  if (last === photos) return `Danach gibt es ${photos === 1 ? "es" : "sie"} in diesem Bereich nirgends mehr.`;
-  return `${count(last, "Bild", "Bilder")} davon gibt es danach nirgends mehr in diesem Bereich.`;
+  if (!last) return t("For each of them, there is still an identical file in this area.");
+  if (last === photos) return t("After that, {value} nowhere in this area any more.", { value: photos === 1 ? t("it is") : t("they are") });
+  return t("After that, {last} of them will be nowhere in this area any more.", { last: count(last, t("photo"), t("photos")) });
 }

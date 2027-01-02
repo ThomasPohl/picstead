@@ -4,6 +4,9 @@
 "others": [
 "Sandstrand",
 "Badestrand"
+],
+"english": [
+"Beach"
 ]
 },
 {
@@ -13,6 +16,12 @@
 "Küste",
 "Nordsee",
 "Ostsee"
+],
+"english": [
+"Sea",
+"ocean",
+"coast",
+"seaside"
 ]
 },
 {
@@ -20,6 +29,11 @@
 "others": [
 "Wellen",
 "Brandung"
+],
+"english": [
+"Waves",
+"wave",
+"surf"
 ]
 },
 {
@@ -27,20 +41,36 @@
 "others": [
 "Steilküste",
 "Felsküste"
+],
+"english": [
+"Cliff",
+"cliffs"
 ]
 },
 {
 "name": "Insel",
-"others": []
+"others": [],
+"english": [
+"Island"
+]
 },
 {
 "name": "Leuchtturm",
-"others": []
+"others": [],
+"english": [
+"Lighthouse"
+]
 },
 {
 "name": "Hafen",
 "others": [
 "Marina"
+],
+"english": [
+"Harbor",
+"harbour",
+"port",
+"marina"
 ]
 },
 {
@@ -48,6 +78,10 @@
 "others": [
 "Bergsee",
 "Seeufer"
+],
+"english": [
+"Lake",
+"lakeside"
 ]
 },
 {
@@ -55,11 +89,20 @@
 "others": [
 "Bach",
 "Ufer"
+],
+"english": [
+"River",
+"stream",
+"creek",
+"riverbank"
 ]
 },
 {
 "name": "Wasserfall",
-"others": []
+"others": [],
+"english": [
+"Waterfall"
+]
 },
 {
 "name": "Berg",
@@ -68,32 +111,58 @@
 "Gebirge",
 "Alpen",
 "Gipfel"
+],
+"english": [
+"Mountain",
+"mountains",
+"peak",
+"summit",
+"Alps"
 ]
 },
 {
 "name": "Tal",
 "others": [
 "Schlucht"
+],
+"english": [
+"Valley",
+"canyon",
+"gorge"
 ]
 },
 {
 "name": "Gletscher",
-"others": []
+"others": [],
+"english": [
+"Glacier"
+]
 },
 {
 "name": "Vulkan",
-"others": []
+"others": [],
+"english": [
+"Volcano"
+]
 },
 {
 "name": "Höhle",
 "others": [
 "Tropfsteinhöhle"
+],
+"english": [
+"Cave"
 ]
 },
 {
 "name": "Wüste",
 "others": [
 "Düne"
+],
+"english": [
+"Desert",
+"dune",
+"dunes"
 ]
 },
 {
@@ -101,17 +170,30 @@
 "others": [
 "Bäume",
 "Forst"
+],
+"english": [
+"Forest",
+"woods",
+"trees"
 ]
 },
 {
 "name": "Baum",
-"others": []
+"others": [],
+"english": [
+"Tree"
+]
 },
 {
 "name": "Wiese",
 "others": [
 "Feld",
 "Weide"
+],
+"english": [
+"Meadow",
+"field",
+"pasture"
 ]
 },
 {
@@ -119,75 +201,131 @@
 "others": [
 "Getreide",
 "Kornfeld"
+],
+"english": [
+"Farmland",
+"wheat",
+"cornfield"
 ]
 },
 {
 "name": "Weinberg",
 "others": [
 "Weinreben"
+],
+"english": [
+"Vineyard",
+"vines"
 ]
 },
 {
 "name": "Garten",
 "others": [
 "Beet"
+],
+"english": [
+"Garden",
+"flower bed"
 ]
 },
 {
 "name": "Park",
-"others": []
+"others": [],
+"english": [
+"Park"
+]
 },
 {
 "name": "Blume",
 "others": [
 "Blumen",
 "Blüte"
+],
+"english": [
+"Flower",
+"flowers",
+"blossom"
 ]
 },
 {
 "name": "Rose",
 "others": [
 "Rosen"
+],
+"english": [
+"Rose",
+"roses"
 ]
 },
 {
 "name": "Sonnenblume",
-"others": []
+"others": [],
+"english": [
+"Sunflower",
+"sunflowers"
+]
 },
 {
 "name": "Tulpe",
 "others": [
 "Tulpen"
+],
+"english": [
+"Tulip",
+"tulips"
 ]
 },
 {
 "name": "Mohn",
 "others": [
 "Mohnblume"
+],
+"english": [
+"Poppy",
+"poppies"
 ]
 },
 {
 "name": "Lavendel",
-"others": []
+"others": [],
+"english": [
+"Lavender"
+]
 },
 {
 "name": "Orchidee",
-"others": []
+"others": [],
+"english": [
+"Orchid",
+"orchids"
+]
 },
 {
 "name": "Kaktus",
-"others": []
+"others": [],
+"english": [
+"Cactus"
+]
 },
 {
 "name": "Palme",
 "others": [
 "Palmen"
+],
+"english": [
+"Palm tree",
+"palm trees",
+"palms"
 ]
 },
 {
 "name": "Pilz",
 "others": [
 "Pilze"
+],
+"english": [
+"Mushroom",
+"mushrooms"
 ]
 },
 {
@@ -195,12 +333,21 @@
 "others": [
 "Herbstlaub",
 "Herbstblätter"
+],
+"english": [
+"Autumn leaves",
+"fall leaves",
+"foliage"
 ]
 },
 {
 "name": "Schnee",
 "others": [
 "Winterlandschaft"
+],
+"english": [
+"Snow",
+"winter landscape"
 ]
 },
 {
@@ -208,36 +355,66 @@
 "others": [
 "Eis",
 "Frost"
+],
+"english": [
+"Icicle",
+"icicles",
+"ice",
+"frost"
 ]
 },
 {
 "name": "Nebel",
-"others": []
+"others": [],
+"english": [
+"Fog",
+"mist"
+]
 },
 {
 "name": "Regen",
 "others": [
 "Regentropfen"
+],
+"english": [
+"Rain",
+"raindrops"
 ]
 },
 {
 "name": "Pfütze",
-"others": []
+"others": [],
+"english": [
+"Puddle"
+]
 },
 {
 "name": "Regenbogen",
-"others": []
+"others": [],
+"english": [
+"Rainbow"
+]
 },
 {
 "name": "Gewitter",
 "others": [
 "Blitz"
+],
+"english": [
+"Thunderstorm",
+"lightning",
+"storm"
 ]
 },
 {
 "name": "Wolken",
 "others": [
 "Himmel"
+],
+"english": [
+"Clouds",
+"cloud",
+"sky"
 ]
 },
 {
@@ -245,12 +422,20 @@
 "others": [
 "Sonnenaufgang",
 "Abendrot"
+],
+"english": [
+"Sunset",
+"sunrise"
 ]
 },
 {
 "name": "Nacht",
 "others": [
 "Nachthimmel"
+],
+"english": [
+"Night",
+"night sky"
 ]
 },
 {
@@ -258,24 +443,41 @@
 "others": [
 "Sternenhimmel",
 "Milchstraße"
+],
+"english": [
+"Stars",
+"starry sky",
+"Milky Way"
 ]
 },
 {
 "name": "Mond",
 "others": [
 "Vollmond"
+],
+"english": [
+"Moon",
+"full moon"
 ]
 },
 {
 "name": "Polarlicht",
 "others": [
 "Nordlicht"
+],
+"english": [
+"Northern lights",
+"aurora"
 ]
 },
 {
 "name": "Finsternis",
 "others": [
 "Sonnenfinsternis"
+],
+"english": [
+"Eclipse",
+"solar eclipse"
 ]
 },
 {
@@ -283,6 +485,11 @@
 "others": [
 "Hunde",
 "Welpe"
+],
+"english": [
+"Dog",
+"dogs",
+"puppy"
 ]
 },
 {
@@ -290,6 +497,11 @@
 "others": [
 "Katzen",
 "Kater"
+],
+"english": [
+"Cat",
+"cats",
+"kitten"
 ]
 },
 {
@@ -297,6 +509,11 @@
 "others": [
 "Pferde",
 "Pony"
+],
+"english": [
+"Horse",
+"horses",
+"pony"
 ]
 },
 {
@@ -304,34 +521,59 @@
 "others": [
 "Kühe",
 "Rind"
+],
+"english": [
+"Cow",
+"cows",
+"cattle"
 ]
 },
 {
 "name": "Kalb",
-"others": []
+"others": [],
+"english": [
+"Calf",
+"calves"
+]
 },
 {
 "name": "Schaf",
 "others": [
 "Schafe",
 "Lamm"
+],
+"english": [
+"Sheep",
+"lamb"
 ]
 },
 {
 "name": "Ziege",
 "others": [
 "Ziegen"
+],
+"english": [
+"Goat",
+"goats"
 ]
 },
 {
 "name": "Schwein",
 "others": [
 "Ferkel"
+],
+"english": [
+"Pig",
+"pigs",
+"piglet"
 ]
 },
 {
 "name": "Esel",
-"others": []
+"others": [],
+"english": [
+"Donkey"
+]
 },
 {
 "name": "Huhn",
@@ -339,84 +581,148 @@
 "Hühner",
 "Hahn",
 "Küken"
+],
+"english": [
+"Chicken",
+"chickens",
+"hen",
+"rooster",
+"chick"
 ]
 },
 {
 "name": "Ente",
 "others": [
 "Enten"
+],
+"english": [
+"Duck",
+"ducks"
 ]
 },
 {
 "name": "Gans",
 "others": [
 "Gänse"
+],
+"english": [
+"Goose",
+"geese"
 ]
 },
 {
 "name": "Schwan",
 "others": [
 "Schwäne"
+],
+"english": [
+"Swan",
+"swans"
 ]
 },
 {
 "name": "Hase",
 "others": [
 "Kaninchen"
+],
+"english": [
+"Rabbit",
+"hare",
+"bunny"
 ]
 },
 {
 "name": "Meerschweinchen",
 "others": [
 "Hamster"
+],
+"english": [
+"Guinea pig",
+"hamster"
 ]
 },
 {
 "name": "Eichhörnchen",
-"others": []
+"others": [],
+"english": [
+"Squirrel"
+]
 },
 {
 "name": "Igel",
-"others": []
+"others": [],
+"english": [
+"Hedgehog"
+]
 },
 {
 "name": "Fuchs",
-"others": []
+"others": [],
+"english": [
+"Fox"
+]
 },
 {
 "name": "Reh",
 "others": [
 "Hirsch"
+],
+"english": [
+"Deer",
+"stag"
 ]
 },
 {
 "name": "Wildschwein",
-"others": []
+"others": [],
+"english": [
+"Wild boar"
+]
 },
 {
 "name": "Wolf",
-"others": []
+"others": [],
+"english": [
+"Wolf",
+"wolves"
+]
 },
 {
 "name": "Bär",
-"others": []
+"others": [],
+"english": [
+"Bear",
+"bears"
+]
 },
 {
 "name": "Elefant",
 "others": [
 "Elefanten"
+],
+"english": [
+"Elephant",
+"elephants"
 ]
 },
 {
 "name": "Giraffe",
 "others": [
 "Giraffen"
+],
+"english": [
+"Giraffe",
+"giraffes"
 ]
 },
 {
 "name": "Zebra",
 "others": [
 "Zebras"
+],
+"english": [
+"Zebra",
+"zebras"
 ]
 },
 {
@@ -424,12 +730,22 @@
 "others": [
 "Löwen",
 "Tiger"
+],
+"english": [
+"Lion",
+"lions",
+"tiger"
 ]
 },
 {
 "name": "Affe",
 "others": [
 "Affen"
+],
+"english": [
+"Monkey",
+"monkeys",
+"ape"
 ]
 },
 {
@@ -438,16 +754,29 @@
 "Dromedar",
 "Lama",
 "Alpaka"
+],
+"english": [
+"Camel",
+"dromedary",
+"llama",
+"alpaca"
 ]
 },
 {
 "name": "Känguru",
-"others": []
+"others": [],
+"english": [
+"Kangaroo"
+]
 },
 {
 "name": "Pinguin",
 "others": [
 "Pinguine"
+],
+"english": [
+"Penguin",
+"penguins"
 ]
 },
 {
@@ -455,23 +784,38 @@
 "others": [
 "Seehund",
 "Seelöwe"
+],
+"english": [
+"Seal",
+"sea lion"
 ]
 },
 {
 "name": "Delfin",
 "others": [
 "Wal"
+],
+"english": [
+"Dolphin",
+"whale"
 ]
 },
 {
 "name": "Hai",
-"others": []
+"others": [],
+"english": [
+"Shark"
+]
 },
 {
 "name": "Fisch",
 "others": [
 "Fische",
 "Aquarium"
+],
+"english": [
+"Fish",
+"aquarium"
 ]
 },
 {
@@ -479,145 +823,261 @@
 "others": [
 "Korallen",
 "Unterwasser"
+],
+"english": [
+"Coral",
+"corals",
+"underwater",
+"reef"
 ]
 },
 {
 "name": "Qualle",
-"others": []
+"others": [],
+"english": [
+"Jellyfish"
+]
 },
 {
 "name": "Krebs",
 "others": [
 "Krabbe",
 "Hummer"
+],
+"english": [
+"Crab",
+"lobster"
 ]
 },
 {
 "name": "Muschel",
 "others": [
 "Muscheln"
+],
+"english": [
+"Shell",
+"shells",
+"seashell"
 ]
 },
 {
 "name": "Schildkröte",
-"others": []
+"others": [],
+"english": [
+"Turtle",
+"tortoise"
+]
 },
 {
 "name": "Schlange",
-"others": []
+"others": [],
+"english": [
+"Snake"
+]
 },
 {
 "name": "Eidechse",
 "others": [
 "Echse",
 "Gecko"
+],
+"english": [
+"Lizard",
+"gecko"
 ]
 },
 {
 "name": "Krokodil",
-"others": []
+"others": [],
+"english": [
+"Crocodile",
+"alligator"
+]
 },
 {
 "name": "Frosch",
 "others": [
 "Kröte"
+],
+"english": [
+"Frog",
+"toad"
 ]
 },
 {
 "name": "Vogel",
 "others": [
 "Vögel"
+],
+"english": [
+"Bird",
+"birds"
 ]
 },
 {
 "name": "Möwe",
 "others": [
 "Möwen"
+],
+"english": [
+"Seagull",
+"seagulls",
+"gull"
 ]
 },
 {
 "name": "Storch",
 "others": [
 "Reiher"
+],
+"english": [
+"Stork",
+"heron"
 ]
 },
 {
 "name": "Eule",
-"others": []
+"others": [],
+"english": [
+"Owl"
+]
 },
 {
 "name": "Adler",
 "others": [
 "Greifvogel",
 "Falke"
+],
+"english": [
+"Eagle",
+"bird of prey",
+"falcon",
+"hawk"
 ]
 },
 {
 "name": "Papagei",
 "others": [
 "Wellensittich"
+],
+"english": [
+"Parrot",
+"budgie"
 ]
 },
 {
 "name": "Pfau",
-"others": []
+"others": [],
+"english": [
+"Peacock"
+]
 },
 {
 "name": "Flamingo",
-"others": []
+"others": [],
+"english": [
+"Flamingo",
+"flamingos"
+]
 },
 {
 "name": "Taube",
 "others": [
 "Tauben"
+],
+"english": [
+"Pigeon",
+"pigeons",
+"dove"
 ]
 },
 {
 "name": "Schmetterling",
-"others": []
+"others": [],
+"english": [
+"Butterfly",
+"butterflies"
+]
 },
 {
 "name": "Biene",
 "others": [
 "Hummel",
 "Wespe"
+],
+"english": [
+"Bee",
+"bees",
+"bumblebee",
+"wasp"
 ]
 },
 {
 "name": "Marienkäfer",
 "others": [
 "Käfer"
+],
+"english": [
+"Ladybug",
+"ladybird",
+"beetle"
 ]
 },
 {
 "name": "Libelle",
-"others": []
+"others": [],
+"english": [
+"Dragonfly"
+]
 },
 {
 "name": "Spinne",
 "others": [
 "Spinnennetz"
+],
+"english": [
+"Spider",
+"spider web",
+"cobweb"
 ]
 },
 {
 "name": "Schnecke",
-"others": []
+"others": [],
+"english": [
+"Snail"
+]
 },
 {
 "name": "Dinosaurier",
-"others": []
+"others": [],
+"english": [
+"Dinosaur",
+"dinosaurs"
+]
 },
 {
 "name": "Baby",
 "others": [
 "Säugling",
 "Neugeborenes"
+],
+"english": [
+"Baby",
+"newborn",
+"infant"
 ]
 },
 {
 "name": "Kind",
 "others": [
 "Kinder"
+],
+"english": [
+"Child",
+"children",
+"kid",
+"kids"
 ]
 },
 {
@@ -625,28 +1085,46 @@
 "others": [
 "Gruppe",
 "Familienfoto"
+],
+"english": [
+"Group photo",
+"group",
+"family photo"
 ]
 },
 {
 "name": "Porträt",
 "others": [
 "Portrait"
+],
+"english": [
+"Portrait"
 ]
 },
 {
 "name": "Selfie",
-"others": []
+"others": [],
+"english": [
+"Selfie"
+]
 },
 {
 "name": "Passbild",
 "others": [
 "Passfoto"
+],
+"english": [
+"Passport photo"
 ]
 },
 {
 "name": "Menschenmenge",
 "others": [
 "Publikum"
+],
+"english": [
+"Crowd",
+"audience"
 ]
 },
 {
@@ -654,16 +1132,29 @@
 "others": [
 "Brautpaar",
 "Braut"
+],
+"english": [
+"Wedding",
+"bride",
+"groom"
 ]
 },
 {
 "name": "Taufe",
-"others": []
+"others": [],
+"english": [
+"Baptism",
+"christening"
+]
 },
 {
 "name": "Geburtstag",
 "others": [
 "Geburtstagsfeier"
+],
+"english": [
+"Birthday",
+"birthday party"
 ]
 },
 {
@@ -671,12 +1162,19 @@
 "others": [
 "Schultüte",
 "Zuckertüte"
+],
+"english": [
+"First day of school",
+"school cone"
 ]
 },
 {
 "name": "Abschlussfeier",
 "others": [
 "Abitur"
+],
+"english": [
+"Graduation"
 ]
 },
 {
@@ -684,36 +1182,64 @@
 "others": [
 "Weihnachtsbaum",
 "Christbaum"
+],
+"english": [
+"Christmas",
+"Christmas tree"
 ]
 },
 {
 "name": "Weihnachtsmarkt",
-"others": []
+"others": [],
+"english": [
+"Christmas market"
+]
 },
 {
 "name": "Nikolaus",
 "others": [
 "Weihnachtsmann"
+],
+"english": [
+"Santa Claus",
+"Saint Nicholas"
 ]
 },
 {
 "name": "Krippe",
-"others": []
+"others": [],
+"english": [
+"Nativity scene"
+]
 },
 {
 "name": "Adventskranz",
-"others": []
+"others": [],
+"english": [
+"Advent wreath"
+]
 },
 {
 "name": "Plätzchen",
 "others": [
 "Kekse"
+],
+"english": [
+"Cookies",
+"biscuits",
+"cookie"
 ]
 },
 {
 "name": "Geschenk",
 "others": [
 "Geschenke"
+],
+"english": [
+"Gift",
+"gifts",
+"present",
+"presents"
 ]
 },
 {
@@ -721,12 +1247,20 @@
 "others": [
 "Ostereier",
 "Osternest"
+],
+"english": [
+"Easter",
+"Easter eggs"
 ]
 },
 {
 "name": "Halloween",
 "others": [
 "Kürbis"
+],
+"english": [
+"Halloween",
+"pumpkin"
 ]
 },
 {
@@ -735,60 +1269,104 @@
 "Fasching",
 "Kostüm",
 "Verkleidung"
+],
+"english": [
+"Carnival",
+"costume",
+"fancy dress"
 ]
 },
 {
 "name": "Silvester",
 "others": [
 "Feuerwerk"
+],
+"english": [
+"Fireworks",
+"New Year's Eve"
 ]
 },
 {
 "name": "Lagerfeuer",
 "others": [
 "Feuer"
+],
+"english": [
+"Campfire",
+"bonfire",
+"fire"
 ]
 },
 {
 "name": "Kerze",
 "others": [
 "Kerzen"
+],
+"english": [
+"Candle",
+"candles"
 ]
 },
 {
 "name": "Laterne",
 "others": [
 "Laternenumzug"
+],
+"english": [
+"Lantern",
+"lanterns",
+"lantern parade"
 ]
 },
 {
 "name": "Party",
 "others": [
 "Feier"
+],
+"english": [
+"Party",
+"celebration"
 ]
 },
 {
 "name": "Tanz",
 "others": [
 "Tanzen"
+],
+"english": [
+"Dance",
+"dancing"
 ]
 },
 {
 "name": "Konzert",
 "others": [
 "Bühne"
+],
+"english": [
+"Concert",
+"stage"
 ]
 },
 {
 "name": "Theater",
 "others": [
 "Aufführung"
+],
+"english": [
+"Theater",
+"theatre",
+"performance"
 ]
 },
 {
 "name": "Umzug",
 "others": [
 "Parade"
+],
+"english": [
+"Parade",
+"procession"
 ]
 },
 {
@@ -796,41 +1374,74 @@
 "others": [
 "Kirmes",
 "Volksfest"
+],
+"english": [
+"Fair",
+"funfair",
+"fairground"
 ]
 },
 {
 "name": "Riesenrad",
-"others": []
+"others": [],
+"english": [
+"Ferris wheel"
+]
 },
 {
 "name": "Achterbahn",
 "others": [
 "Freizeitpark"
+],
+"english": [
+"Roller coaster",
+"amusement park",
+"theme park"
 ]
 },
 {
 "name": "Karussell",
-"others": []
+"others": [],
+"english": [
+"Carousel",
+"merry-go-round"
+]
 },
 {
 "name": "Zirkus",
-"others": []
+"others": [],
+"english": [
+"Circus"
+]
 },
 {
 "name": "Grillen",
 "others": [
 "Grill",
 "Grillfest"
+],
+"english": [
+"Barbecue",
+"BBQ",
+"grill"
 ]
 },
 {
 "name": "Picknick",
-"others": []
+"others": [],
+"english": [
+"Picnic"
+]
 },
 {
 "name": "Friedhof",
 "others": [
 "Grab"
+],
+"english": [
+"Cemetery",
+"graveyard",
+"grave"
 ]
 },
 {
@@ -838,37 +1449,66 @@
 "others": [
 "Gericht",
 "Mahlzeit"
+],
+"english": [
+"Food",
+"meal",
+"dish"
 ]
 },
 {
 "name": "Frühstück",
-"others": []
+"others": [],
+"english": [
+"Breakfast"
+]
 },
 {
 "name": "Pizza",
-"others": []
+"others": [],
+"english": [
+"Pizza"
+]
 },
 {
 "name": "Nudeln",
 "others": [
 "Pasta",
 "Spaghetti"
+],
+"english": [
+"Pasta",
+"noodles",
+"spaghetti"
 ]
 },
 {
 "name": "Burger",
 "others": [
 "Hamburger"
+],
+"english": [
+"Burger",
+"hamburger"
 ]
 },
 {
 "name": "Pommes",
-"others": []
+"others": [],
+"english": [
+"French fries",
+"fries",
+"chips"
+]
 },
 {
 "name": "Wurst",
 "others": [
 "Bratwurst"
+],
+"english": [
+"Sausage",
+"sausages"
 ]
 },
 {
@@ -876,30 +1516,53 @@
 "others": [
 "Steak",
 "Braten"
+],
+"english": [
+"Meat",
+"steak",
+"roast"
 ]
 },
 {
 "name": "Suppe",
 "others": [
 "Eintopf"
+],
+"english": [
+"Soup",
+"stew"
 ]
 },
 {
 "name": "Salat",
-"others": []
+"others": [],
+"english": [
+"Salad"
+]
 },
 {
 "name": "Sushi",
-"others": []
+"others": [],
+"english": [
+"Sushi"
+]
 },
 {
 "name": "Käse",
-"others": []
+"others": [],
+"english": [
+"Cheese"
+]
 },
 {
 "name": "Brot",
 "others": [
 "Brötchen"
+],
+"english": [
+"Bread",
+"bread rolls",
+"bun"
 ]
 },
 {
@@ -907,24 +1570,42 @@
 "others": [
 "Eier",
 "Spiegelei"
+],
+"english": [
+"Egg",
+"eggs",
+"fried egg"
 ]
 },
 {
 "name": "Kuchen",
 "others": [
 "Torte"
+],
+"english": [
+"Cake",
+"pie"
 ]
 },
 {
 "name": "Muffin",
 "others": [
 "Cupcake"
+],
+"english": [
+"Muffin",
+"cupcake"
 ]
 },
 {
 "name": "Donut",
 "others": [
 "Donuts"
+],
+"english": [
+"Donut",
+"donuts",
+"doughnut"
 ]
 },
 {
@@ -932,6 +1613,12 @@
 "others": [
 "Waffeln",
 "Pfannkuchen"
+],
+"english": [
+"Waffle",
+"waffles",
+"pancakes",
+"pancake"
 ]
 },
 {
@@ -939,30 +1626,51 @@
 "others": [
 "Eis",
 "Speiseeis"
+],
+"english": [
+"Ice cream",
+"sundae"
 ]
 },
 {
 "name": "Schokolade",
 "others": [
 "Süßigkeiten"
+],
+"english": [
+"Chocolate",
+"candy",
+"sweets"
 ]
 },
 {
 "name": "Obst",
 "others": [
 "Früchte"
+],
+"english": [
+"Fruit",
+"fruits"
 ]
 },
 {
 "name": "Apfel",
 "others": [
 "Äpfel"
+],
+"english": [
+"Apple",
+"apples"
 ]
 },
 {
 "name": "Banane",
 "others": [
 "Bananen"
+],
+"english": [
+"Banana",
+"bananas"
 ]
 },
 {
@@ -970,18 +1678,31 @@
 "others": [
 "Orangen",
 "Zitrone"
+],
+"english": [
+"Orange",
+"oranges",
+"lemon"
 ]
 },
 {
 "name": "Erdbeere",
 "others": [
 "Erdbeeren"
+],
+"english": [
+"Strawberry",
+"strawberries"
 ]
 },
 {
 "name": "Kirsche",
 "others": [
 "Kirschen"
+],
+"english": [
+"Cherry",
+"cherries"
 ]
 },
 {
@@ -989,22 +1710,38 @@
 "others": [
 "Himbeeren",
 "Blaubeeren"
+],
+"english": [
+"Berries",
+"raspberries",
+"blueberries"
 ]
 },
 {
 "name": "Weintrauben",
 "others": [
 "Trauben"
+],
+"english": [
+"Grapes"
 ]
 },
 {
 "name": "Gemüse",
-"others": []
+"others": [],
+"english": [
+"Vegetables",
+"vegetable"
+]
 },
 {
 "name": "Tomate",
 "others": [
 "Tomaten"
+],
+"english": [
+"Tomato",
+"tomatoes"
 ]
 },
 {
@@ -1012,40 +1749,68 @@
 "others": [
 "Möhre",
 "Karotten"
+],
+"english": [
+"Carrot",
+"carrots"
 ]
 },
 {
 "name": "Brokkoli",
-"others": []
+"others": [],
+"english": [
+"Broccoli"
+]
 },
 {
 "name": "Kaffee",
 "others": [
 "Cappuccino"
+],
+"english": [
+"Coffee",
+"cappuccino"
 ]
 },
 {
 "name": "Tee",
-"others": []
+"others": [],
+"english": [
+"Tea"
+]
 },
 {
 "name": "Bier",
-"others": []
+"others": [],
+"english": [
+"Beer"
+]
 },
 {
 "name": "Wein",
 "others": [
 "Weinglas"
+],
+"english": [
+"Wine",
+"wine glass"
 ]
 },
 {
 "name": "Cocktail",
-"others": []
+"others": [],
+"english": [
+"Cocktail"
+]
 },
 {
 "name": "Flasche",
 "others": [
 "Flaschen"
+],
+"english": [
+"Bottle",
+"bottles"
 ]
 },
 {
@@ -1053,28 +1818,50 @@
 "others": [
 "Autos",
 "Pkw"
+],
+"english": [
+"Car",
+"cars",
+"automobile"
 ]
 },
 {
 "name": "Oldtimer",
-"others": []
+"others": [],
+"english": [
+"Vintage car",
+"classic car"
+]
 },
 {
 "name": "Lastwagen",
 "others": [
 "Lkw",
 "Laster"
+],
+"english": [
+"Truck",
+"lorry"
 ]
 },
 {
 "name": "Bus",
-"others": []
+"others": [],
+"english": [
+"Bus"
+]
 },
 {
 "name": "Wohnmobil",
 "others": [
 "Wohnwagen",
 "Camper"
+],
+"english": [
+"Camper van",
+"motorhome",
+"caravan",
+"camper"
 ]
 },
 {
@@ -1082,6 +1869,12 @@
 "others": [
 "Roller",
 "Moped"
+],
+"english": [
+"Motorcycle",
+"motorbike",
+"scooter",
+"moped"
 ]
 },
 {
@@ -1089,6 +1882,12 @@
 "others": [
 "Fahrräder",
 "Rad"
+],
+"english": [
+"Bicycle",
+"bicycles",
+"bike",
+"cycling"
 ]
 },
 {
@@ -1097,12 +1896,21 @@
 "Bahn",
 "Eisenbahn",
 "Lokomotive"
+],
+"english": [
+"Train",
+"railway",
+"locomotive"
 ]
 },
 {
 "name": "Straßenbahn",
 "others": [
 "Tram"
+],
+"english": [
+"Tram",
+"streetcar"
 ]
 },
 {
@@ -1110,44 +1918,76 @@
 "others": [
 "Bahnsteig",
 "Gleise"
+],
+"english": [
+"Train station",
+"platform",
+"tracks"
 ]
 },
 {
 "name": "Flugzeug",
 "others": [
 "Flieger"
+],
+"english": [
+"Airplane",
+"aeroplane",
+"plane",
+"aircraft"
 ]
 },
 {
 "name": "Flughafen",
-"others": []
+"others": [],
+"english": [
+"Airport"
+]
 },
 {
 "name": "Flugzeugfenster",
 "others": [
 "Luftbild",
 "Luftaufnahme"
+],
+"english": [
+"Aerial view",
+"airplane window"
 ]
 },
 {
 "name": "Hubschrauber",
-"others": []
+"others": [],
+"english": [
+"Helicopter"
+]
 },
 {
 "name": "Heißluftballon",
 "others": [
 "Ballon"
+],
+"english": [
+"Hot air balloon"
 ]
 },
 {
 "name": "Drohne",
-"others": []
+"others": [],
+"english": [
+"Drone"
+]
 },
 {
 "name": "Boot",
 "others": [
 "Boote",
 "Ruderboot"
+],
+"english": [
+"Boat",
+"boats",
+"rowing boat"
 ]
 },
 {
@@ -1155,12 +1995,21 @@
 "others": [
 "Kreuzfahrtschiff",
 "Fähre"
+],
+"english": [
+"Ship",
+"cruise ship",
+"ferry"
 ]
 },
 {
 "name": "Segelboot",
 "others": [
 "Segeln"
+],
+"english": [
+"Sailboat",
+"sailing"
 ]
 },
 {
@@ -1168,12 +2017,20 @@
 "others": [
 "Kajak",
 "Paddeln"
+],
+"english": [
+"Canoe",
+"kayak",
+"paddling"
 ]
 },
 {
 "name": "Traktor",
 "others": [
 "Trecker"
+],
+"english": [
+"Tractor"
 ]
 },
 {
@@ -1181,80 +2038,144 @@
 "others": [
 "Baustelle",
 "Kran"
+],
+"english": [
+"Excavator",
+"digger",
+"construction site",
+"crane"
 ]
 },
 {
 "name": "Feuerwehr",
 "others": [
 "Feuerwehrauto"
+],
+"english": [
+"Fire truck",
+"fire engine",
+"fire department"
 ]
 },
 {
 "name": "Polizei",
 "others": [
 "Polizeiauto"
+],
+"english": [
+"Police",
+"police car"
 ]
 },
 {
 "name": "Krankenwagen",
 "others": [
 "Rettungswagen"
+],
+"english": [
+"Ambulance"
 ]
 },
 {
 "name": "Kutsche",
-"others": []
+"others": [],
+"english": [
+"Carriage"
+]
 },
 {
 "name": "Seilbahn",
 "others": [
 "Gondel",
 "Sessellift"
+],
+"english": [
+"Cable car",
+"gondola",
+"chairlift"
 ]
 },
 {
 "name": "Kinderwagen",
-"others": []
+"others": [],
+"english": [
+"Stroller",
+"pram",
+"baby carriage"
+]
 },
 {
 "name": "Straße",
 "others": [
 "Landstraße",
 "Autobahn"
+],
+"english": [
+"Road",
+"street",
+"highway",
+"motorway"
 ]
 },
 {
 "name": "Straßenschild",
 "others": [
 "Verkehrsschild"
+],
+"english": [
+"Road sign",
+"traffic sign"
 ]
 },
 {
 "name": "Ampel",
-"others": []
+"others": [],
+"english": [
+"Traffic light",
+"traffic lights"
+]
 },
 {
 "name": "Parkplatz",
-"others": []
+"others": [],
+"english": [
+"Parking lot",
+"car park"
+]
 },
 {
 "name": "Tankstelle",
-"others": []
+"others": [],
+"english": [
+"Gas station",
+"petrol station"
+]
 },
 {
 "name": "Tunnel",
-"others": []
+"others": [],
+"english": [
+"Tunnel"
+]
 },
 {
 "name": "Unfall",
 "others": [
 "Unfallschaden"
+],
+"english": [
+"Accident",
+"car damage"
 ]
 },
 {
 "name": "Haus",
 "others": [
 "Einfamilienhaus"
+],
+"english": [
+"House",
+"home"
 ]
 },
 {
@@ -1262,6 +2183,12 @@
 "others": [
 "Wolkenkratzer",
 "Skyline"
+],
+"english": [
+"Skyscraper",
+"skyscrapers",
+"high-rise",
+"skyline"
 ]
 },
 {
@@ -1269,17 +2196,30 @@
 "others": [
 "Innenstadt",
 "Altstadt"
+],
+"english": [
+"City",
+"town",
+"old town"
 ]
 },
 {
 "name": "Dorf",
-"others": []
+"others": [],
+"english": [
+"Village"
+]
 },
 {
 "name": "Marktplatz",
 "others": [
 "Markt",
 "Marktstand"
+],
+"english": [
+"Market",
+"market square",
+"market stall"
 ]
 },
 {
@@ -1288,20 +2228,36 @@
 "Dom",
 "Kathedrale",
 "Kapelle"
+],
+"english": [
+"Church",
+"cathedral",
+"chapel"
 ]
 },
 {
 "name": "Kirchenfenster",
-"others": []
+"others": [],
+"english": [
+"Church window",
+"stained glass"
+]
 },
 {
 "name": "Moschee",
-"others": []
+"others": [],
+"english": [
+"Mosque"
+]
 },
 {
 "name": "Tempel",
 "others": [
 "Pagode"
+],
+"english": [
+"Temple",
+"pagoda"
 ]
 },
 {
@@ -1309,50 +2265,85 @@
 "others": [
 "Schloss",
 "Festung"
+],
+"english": [
+"Castle",
+"palace",
+"fortress"
 ]
 },
 {
 "name": "Ruine",
 "others": [
 "Ruinen"
+],
+"english": [
+"Ruin",
+"ruins"
 ]
 },
 {
 "name": "Pyramide",
-"others": []
+"others": [],
+"english": [
+"Pyramid",
+"pyramids"
+]
 },
 {
 "name": "Turm",
 "others": [
 "Aussichtsturm"
+],
+"english": [
+"Tower"
 ]
 },
 {
 "name": "Uhrturm",
 "others": [
 "Uhr"
+],
+"english": [
+"Clock tower",
+"clock"
 ]
 },
 {
 "name": "Brücke",
-"others": []
+"others": [],
+"english": [
+"Bridge"
+]
 },
 {
 "name": "Windmühle",
 "others": [
 "Mühle"
+],
+"english": [
+"Windmill",
+"mill"
 ]
 },
 {
 "name": "Windrad",
 "others": [
 "Windräder"
+],
+"english": [
+"Wind turbine",
+"wind turbines"
 ]
 },
 {
 "name": "Fachwerkhaus",
 "others": [
 "Fachwerk"
+],
+"english": [
+"Half-timbered house",
+"half-timbered houses"
 ]
 },
 {
@@ -1360,18 +2351,31 @@
 "others": [
 "Berghütte",
 "Almhütte"
+],
+"english": [
+"Hut",
+"mountain hut",
+"cabin"
 ]
 },
 {
 "name": "Scheune",
 "others": [
 "Bauernhof"
+],
+"english": [
+"Barn",
+"farm"
 ]
 },
 {
 "name": "Brunnen",
 "others": [
 "Springbrunnen"
+],
+"english": [
+"Fountain",
+"well"
 ]
 },
 {
@@ -1379,28 +2383,48 @@
 "others": [
 "Denkmal",
 "Skulptur"
+],
+"english": [
+"Statue",
+"monument",
+"sculpture"
 ]
 },
 {
 "name": "Museum",
 "others": [
 "Ausstellung"
+],
+"english": [
+"Museum",
+"exhibition"
 ]
 },
 {
 "name": "Gemälde",
 "others": [
 "Kunst"
+],
+"english": [
+"Painting",
+"art"
 ]
 },
 {
 "name": "Graffiti",
-"others": []
+"others": [],
+"english": [
+"Graffiti"
+]
 },
 {
 "name": "Zoo",
 "others": [
 "Gehege"
+],
+"english": [
+"Zoo",
+"enclosure"
 ]
 },
 {
@@ -1408,6 +2432,11 @@
 "others": [
 "Rutsche",
 "Schaukel"
+],
+"english": [
+"Playground",
+"slide",
+"swing"
 ]
 },
 {
@@ -1415,6 +2444,10 @@
 "others": [
 "Pool",
 "Freibad"
+],
+"english": [
+"Swimming pool",
+"pool"
 ]
 },
 {
@@ -1423,6 +2456,11 @@
 "Zelten",
 "Campingplatz",
 "Camping"
+],
+"english": [
+"Tent",
+"camping",
+"campsite"
 ]
 },
 {
@@ -1430,12 +2468,22 @@
 "others": [
 "Café",
 "Biergarten"
+],
+"english": [
+"Restaurant",
+"café",
+"cafe",
+"beer garden"
 ]
 },
 {
 "name": "Hotelzimmer",
 "others": [
 "Hotel"
+],
+"english": [
+"Hotel room",
+"hotel"
 ]
 },
 {
@@ -1443,100 +2491,174 @@
 "others": [
 "Laden",
 "Supermarkt"
+],
+"english": [
+"Store",
+"shop",
+"supermarket"
 ]
 },
 {
 "name": "Büro",
 "others": [
 "Schreibtisch"
+],
+"english": [
+"Office",
+"desk"
 ]
 },
 {
 "name": "Klassenzimmer",
 "others": [
 "Schule"
+],
+"english": [
+"Classroom",
+"school"
 ]
 },
 {
 "name": "Krankenhaus",
-"others": []
+"others": [],
+"english": [
+"Hospital"
+]
 },
 {
 "name": "Bibliothek",
 "others": [
 "Bücherregal"
+],
+"english": [
+"Library",
+"bookshelf"
 ]
 },
 {
 "name": "Treppe",
-"others": []
+"others": [],
+"english": [
+"Stairs",
+"staircase"
+]
 },
 {
 "name": "Tür",
 "others": [
 "Tor"
+],
+"english": [
+"Door",
+"gate"
 ]
 },
 {
 "name": "Balkon",
 "others": [
 "Terrasse"
+],
+"english": [
+"Balcony",
+"terrace",
+"patio"
 ]
 },
 {
 "name": "Zaun",
-"others": []
+"others": [],
+"english": [
+"Fence"
+]
 },
 {
 "name": "Garage",
 "others": [
 "Werkstatt"
+],
+"english": [
+"Garage",
+"workshop"
 ]
 },
 {
 "name": "Gewächshaus",
-"others": []
+"others": [],
+"english": [
+"Greenhouse"
+]
 },
 {
 "name": "Stadion",
-"others": []
+"others": [],
+"english": [
+"Stadium"
+]
 },
 {
 "name": "Küche",
-"others": []
+"others": [],
+"english": [
+"Kitchen"
+]
 },
 {
 "name": "Badezimmer",
 "others": [
 "Bad"
+],
+"english": [
+"Bathroom"
 ]
 },
 {
 "name": "Schlafzimmer",
 "others": [
 "Bett"
+],
+"english": [
+"Bedroom",
+"bed"
 ]
 },
 {
 "name": "Wohnzimmer",
 "others": [
 "Sofa"
+],
+"english": [
+"Living room",
+"sofa",
+"couch"
 ]
 },
 {
 "name": "Kinderzimmer",
-"others": []
+"others": [],
+"english": [
+"Children's room",
+"nursery"
+]
 },
 {
 "name": "Dachboden",
 "others": [
 "Keller"
+],
+"english": [
+"Attic",
+"basement",
+"cellar"
 ]
 },
 {
 "name": "Kamin",
 "others": [
 "Ofen"
+],
+"english": [
+"Fireplace",
+"stove"
 ]
 },
 {
@@ -1544,6 +2666,10 @@
 "others": [
 "Renovierung",
 "Rohbau"
+],
+"english": [
+"Renovation",
+"building work"
 ]
 },
 {
@@ -1551,29 +2677,51 @@
 "others": [
 "Stuhl",
 "Tisch"
+],
+"english": [
+"Furniture",
+"chair",
+"table"
 ]
 },
 {
 "name": "Zimmerpflanze",
 "others": [
 "Topfpflanze"
+],
+"english": [
+"House plant",
+"potted plant"
 ]
 },
 {
 "name": "Vase",
 "others": [
 "Blumenstrauß"
+],
+"english": [
+"Vase",
+"bouquet"
 ]
 },
 {
 "name": "Fernseher",
-"others": []
+"others": [],
+"english": [
+"Television",
+"TV"
+]
 },
 {
 "name": "Computer",
 "others": [
 "Laptop",
 "Tastatur"
+],
+"english": [
+"Computer",
+"laptop",
+"keyboard"
 ]
 },
 {
@@ -1581,149 +2729,258 @@
 "others": [
 "Smartphone",
 "Telefon"
+],
+"english": [
+"Cell phone",
+"mobile phone",
+"smartphone",
+"phone"
 ]
 },
 {
 "name": "Kamera",
 "others": [
 "Fotoapparat"
+],
+"english": [
+"Camera"
 ]
 },
 {
 "name": "Buch",
 "others": [
 "Bücher"
+],
+"english": [
+"Book",
+"books"
 ]
 },
 {
 "name": "Spielzeug",
-"others": []
+"others": [],
+"english": [
+"Toys",
+"toy"
+]
 },
 {
 "name": "Teddy",
 "others": [
 "Kuscheltier",
 "Stofftier"
+],
+"english": [
+"Teddy bear",
+"teddy",
+"stuffed animal",
+"soft toy"
 ]
 },
 {
 "name": "Puppe",
-"others": []
+"others": [],
+"english": [
+"Doll"
+]
 },
 {
 "name": "Lego",
 "others": [
 "Bausteine"
+],
+"english": [
+"Lego",
+"building blocks"
 ]
 },
 {
 "name": "Modelleisenbahn",
-"others": []
+"others": [],
+"english": [
+"Model railway",
+"model train"
+]
 },
 {
 "name": "Brettspiel",
 "others": [
 "Kartenspiel",
 "Schach"
+],
+"english": [
+"Board game",
+"card game",
+"chess"
 ]
 },
 {
 "name": "Puzzle",
-"others": []
+"others": [],
+"english": [
+"Jigsaw puzzle",
+"puzzle"
+]
 },
 {
 "name": "Luftballon",
 "others": [
 "Luftballons"
+],
+"english": [
+"Balloon",
+"balloons"
 ]
 },
 {
 "name": "Schneemann",
-"others": []
+"others": [],
+"english": [
+"Snowman"
+]
 },
 {
 "name": "Sandburg",
-"others": []
+"others": [],
+"english": [
+"Sandcastle"
+]
 },
 {
 "name": "Drachen",
 "others": [
 "Lenkdrachen"
+],
+"english": [
+"Kite"
 ]
 },
 {
 "name": "Gitarre",
-"others": []
+"others": [],
+"english": [
+"Guitar"
+]
 },
 {
 "name": "Klavier",
 "others": [
 "Flügel"
+],
+"english": [
+"Piano"
 ]
 },
 {
 "name": "Trommel",
 "others": [
 "Schlagzeug"
+],
+"english": [
+"Drum",
+"drums"
 ]
 },
 {
 "name": "Geige",
-"others": []
+"others": [],
+"english": [
+"Violin"
+]
 },
 {
 "name": "Trompete",
 "others": [
 "Blaskapelle",
 "Blasmusik"
+],
+"english": [
+"Trumpet",
+"brass band"
 ]
 },
 {
 "name": "Schmuck",
 "others": [
 "Ring"
+],
+"english": [
+"Jewelry",
+"jewellery",
+"ring"
 ]
 },
 {
 "name": "Armbanduhr",
 "others": [
 "Uhr"
+],
+"english": [
+"Wristwatch",
+"watch"
 ]
 },
 {
 "name": "Brille",
 "others": [
 "Sonnenbrille"
+],
+"english": [
+"Glasses",
+"sunglasses"
 ]
 },
 {
 "name": "Hut",
 "others": [
 "Mütze"
+],
+"english": [
+"Hat",
+"cap"
 ]
 },
 {
 "name": "Regenschirm",
-"others": []
+"others": [],
+"english": [
+"Umbrella"
+]
 },
 {
 "name": "Rucksack",
-"others": []
+"others": [],
+"english": [
+"Backpack",
+"rucksack"
+]
 },
 {
 "name": "Koffer",
 "others": [
 "Gepäck"
+],
+"english": [
+"Suitcase",
+"luggage"
 ]
 },
 {
 "name": "Schuhe",
-"others": []
+"others": [],
+"english": [
+"Shoes",
+"shoe"
+]
 },
 {
 "name": "Anzug",
 "others": [
 "Krawatte"
+],
+"english": [
+"Suit",
+"tie"
 ]
 },
 {
@@ -1731,158 +2988,276 @@
 "others": [
 "Dirndl",
 "Lederhose"
+],
+"english": [
+"Traditional costume",
+"dirndl",
+"lederhosen"
 ]
 },
 {
 "name": "Uniform",
-"others": []
+"others": [],
+"english": [
+"Uniform"
+]
 },
 {
 "name": "Nähen",
 "others": [
 "Stricken",
 "Wolle"
+],
+"english": [
+"Knitting",
+"sewing",
+"wool"
 ]
 },
 {
 "name": "Basteln",
 "others": [
 "Handarbeit"
+],
+"english": [
+"Crafts",
+"handicraft"
 ]
 },
 {
 "name": "Kinderzeichnung",
 "others": [
 "Zeichnung"
+],
+"english": [
+"Child's drawing",
+"drawing"
 ]
 },
 {
 "name": "Werkzeug",
-"others": []
+"others": [],
+"english": [
+"Tools",
+"tool"
+]
 },
 {
 "name": "Holz",
 "others": [
 "Brennholz"
+],
+"english": [
+"Wood",
+"firewood"
 ]
 },
 {
 "name": "Solaranlage",
 "others": [
 "Photovoltaik"
+],
+"english": [
+"Solar panels",
+"solar power",
+"photovoltaics"
 ]
 },
 {
 "name": "Fahne",
 "others": [
 "Flagge"
+],
+"english": [
+"Flag",
+"flags"
 ]
 },
 {
 "name": "Sport",
-"others": []
+"others": [],
+"english": [
+"Sports",
+"sport"
+]
 },
 {
 "name": "Fußball",
-"others": []
+"others": [],
+"english": [
+"Soccer",
+"football"
+]
 },
 {
 "name": "Handball",
 "others": [
 "Volleyball",
 "Basketball"
+],
+"english": [
+"Basketball",
+"handball",
+"volleyball"
 ]
 },
 {
 "name": "Tennis",
 "others": [
 "Federball"
+],
+"english": [
+"Tennis",
+"badminton"
 ]
 },
 {
 "name": "Tischtennis",
-"others": []
+"others": [],
+"english": [
+"Table tennis",
+"ping-pong"
+]
 },
 {
 "name": "Golf",
-"others": []
+"others": [],
+"english": [
+"Golf"
+]
 },
 {
 "name": "Laufen",
 "others": [
 "Joggen",
 "Marathon"
+],
+"english": [
+"Running",
+"jogging",
+"marathon"
 ]
 },
 {
 "name": "Wandern",
 "others": [
 "Wanderung"
+],
+"english": [
+"Hiking",
+"hike"
 ]
 },
 {
 "name": "Klettern",
-"others": []
+"others": [],
+"english": [
+"Climbing"
+]
 },
 {
 "name": "Skifahren",
 "others": [
 "Ski",
 "Skipiste"
+],
+"english": [
+"Skiing",
+"ski",
+"ski slope"
 ]
 },
 {
 "name": "Snowboard",
-"others": []
+"others": [],
+"english": [
+"Snowboard",
+"snowboarding"
+]
 },
 {
 "name": "Schlitten",
 "others": [
 "Rodeln"
+],
+"english": [
+"Sled",
+"sledding",
+"sledging"
 ]
 },
 {
 "name": "Schlittschuhlaufen",
 "others": [
 "Eislaufen"
+],
+"english": [
+"Ice skating"
 ]
 },
 {
 "name": "Schwimmen",
 "others": [
 "Baden"
+],
+"english": [
+"Swimming",
+"bathing"
 ]
 },
 {
 "name": "Tauchen",
 "others": [
 "Schnorcheln"
+],
+"english": [
+"Diving",
+"snorkeling"
 ]
 },
 {
 "name": "Surfen",
 "others": [
 "Surfer"
+],
+"english": [
+"Surfing",
+"surfer"
 ]
 },
 {
 "name": "Skateboard",
 "others": [
 "Skaten"
+],
+"english": [
+"Skateboard",
+"skateboarding"
 ]
 },
 {
 "name": "Reiten",
-"others": []
+"others": [],
+"english": [
+"Horse riding",
+"riding"
+]
 },
 {
 "name": "Angeln",
-"others": []
+"others": [],
+"english": [
+"Fishing",
+"angling"
+]
 },
 {
 "name": "Turnen",
 "others": [
 "Gymnastik"
+],
+"english": [
+"Gymnastics"
 ]
 },
 {
@@ -1890,6 +3265,11 @@
 "others": [
 "Judo",
 "Karate"
+],
+"english": [
+"Martial arts",
+"judo",
+"karate"
 ]
 },
 {
@@ -1897,6 +3277,11 @@
 "others": [
 "Pokal",
 "Siegerehrung"
+],
+"english": [
+"Medal",
+"trophy",
+"award ceremony"
 ]
 },
 {
@@ -1904,6 +3289,11 @@
 "others": [
 "Autorennen",
 "Rennwagen"
+],
+"english": [
+"Car race",
+"race",
+"race car"
 ]
 },
 {
@@ -1911,6 +3301,10 @@
 "others": [
 "Brief",
 "Schriftstück"
+],
+"english": [
+"Document",
+"letter"
 ]
 },
 {
@@ -1918,23 +3312,39 @@
 "others": [
 "Kassenbon",
 "Rechnung"
+],
+"english": [
+"Receipt",
+"bill",
+"invoice"
 ]
 },
 {
 "name": "Visitenkarte",
 "others": [
 "Ausweis"
+],
+"english": [
+"Business card",
+"ID card"
 ]
 },
 {
 "name": "Speisekarte",
-"others": []
+"others": [],
+"english": [
+"Menu"
+]
 },
 {
 "name": "Eintrittskarte",
 "others": [
 "Ticket",
 "Fahrkarte"
+],
+"english": [
+"Ticket",
+"tickets"
 ]
 },
 {
@@ -1942,6 +3352,10 @@
 "others": [
 "Stadtplan",
 "Karte"
+],
+"english": [
+"Map",
+"city map"
 ]
 },
 {
@@ -1949,18 +3363,31 @@
 "others": [
 "Notiz",
 "Zettel"
+],
+"english": [
+"Handwriting",
+"note",
+"notes"
 ]
 },
 {
 "name": "Zeitung",
 "others": [
 "Zeitschrift"
+],
+"english": [
+"Newspaper",
+"magazine"
 ]
 },
 {
 "name": "Tafel",
 "others": [
 "Whiteboard"
+],
+"english": [
+"Whiteboard",
+"blackboard"
 ]
 },
 {
@@ -1968,23 +3395,38 @@
 "others": [
 "Hinweisschild",
 "Infotafel"
+],
+"english": [
+"Sign",
+"information board"
 ]
 },
 {
 "name": "Kennzeichen",
 "others": [
 "Nummernschild"
+],
+"english": [
+"License plate",
+"number plate"
 ]
 },
 {
 "name": "Strichcode",
 "others": [
 "QR-Code"
+],
+"english": [
+"Barcode",
+"QR code"
 ]
 },
 {
 "name": "Bildschirmfoto",
 "others": [
+"Screenshot"
+],
+"english": [
 "Screenshot"
 ]
 },
@@ -1992,6 +3434,11 @@
 "name": "Diagramm",
 "others": [
 "Tabelle"
+],
+"english": [
+"Chart",
+"diagram",
+"table of numbers"
 ]
 },
 {
@@ -2000,23 +3447,44 @@
 "Stromzähler",
 "Gaszähler",
 "Wasserzähler"
+],
+"english": [
+"Meter",
+"electricity meter",
+"gas meter",
+"water meter"
 ]
 },
 {
 "name": "Typenschild",
-"others": []
+"others": [],
+"english": [
+"Nameplate",
+"type plate"
+]
 },
 {
 "name": "Heizung",
 "others": [
 "Heizkessel",
 "Sicherungskasten"
+],
+"english": [
+"Heating",
+"boiler",
+"fuse box"
 ]
 },
 {
 "name": "Kabel",
 "others": [
 "Steckdose"
+],
+"english": [
+"Cable",
+"cables",
+"power outlet",
+"socket"
 ]
 },
 {
@@ -2024,6 +3492,10 @@
 "others": [
 "Ultraschall",
 "Ultraschallbild"
+],
+"english": [
+"X-ray",
+"ultrasound"
 ]
 },
 {
@@ -2031,6 +3503,11 @@
 "others": [
 "Zeichentrick",
 "Comic"
+],
+"english": [
+"Meme",
+"cartoon",
+"comic"
 ]
 },
 {
@@ -2038,12 +3515,21 @@
 "others": [
 "Rakete",
 "Planet"
+],
+"english": [
+"Space",
+"rocket",
+"planet"
 ]
 },
 {
 "name": "Altes Foto",
 "others": [
 "Schwarzweiß"
+],
+"english": [
+"Old photo",
+"black and white"
 ]
 }
 ]

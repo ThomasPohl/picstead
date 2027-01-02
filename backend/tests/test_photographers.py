@@ -18,8 +18,8 @@ def camera(library: Library) -> str:
     run(library.config)
     with closing(open_library(library.config.library_dir)) as connection:
         for area, days in (
-            ("gemeinsam", ("2025-05-01T10:00:00", "2026-05-01T10:00:00", None)),
-            ("privat-anna", ("2026-06-01T10:00:00",)),
+            ("shared", ("2025-05-01T10:00:00", "2026-05-01T10:00:00", None)),
+            ("private-anna", ("2026-06-01T10:00:00",)),
         ):
             rows = connection.execute(
                 "SELECT area, path FROM file WHERE area = ? AND camera IS NOT NULL LIMIT ?",
@@ -37,7 +37,7 @@ def camera(library: Library) -> str:
         connection.execute(
             "INSERT INTO claim (area, path, field, source, value)"
             " SELECT area, path, 'photographer', 'exif', 'Studio' FROM file"
-            " WHERE area = 'gemeinsam' AND camera = 'Phone 1'"
+            " WHERE area = 'shared' AND camera = 'Phone 1'"
         )
     run(library.config)
     return "Phone 1"
@@ -110,7 +110,7 @@ def test_private_cameras_stay_private(client: TestClient, camera: str) -> None:
     sign_in(client, "ben")
     post(client, "cameras", camera=camera, owners=[{"name": "Ben"}])
     sign_in(client, "anna")
-    [private] = photos(client, camera=camera, area="privat-anna")
+    [private] = photos(client, camera=camera, area="private-anna")
     assert by(client, private) != ("Ben", "camera")
     change = post(client, "photographers", photos=[private], name="Geheim")
     assert "Geheim" in client.get("/api/suggestions").json()["photographers"]

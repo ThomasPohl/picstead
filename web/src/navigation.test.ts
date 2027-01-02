@@ -1,15 +1,16 @@
+import "./german";
 import { expect, test } from "vitest";
 import type { Overview } from "./api";
 import { collections, sectionOf } from "./navigation";
 
 test("every page belongs to a part of the navigation", () => {
-  expect(["#", "", "#stapel/1", "#collage/x"].map(sectionOf)).toEqual(Array(4).fill("photos"));
-  const grouped = ["#sammlungen", "#alben", "#personen", "#karte", "#karte?1,2,3", "#suche?album=7", "#suche?person=Anna"];
+  expect(["#", "", "#stack/1", "#collage/x"].map(sectionOf)).toEqual(Array(4).fill("photos"));
+  const grouped = ["#collections", "#albums", "#people", "#map", "#map?1,2,3", "#search?album=7", "#search?person=Anna"];
   expect(grouped.map(sectionOf)).toEqual(grouped.map(() => "collections"));
-  expect(["#suche", "#suche?q=Favoriten"].map(sectionOf)).toEqual(["search", "search"]);
-  const waiting = ["#aufgaben", "#aufraeumen", "#aufraeumen?papierkorb", "#durchsehen?blurry", "#einsortieren"];
+  expect(["#search", "#search?q=Favoriten"].map(sectionOf)).toEqual(["search", "search"]);
+  const waiting = ["#tasks", "#cleanup", "#cleanup?trash", "#review?blurry", "#sorting"];
   expect(waiting.map(sectionOf)).toEqual(waiting.map(() => "tasks"));
-  expect(["#konto", "#verwaltung"].map(sectionOf)).toEqual(["account", "account"]);
+  expect(["#account", "#admin"].map(sectionOf)).toEqual(["account", "account"]);
 });
 
 const area = { id: "a", name: "Gemeinsam", others: ["ben"], images: 1, videos: 0 };

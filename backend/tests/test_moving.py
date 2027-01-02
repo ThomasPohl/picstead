@@ -27,7 +27,7 @@ from .conftest import PASSWORD, Library, sign_in
 from .test_people import open_app
 from .test_sorting import save
 
-HERE = "gemeinsam"
+HERE = "shared"
 ONE = "DCIM/IMG_1.jpg"
 ONE_SORTED = "2020/2020-05/IMG_1.jpg"
 
@@ -326,14 +326,14 @@ def test_locked_areas(trial: Trial) -> None:
 
 
 def test_only_members(trial: Trial) -> None:
-    private = replace(trial.library.config, sorting=frozenset({HERE, "privat-anna"}))
+    private = replace(trial.library.config, sorting=frozenset({HERE, "private-anna"}))
     with open_app(private) as client:
         sign_in(client, "anna")
-        digest = client.get("/api/sorting").json()["open"]["privat-anna"]["digest"]
+        digest = client.get("/api/sorting").json()["open"]["private-anna"]["digest"]
         sign_in(client, "ben")
         plan = client.get("/api/sorting").json()
         assert plan["open"].keys() == {HERE}
-        body = {"id": "a" * 32, "area": "privat-anna", "digest": digest}
+        body = {"id": "a" * 32, "area": "private-anna", "digest": digest}
         assert client.post("/api/sorting", json=body).status_code == 404
         assert client.delete("/api/sorting/unknown").status_code == 404
 
@@ -371,7 +371,7 @@ def test_damaged_requests(trial: Trial) -> None:
     before = trial.files()
     folder = trial.library.config.settings_dir
     assert folder
-    for text in ("", "[]", '{"requests": [{"id": "a", "area": "gemeinsam", "moves": [{}]}]}'):
+    for text in ("", "[]", '{"requests": [{"id": "a", "area": "shared", "moves": [{}]}]}'):
         (folder / SORT_REQUESTS).write_text(text, encoding="utf-8")
         trial.run()
     assert trial.files() == before

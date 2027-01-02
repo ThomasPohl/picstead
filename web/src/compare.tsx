@@ -7,6 +7,7 @@ import { number } from "./format";
 import { Gestures } from "./gestures";
 import { Slide, needsOriginal, sizeOf } from "./slide";
 import { type Size, fit } from "./zoom";
+import { t } from "./i18n";
 
 interface Item {
   photo: Photo;
@@ -29,7 +30,7 @@ export function pixels([, , , , width, height]: Photo): string {
 }
 
 /** Two photos next to each other. Zooming and moving one of them does the same with the other. */
-export function Compare({ items, keep = "Nur dieses behalten", onKeep, onNext, onClose }: Props) {
+export function Compare({ items, keep = t("Keep only this one"), onKeep, onNext, onClose }: Props) {
   const edits = useEdits();
   const dialog = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState<Size | null>(null);
@@ -106,7 +107,7 @@ export function Compare({ items, keep = "Nur dieses behalten", onKeep, onNext, o
       class="viewer compare"
       role="dialog"
       aria-modal="true"
-      aria-label="Zwei Bilder vergleichen"
+      aria-label={t("Compare two photos")}
       tabIndex={-1}
       onKeyDown={({ key }) => {
         if (key === "Escape") onClose();
@@ -115,7 +116,7 @@ export function Compare({ items, keep = "Nur dieses behalten", onKeep, onNext, o
       }}
     >
       {items.map(({ photo, title, detail }, index) => (
-        <section key={photo[0]} aria-label={`Bild ${index + 1}`}>
+        <section key={photo[0]} aria-label={t("Photo {value}", { value: index + 1 })}>
           <div
             class="view"
             onPointerDown={(event) => {
@@ -157,7 +158,7 @@ export function Compare({ items, keep = "Nur dieses behalten", onKeep, onNext, o
             </p>
             {onNext && index === 1 && (
               <button type="button" onClick={onNext}>
-                Nächstes
+                {t("Next")}
               </button>
             )}
             <button type="button" onClick={() => onKeep(photo[0])}>
@@ -166,7 +167,7 @@ export function Compare({ items, keep = "Nur dieses behalten", onKeep, onNext, o
           </footer>
         </section>
       ))}
-      <button type="button" class="round close" aria-label="Schließen" onClick={onClose}>
+      <button type="button" class="round close" aria-label={t("Close")} onClick={onClose}>
         ✕
       </button>
     </div>,

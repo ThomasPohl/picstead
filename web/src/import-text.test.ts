@@ -1,3 +1,4 @@
+import "./german";
 import { expect, test } from "vitest";
 import type { ImportExport, ImportRequest } from "./api";
 import { importText, resultLines, unknownText, wanted } from "./import-text";

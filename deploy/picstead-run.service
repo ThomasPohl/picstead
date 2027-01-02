@@ -1,35 +1,36 @@
 [Unit]
-Description=Picstead: neue Bilder einlesen
-# Ohne die Fotos beginnt der Lauf nicht. Eine getrennte Freigabe verbindet er vorher.
-RequiresMountsFor=/var/lib/picstead /mnt/fotos
-# Nur vorhanden, wenn ein anderer Rechner hilft. Ohne ihn macht der Lauf alles selbst.
-Wants=mnt-uebergabe.mount
-After=mnt-uebergabe.mount
+Description=Picstead: index new photos
+# Without the photos, the run does not start. It connects a disconnected share first.
+# Installations from before 2027 use the German names of the folders, which are listed second.
+RequiresMountsFor=/var/lib/picstead /mnt/photos /mnt/fotos
+# Only present if another computer helps. Without it, the run does everything itself.
+Wants=mnt-handover.mount mnt-uebergabe.mount
+After=mnt-handover.mount mnt-uebergabe.mount
 
 [Service]
 Type=oneshot
 User=picstead-run
 Group=picstead
-# Die Gruppe darf lesen: So kommt der Dienst an Index und Vorschaubilder.
+# The group may read: this is how the service gets index and previews.
 UMask=0027
 Environment=PICSTEAD_CONFIG=/etc/picstead/config.toml
-# Legt nur der Befehl "picstead run" an, siehe deploy/picstead.
+# Only the command "picstead run" creates it, see deploy/picstead.
 EnvironmentFile=-/run/picstead-run.env
 ExecStart=/opt/picstead/venv/bin/picstead run --max-minutes 240 $OPTIONS
 
-# Andere Dienste auf dem Gerät gehen vor.
+# Other services on the device come first.
 CPUWeight=20
 IOWeight=20
 IOSchedulingClass=idle
 MemoryHigh=1G
 MemoryMax=1536M
-# Wird der Speicher knapp, trifft es den Bildprozess. Der Lauf macht mit dem nächsten Bild weiter.
+# If memory runs out, it hits the process for images. The run goes on with the next image.
 OOMPolicy=continue
 
-# Kein Netz: Bilder sind fremde Eingaben, und eine Freigabe verbindet das System selbst.
+# No network: images are foreign input, and the system itself connects a share.
 PrivateNetwork=yes
 RestrictAddressFamilies=AF_UNIX
-# Schreibt nur Index und Vorschaubilder. Alles andere ist schreibgeschützt, auch die Fotos.
+# Writes only index and previews. Everything else is read-only, including the photos.
 ProtectSystem=strict
 StateDirectory=picstead/library
 StateDirectoryMode=0750

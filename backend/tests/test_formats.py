@@ -17,7 +17,7 @@ from .conftest import Library, sign_in
 def test_moving_pictures(library: Library, client: TestClient, ending: str) -> None:
     frames = [Image.effect_noise((300, 200), 90).convert("P") for _ in range(3)]
     name = f"bewegt.{ending}"
-    file = library.photos / "gemeinsam" / name
+    file = library.photos / "shared" / name
     frames[0].save(file, save_all=True, append_images=frames[1:], transparency=0, duration=100)
     run(library.config)
     sign_in(client, "anna")

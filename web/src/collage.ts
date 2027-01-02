@@ -2,10 +2,12 @@
 
 import type { Criteria, Theme } from "./api";
 import { monthName } from "./format";
+import { contentName } from "./names";
 import { EMPTY } from "./search";
 import { tripName } from "./trip-names";
+import { t } from "./i18n";
 
-const PAGE = "#collage?thema=";
+const PAGE = "#collage?theme=";
 
 export function collageAddress(theme: string): string {
   return PAGE + encodeURIComponent(theme);
@@ -23,10 +25,10 @@ function parts(theme: string): [kind: string, value: string] {
 
 export function themeName({ theme, kind, stops }: Theme): string {
   const [type, value] = parts(theme);
-  if (type === "trip") return kind && stops ? tripName({ kind, stops }) : "Eine Reise";
+  if (type === "trip") return kind && stops ? tripName({ kind, stops }) : t("A trip");
   if (type === "month") return monthName(value);
-  if (type === "favorites") return `Favoriten ${value}`;
-  return value;
+  if (type === "favorites") return t("Favorites {value}", { value });
+  return type === "word" ? contentName(value) : value;
 }
 
 /** The search that shows all photos of a theme, or null if there is none */
@@ -35,8 +37,8 @@ export function themeSearch({ theme, first, last }: Theme): Criteria | null {
   if (type === "person") return { ...EMPTY, person: value };
   if (type === "trip") return first && last ? { ...EMPTY, first, last } : null;
   if (type === "month") return { ...EMPTY, q: monthName(value) };
-  if (type === "favorites") return { ...EMPTY, q: `Favoriten ${value}` };
-  return { ...EMPTY, q: value };
+  if (type === "favorites") return { ...EMPTY, q: t("Favorites {value}", { value }) };
+  return { ...EMPTY, q: type === "word" ? contentName(value) : value };
 }
 
 /** Left, top, width and height in cells of a square with three rows and columns */

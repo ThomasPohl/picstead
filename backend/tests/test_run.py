@@ -18,7 +18,7 @@ from picstead.nightly.worker import ImageWorker
 
 from .conftest import Library
 
-EVENT = "gemeinsam/2027/20270802_Urlaub_Hallstatt"
+EVENT = "shared/2027/20270802_Urlaub_Hallstatt"
 
 
 def numbers(library: Library) -> dict[str, str]:
@@ -75,7 +75,7 @@ def test_contradictions_are_kept(library: Library) -> None:
         assert snapshot is not None
         claims = snapshot.execute(
             "SELECT source, value FROM claim WHERE field = 'taken_at' AND path = ?",
-            (path.removeprefix("gemeinsam/"),),
+            (path.removeprefix("shared/"),),
         )
         assert dict(claims.fetchall())["folder"] == "2027-08-02"
 
@@ -85,7 +85,7 @@ def test_moves_keep_numbers_and_duplicates_stay_separate(library: Library) -> No
     before = numbers(library)
     assert len(set(before.values())) == len(before)
 
-    (library.photos / EVENT).rename(library.photos / "gemeinsam/2027/20270802_Neu")
+    (library.photos / EVENT).rename(library.photos / "shared/2027/20270802_Neu")
     assert run(library.config) == "ok"
     after = numbers(library)
     assert after == {path.replace("Urlaub_Hallstatt", "Neu"): id for path, id in before.items()}
@@ -108,13 +108,13 @@ def test_deleted_photo_disappears_and_returns_with_its_number(library: Library) 
 def test_vanished_folder_does_not_empty_the_library(library: Library) -> None:
     run(library.config)
     before = numbers(library)
-    shutil.rmtree(library.photos / "gemeinsam")
+    shutil.rmtree(library.photos / "shared")
     assert run(library.config) == "failed"  # folder is gone
-    (library.photos / "gemeinsam").mkdir()
+    (library.photos / "shared").mkdir()
     assert run(library.config) == "failed"  # mount point is there, but empty
     assert numbers(library) == before
     assert run(library.config, accept_missing=True) == "ok"
-    assert all(path.startswith("privat-anna/") for path in numbers(library))
+    assert all(path.startswith("private-anna/") for path in numbers(library))
 
 
 def test_run_without_time_continues_later(library: Library) -> None:
@@ -126,10 +126,10 @@ def test_run_without_time_continues_later(library: Library) -> None:
 
 def test_fresh_files_wait(library: Library) -> None:
     config = replace(library.config, settle_seconds=3600)
-    fresh = library.photos / "gemeinsam/Eingang/IMG_kopie.JPG"
+    fresh = library.photos / "shared/Eingang/IMG_kopie.JPG"
     os.utime(fresh)
     assert run(config) == "partial"
-    assert "gemeinsam/Eingang/IMG_kopie.JPG" not in numbers(library)
+    assert "shared/Eingang/IMG_kopie.JPG" not in numbers(library)
 
 
 def test_only_one_run_at_a_time(library: Library) -> None:
@@ -161,8 +161,8 @@ def test_snapshots_of_other_versions_are_ignored(
 
 
 def test_links_do_not_leave_the_area(library: Library) -> None:
-    area = library.photos / "gemeinsam"
-    (area / "link").symlink_to(library.photos / "privat-anna", target_is_directory=True)
+    area = library.photos / "shared"
+    (area / "link").symlink_to(library.photos / "private-anna", target_is_directory=True)
     assert not [item for item in list_area(area).found if item.path.startswith("link/")]
 
 
@@ -173,7 +173,7 @@ def test_area_ids_separate_equal_paths(library: Library) -> None:
     run(replace(library.config, areas=(shared, private, twin)))
     found = numbers(library)
     path = "2027/2027-08/IMG_kopie.JPG"
-    assert found[f"zwilling/{path}"] != found[f"privat-anna/{path}"]
+    assert found[f"zwilling/{path}"] != found[f"private-anna/{path}"]
 
 
 @pytest.mark.parametrize(
@@ -215,7 +215,7 @@ def test_moments_in_file_names() -> None:
 
 
 def test_better_rules_reach_known_files(library: Library) -> None:
-    Image.new("RGB", (40, 30), "red").save(library.photos / "gemeinsam" / "Zoo 11.07.2027.png")
+    Image.new("RGB", (40, 30), "red").save(library.photos / "shared" / "Zoo 11.07.2027.png")
     run(library.config)
     connection = open_library(library.config.library_dir)
     # As stored by earlier versions
@@ -260,7 +260,7 @@ def test_previews_follow_the_photos(library: Library, monkeypatch: pytest.Monkey
     event = library.photos / EVENT
     for damaged in ("kaputt.jpg", "leer.jpg", "abgeschnitten.jpg"):
         (event / damaged).unlink()
-    event.rename(library.photos / "gemeinsam/2027/20270802_Neu")
+    event.rename(library.photos / "shared/2027/20270802_Neu")
     with monkeypatch.context() as patch:
         patch.setattr(ImageWorker, "analyze", refuse)
         assert run(library.config) == "ok"
@@ -268,7 +268,7 @@ def test_previews_follow_the_photos(library: Library, monkeypatch: pytest.Monkey
 
     # Lost previews come back, those of deleted photos go.
     shutil.rmtree(previews)
-    (library.photos / "gemeinsam/2027/2027-07/IMG-20270711-WA0003.jpg").unlink()
+    (library.photos / "shared/2027/2027-07/IMG-20270711-WA0003.jpg").unlink()
     run(library.config)
     after = {path.name for path in previews.rglob("*.jpg")}
     assert after < before

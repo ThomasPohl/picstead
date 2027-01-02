@@ -7,8 +7,9 @@ import { usePhotographers } from "./photographer-dialog";
 import { EMPTY, searchAddress } from "./search";
 import { Dialog } from "./selection";
 import { PageHeader } from "./page-header";
+import { t } from "./i18n";
 
-export const CAMERAS = "#kameras";
+export const CAMERAS = "#cameras";
 
 interface Props {
   /** Changes with every new index */
@@ -45,7 +46,7 @@ export function CamerasPage({ state, onError }: Props) {
     const failed = (error: unknown) => notify({ text: errorText(error) });
     try {
       const undo = await edits.changeCamera(camera, owners);
-      notify({ text: `${camera} gespeichert.`, undo: () => void undo().catch(failed) });
+      notify({ text: t("{camera} saved.", { camera }), undo: () => void undo().catch(failed) });
       setEditing(null);
     } catch (error) {
       failed(error);
@@ -54,13 +55,13 @@ export function CamerasPage({ state, onError }: Props) {
 
   return (
     <main class="photos cameras" aria-busy={state !== undefined && !cameras && !problem}>
-      <PageHeader title="Kameras" back={["#sammlungen", "Sammlungen"]} />
+      <PageHeader title={t("Cameras")} back={["#collections", t("Collections")]} />
       <p role="status" class={problem ? "warning" : "dim"}>
         {problem ||
           (cameras &&
             (cameras.length
-              ? "Wer hat womit fotografiert? Der Name gilt für alle Bilder der Kamera, auf Wunsch nur für einen Zeitraum."
-              : "Noch keine Bilder mit einer bekannten Kamera."))}
+              ? t("Who took photos with what? The name applies to all photos of the camera, or only to a period if you like.")
+              : t("No photos with a known camera yet.")))}
       </p>
       <ul>
         {cameras?.map((camera) => (
@@ -74,10 +75,10 @@ export function CamerasPage({ state, onError }: Props) {
             </span>
             <button
               type="button"
-              aria-label={`${camera.camera}: Person zuordnen`}
+              aria-label={t("{camera}: assign person", { camera: camera.camera })}
               onClick={() => setEditing(camera)}
             >
-              {camera.owners.length ? "Ändern" : "Zuordnen"}
+              {camera.owners.length ? t("Change") : t("Assign")}
             </button>
           </li>
         ))}
@@ -94,13 +95,13 @@ export function CamerasPage({ state, onError }: Props) {
 }
 
 function used({ photos, first, last }: Camera): string {
-  const years = first === last ? first : `${first} bis ${last}`;
-  return [count(photos, "Aufnahme", "Aufnahmen"), years].filter(Boolean).join(" · ");
+  const years = first && last && first !== last ? t("{first} to {last}", { first, last }) : first;
+  return [count(photos, t("item"), t("items")), years].filter(Boolean).join(" · ");
 }
 
 export function described({ name, since, until }: CameraOwner): string {
-  const from = since && `ab ${takenAt(since)}`;
-  const to = until && `bis ${takenAt(until)}`;
+  const from = since && t("from {since}", { since: takenAt(since) });
+  const to = until && t("until {until}", { until: takenAt(until) });
   return [name, from, to].filter(Boolean).join(" ");
 }
 
@@ -135,7 +136,7 @@ function OwnersDialog({ camera, onSave, onClose }: DialogProps) {
         {owners.map((owner, index) => (
           <fieldset key={index}>
             <label>
-              Name
+              {t("Name")}
               <input
                 list="photographers"
                 autocomplete="off"
@@ -145,7 +146,7 @@ function OwnersDialog({ camera, onSave, onClose }: DialogProps) {
               />
             </label>
             <label>
-              Ab
+              {t("From")}
               <input
                 type="date"
                 value={owner.since ?? ""}
@@ -153,7 +154,7 @@ function OwnersDialog({ camera, onSave, onClose }: DialogProps) {
               />
             </label>
             <label>
-              Bis
+              {t("Until")}
               <input
                 type="date"
                 value={owner.until ?? ""}
@@ -169,14 +170,14 @@ function OwnersDialog({ camera, onSave, onClose }: DialogProps) {
         </datalist>
         <p class={wrong ? "warning" : "dim"}>
           {wrong
-            ? "Das Ende liegt vor dem Anfang."
-            : "Ohne Datum gilt der Name immer. Ein leerer Name entfernt die Zuordnung."}
+            ? t("The end is before the start.")
+            : t("Without dates, the name always applies. An empty name removes the assignment.")}
         </p>
         <button type="button" onClick={() => setOwners((old) => [...old, NOBODY])}>
-          Weitere Person
+          {t("Another person")}
         </button>
         <button type="submit" class="primary" disabled={busy || wrong}>
-          Speichern
+          {t("Save")}
         </button>
       </form>
     </Dialog>

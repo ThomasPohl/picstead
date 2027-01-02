@@ -39,8 +39,8 @@ def test_own_places_count_for_photos_around(library: Library, client: TestClient
     def total(query: str) -> int:
         return int(client.get("/api/search", params={"q": query}).json()["total"])
 
-    here, close, far, later = photos("gemeinsam")[:4]
-    private = photos("privat-anna")[0]
+    here, close, far, later = photos("shared")[:4]
+    private = photos("private-anna")[0]
     spot = {"latitude": 30.0, "longitude": 20.0}
     place_at(
         library,
@@ -73,7 +73,7 @@ def test_own_places_count_for_photos_around(library: Library, client: TestClient
 
     # A photo in another area does not take the name with it.
     answer = client.post(
-        "/api/areas", json={"id": "b" * 32, "photos": [later], "area": "privat-anna"}
+        "/api/areas", json={"id": "b" * 32, "photos": [later], "area": "private-anna"}
     )
     assert answer.status_code == 200, answer.text
     assert info(later)["place"] not in ("Mühle", "Hof")

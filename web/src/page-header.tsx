@@ -1,7 +1,8 @@
 import type { ComponentChildren } from "preact";
 import { Back } from "./icons";
+import { t } from "./i18n";
 
-export const ACCOUNT = "#konto";
+export const ACCOUNT = "#account";
 
 interface Props {
   title: ComponentChildren;
@@ -15,7 +16,7 @@ export function PageHeader({ title, back, children }: Props) {
   return (
     <header class="top">
       {back && (
-        <a class="button round" href={back[0]} aria-label={`Zurück zu ${back[1]}`}>
+        <a class="button round" href={back[0]} aria-label={t("Back to {value}", { value: back[1] })}>
           <Back />
         </a>
       )}
@@ -28,7 +29,7 @@ export function PageHeader({ title, back, children }: Props) {
 /** The way to the account on phones. On wide screens it is in the navigation. */
 export function AccountLink({ user }: { user: string }) {
   return (
-    <a class="button round account" href={ACCOUNT} aria-label="Konto">
+    <a class="button round account" href={ACCOUNT} aria-label={t("Account")}>
       {[...user][0]?.toUpperCase()}
     </a>
   );

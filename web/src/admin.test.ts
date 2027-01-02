@@ -1,3 +1,4 @@
+import "./german";
 import { expect, test } from "vitest";
 import { problemText, progressText, restoreText } from "./admin";
 import { ApiError } from "./api";

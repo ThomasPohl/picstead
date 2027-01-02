@@ -2,12 +2,13 @@ import { useEffect, useState } from "preact/hooks";
 import { type Criteria, type Gaps, type Overview, api } from "./api";
 import { count } from "./format";
 import { EMPTY, searchAddress } from "./search";
+import { t } from "./i18n";
 
 const UNKNOWN = [
-  ["undated", "ohne Datum", "date"],
-  ["conflicts", "mit widersprüchlichem Datum", "conflict"],
-  ["placeless", "ohne Ort", "place"],
-  ["guessed", "mit geschätztem Ort", "guess"],
+  ["undated", t("without date"), "date"],
+  ["conflicts", t("with conflicting date"), "conflict"],
+  ["placeless", t("without place"), "place"],
+  ["guessed", t("with estimated place"), "guess"],
 ] as const satisfies [keyof Gaps, string, Criteria["unknown"]][];
 
 /** What is missing in the photos of each area, with links to these photos */
@@ -24,7 +25,7 @@ export function GapsList({ areas, state }: { areas: Overview["areas"]; state: st
   if (!gaps.length) return null;
   return (
     <section class="gaps">
-      <h2>Was noch fehlt</h2>
+      <h2>{t("What is still missing")}</h2>
       {gaps.map((gap) => {
         const known = UNKNOWN.filter(([field]) => gap[field]);
         return (
@@ -34,17 +35,17 @@ export function GapsList({ areas, state }: { areas: Overview["areas"]; state: st
               {known.map(([field, text, unknown]) => (
                 <li key={field}>
                   <a href={searchAddress({ ...EMPTY, area: gap.id, unknown })}>
-                    {count(gap[field], "Aufnahme", "Aufnahmen")} {text}
+                    {count(gap[field], t("item"), t("items"))} {text}
                   </a>
                   <span class="dim">{share(gap[field], gap.total)}</span>
                 </li>
               ))}
               {gap.unreadable > 0 && (
                 <li>
-                  <span>{count(gap.unreadable, "Datei ist", "Dateien sind")} nicht lesbar</span>
+                  <span>{count(gap.unreadable, t("file is"), t("files are"))} {t("not readable")}</span>
                 </li>
               )}
-              {!known.length && !gap.unreadable && <li>Alle Angaben sind vollständig.</li>}
+              {!known.length && !gap.unreadable && <li>{t("All details are complete.")}</li>}
             </ul>
           </div>
         );
@@ -55,5 +56,5 @@ export function GapsList({ areas, state }: { areas: Overview["areas"]; state: st
 
 function share(part: number, total: number): string {
   const percent = (100 * part) / total;
-  return percent < 1 ? "unter 1 %" : `${Math.round(percent)} %`;
+  return percent < 1 ? t("less than 1%") : `${Math.round(percent)} %`;
 }

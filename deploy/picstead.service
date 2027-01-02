@@ -1,9 +1,10 @@
 [Unit]
-Description=Picstead: Dienst für die Web-App
+Description=Picstead: service for the web app
 RequiresMountsFor=/var/lib/picstead
-# Videos und Originale kommen von dort. Ohne sie läuft die App weiter und zeigt die Vorschaubilder.
-Wants=mnt-fotos.mount mnt-handangaben.mount
-After=network.target mnt-fotos.mount mnt-handangaben.mount
+# Videos and originals come from there. Without them, the app keeps running and shows the previews.
+# Installations from before 2027 use the German names of the folders, which are listed second.
+Wants=mnt-photos.mount mnt-entries.mount mnt-fotos.mount mnt-handangaben.mount
+After=network.target mnt-photos.mount mnt-entries.mount mnt-fotos.mount mnt-handangaben.mount
 
 [Service]
 User=picstead-service
@@ -15,12 +16,12 @@ Restart=on-failure
 RestartSec=5
 MemoryMax=512M
 
-# Schreibt nur Konten und Anmeldungen, spricht nur mit dem Proxy auf diesem Gerät.
+# Writes only accounts and sessions, talks only to the proxy on this device.
 StateDirectory=picstead/service
 StateDirectoryMode=0700
-# Hier liegt die Kopie der Handangaben, falls storage.log_copy gesetzt ist.
-ReadWritePaths=-/mnt/handangaben
-# Speicherorte, die in der App eingerichtet wurden. Der Lauf liest sie.
+# The copy of everything entered by hand lies here if storage.log_copy is set.
+ReadWritePaths=-/mnt/entries -/mnt/handangaben
+# Storage locations that were set up in the app. The run reads them.
 ReadWritePaths=-/var/lib/picstead/settings
 IPAddressDeny=any
 IPAddressAllow=localhost

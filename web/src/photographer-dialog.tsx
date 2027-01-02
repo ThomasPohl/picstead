@@ -6,6 +6,7 @@ import { useEdits } from "./edits-hook";
 import { count, errorText } from "./format";
 import { useNotify } from "./notify";
 import { Dialog, NameForm } from "./selection";
+import { t } from "./i18n";
 
 /** Saves who took these photos and offers to take it back. Resolves to whether it worked. */
 export function usePhotographerChange() {
@@ -16,9 +17,9 @@ export function usePhotographerChange() {
     try {
       const all = await withStacks(photos);
       const undo = await edits.changePhotographer(all, name);
-      const what = count(all.length, "Aufnahme", "Aufnahmen");
+      const what = count(all.length, t("item"), t("items"));
       notify({
-        text: name ? `${what} von ${name}.` : `Eigener Name bei ${what} entfernt.`,
+        text: name ? t("{what} by {name}.", { what, name }) : t("Own name of {what} removed.", { what }),
         undo: () => void undo().then(refresh, failed),
       });
       refresh();
@@ -45,10 +46,10 @@ export function PhotographerDialog({ onName, onClose }: Props) {
     setBusy(false);
   }
   return createPortal(
-    <Dialog title="Fotografiert von" onClose={onClose}>
-      <NameForm label="Name" action="Speichern" longest={50} busy={busy} onSubmit={save} />
+    <Dialog title={t("Taken by")} onClose={onClose}>
+      <NameForm label={t("Name")} action={t("Save")} longest={50} busy={busy} onSubmit={save} />
       <p class="dim">
-        Einer Kamera kannst du auch auf Dauer jemanden zuordnen, über die Suche unter „Wer hat fotografiert?“.
+        {t("You can also assign a person to a camera permanently, under “Collections”, “Cameras”.")}
       </p>
       {known.length > 0 && (
         <p class="choices">
@@ -61,7 +62,7 @@ export function PhotographerDialog({ onName, onClose }: Props) {
       )}
       <p class="choices">
         <button type="button" disabled={busy} onClick={() => void save(null)}>
-          Eigenen Namen entfernen
+          {t("Remove own name")}
         </button>
       </p>
     </Dialog>,

@@ -2,43 +2,44 @@
 
 import { ApiError, type ImportExport, type ImportRequest, type ImportResult } from "./api";
 import { count, dateTime, errorText, fileSize } from "./format";
+import { t } from "./i18n";
 
 export const IMPORT = "#import";
 
 /** In the order in which they are shown. The first two are copied. */
 const RESULTS: [result: ImportResult, text: string][] = [
-  ["new", "neu"],
-  ["better", "größer als die vorhandene Fassung"],
-  ["known", "schon genauso vorhanden"],
-  ["version", "schon gleich gut oder besser vorhanden"],
-  ["repeated", "mehrfach im Export"],
-  ["companion", "Videos von Live Photos, deren Bild schon da ist"],
-  ["deleted", "in der App gelöscht"],
-  ["unreadable", "nicht lesbar"],
-  ["imported", "schon übernommen"],
+  ["new", t("new")],
+  ["better", t("larger than the existing version")],
+  ["known", t("already present exactly like this")],
+  ["version", t("already present just as good or better")],
+  ["repeated", t("several times in the export")],
+  ["companion", t("videos of Live Photos whose photo is already there")],
+  ["deleted", t("deleted in the app")],
+  ["unreadable", t("unreadable")],
+  ["imported", t("already imported")],
 ];
 
 const PROBLEMS: Record<string, string> = {
-  taken: "weil am Ziel etwas im Weg liegt",
-  gone: "weil sie nicht mehr im Export liegen",
-  changed: "weil sie sich inzwischen geändert haben",
-  invalid: "weil der Name oder der Ordner nicht erlaubt ist",
-  withdrawn: "weil jemand den Auftrag zurückgezogen hat",
-  trashed: "weil das Bild im Papierkorb liegt",
-  other: "weil sie gerade gesperrt sind",
+  taken: t("because something is in the way at the destination"),
+  gone: t("because they are not in the export any more"),
+  changed: t("because they have changed in the meantime"),
+  invalid: t("because the name or the folder is not allowed"),
+  withdrawn: t("because somebody has withdrawn the request"),
+  trashed: t("because the photo is in the trash"),
 };
+const OTHER = t("because they are locked at the moment");
 
 const BLOCKED: Record<NonNullable<ImportRequest["blocked"]>, string> = {
-  "read-only": "Der Lauf darf in diesem Ordner nicht schreiben. Die Anleitung erklärt, wie das geht.",
-  unreachable: "Der Ordner oder der Export war nicht erreichbar.",
-  locked: "Die Konfiguration erlaubt den Import hier nicht mehr.",
-  full: "Auf dem Datenspeicher ist nicht genug Platz.",
+  "read-only": t("The run may not write to this folder. The manual explains how to allow it."),
+  unreachable: t("The folder or the export could not be reached."),
+  locked: t("The configuration does not allow the import here any more."),
+  full: t("There is not enough space on the storage."),
 };
 
 const REFUSED: Record<string, string> = {
-  outdated: "Das Ergebnis der Prüfung hat sich inzwischen geändert. Bitte sieh es dir noch einmal an.",
-  waiting: "Für diesen Export wartet schon ein Auftrag.",
-  nothing: "Es gibt nichts zu übernehmen.",
+  outdated: t("The result of the check has changed in the meantime. Please look at it again."),
+  waiting: t("A request is already waiting for this export."),
+  nothing: t("There is nothing to import."),
 };
 
 export function importProblem(error: unknown): string {
@@ -49,7 +50,7 @@ export function importProblem(error: unknown): string {
 export function resultLines({ results }: ImportExport): string[] {
   return RESULTS.flatMap(([result, text]) => {
     const found = results[result];
-    return found ? [`${count(found.files, "Datei", "Dateien")} (${fileSize(found.size)}): ${text}`] : [];
+    return found ? [`${count(found.files, t("file"), t("files"))} (${fileSize(found.size)}): ${text}`] : [];
   });
 }
 
@@ -58,8 +59,8 @@ export function unknownText({ unknown }: ImportExport): string {
   const kinds = Object.entries(unknown);
   if (!kinds.length) return "";
   const total = kinds.reduce((sum, [, number]) => sum + number, 0);
-  const names = kinds.map(([ending, number]) => `${number}-mal ${ending === "?" ? "ohne Endung" : ending}`);
-  return `${count(total, "Datei bleibt", "Dateien bleiben")} im Export, weil Picstead das Format nicht kennt: ${names.join(", ")}.`;
+  const names = kinds.map(([ending, number]) => t("{number} × {value}", { number, value: ending === "?" ? t("without extension") : ending }));
+  return t("{total} in the export because Picstead does not know the format: {names}.", { total: count(total, t("file remains"), t("files remain")), names: names.join(", ") });
 }
 
 /** Number and size of what would be copied */
@@ -74,27 +75,27 @@ export function wanted({ results }: ImportExport): { files: number; size: number
 /** What became of a request, one sentence each */
 export function importText(request: ImportRequest): string[] {
   const { at, user, files, finished, withdrawn, blocked, copied, problems } = request;
-  const start = `Import „${request.export}“ vom ${dateTime(at)} (${user})`;
+  const start = t("Import “{export}” of {date} ({user})", { export: request.export, date: dateTime(at), user });
   if (!finished) {
     const state = withdrawn
-      ? "zurückgezogen, der nächste Lauf räumt auf."
+      ? t("withdrawn, the next run cleans up.")
       : files === null
-        ? "wartet auf den nächsten Lauf."
-        : `${copied} von ${count(files, "Datei", "Dateien")} übernommen. Der nächste Lauf macht weiter.`;
+        ? t("waits for the next run.")
+        : t("{copied} of {files} imported. The next run continues.", { copied, files: count(files, t("file"), t("files")) });
     return [`${start}: ${state}`, ...(blocked ? [BLOCKED[blocked]] : [])];
   }
   const { outdated, damaged, ...left } = problems;
   if (outdated) {
-    return [`${start}: nicht ausgeführt.`, "Die Prüfung hatte inzwischen ein anderes Ergebnis. Bitte bestätige es neu."];
+    return [t("{start}: not carried out.", { start }), t("The check has had a different result in the meantime. Please confirm it again.")];
   }
   return [
-    `${start}: ${count(copied, "Datei", "Dateien")} übernommen.`,
+    t("{start}: {copied} imported.", { start, copied: count(copied, t("file"), t("files")) }),
     ...(damaged
-      ? [`${count(damaged, "Datei ist", "Dateien sind")} nicht wie im Export angekommen. Bitte den Datenspeicher prüfen.`]
+      ? [t("{damaged} different from the export after copying. Please check the storage.", { damaged: count(damaged, t("file is"), t("files are")) })]
       : []),
     ...Object.entries(left).map(
       ([problem, number]) =>
-        `${count(number, "Datei wurde", "Dateien wurden")} nicht übernommen, ${PROBLEMS[problem] ?? PROBLEMS.other}.`,
+        t("{number} not imported {value}.", { number: count(number, t("file was"), t("files were")), value: PROBLEMS[problem] ?? OTHER }),
     ),
   ];
 }

@@ -71,6 +71,18 @@ def library(tmp_path: Path) -> Iterator[sqlite3.Connection]:
         ("3. August 2027", "koeln"),
         ("4. August 2027", ""),
         ("24. dez", "mainz"),
+        ("3 August 2027", "koeln"),
+        ("3rd of August", "koeln"),
+        ("August 3, 2027", "koeln"),
+        ("august 3rd", "koeln"),
+        ("August 4", ""),
+        ("24 december", "mainz"),
+        ("from 2024 to 2026", "mainz event"),
+        ("March", "month"),
+        ("may", "event"),
+        ("oct", ""),
+        ("summer", "koeln"),
+        ("in the winter of 2026", "mainz"),
         ("März", "month"),
         ("maerz 2019", "month"),
         ("mai", "mainz event"),
@@ -96,6 +108,7 @@ def test_favorites(library: sqlite3.Connection) -> None:
 
     assert ids("Favoriten") == ["koeln", "month"]
     assert ids("favoriten 2027") == ["koeln"]
+    assert ids("Favorites 2027") == ids("favourites 2027") == ["koeln"]
     assert ids("Favoriten", "b") == []
 
 

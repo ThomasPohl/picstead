@@ -66,7 +66,7 @@ def picture(path: Path, left: tuple[int, int, int], right: tuple[int, int, int])
 @pytest.fixture
 def album(library: Library, models_here: None, monkeypatch: pytest.MonkeyPatch) -> Library:
     use(monkeypatch)
-    shared = library.photos / "gemeinsam" / "Leute"
+    shared = library.photos / "shared" / "Leute"
     black = (0, 0, 0)
     for number in range(4):
         picture(shared / f"a{number}.png", ANNA, black)
@@ -74,7 +74,7 @@ def album(library: Library, models_here: None, monkeypatch: pytest.MonkeyPatch) 
     picture(shared / "both.png", ANNA, BEN)
     picture(shared / "once.png", STRANGER, black)
     for number in range(3):
-        picture(library.photos / "privat-anna" / f"p{number}.png", ANNA, black)
+        picture(library.photos / "private-anna" / f"p{number}.png", ANNA, black)
     config = replace(library.config, faces=Faces())
     run(config)
     return replace(library, config=config)

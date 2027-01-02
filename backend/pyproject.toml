@@ -16,7 +16,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# To find people and contents, see docs/lizenzen.md
+# To find people and contents, see docs/licenses.md
 models = [
     "numpy>=2.0",
     "onnxruntime>=1.32",
@@ -36,7 +36,7 @@ dev = [
     "ruff>=0.17",
 ]
 # Only needed to generate HEIC test images. Its wheels contain x265 (GPL-2.0),
-# so it must never become a runtime dependency. See docs/lizenzen.md.
+# so it must never become a runtime dependency. See docs/licenses.md.
 testdata = ["pillow-heif>=1.9"]
 
 [tool.uv]

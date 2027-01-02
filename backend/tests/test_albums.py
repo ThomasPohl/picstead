@@ -34,7 +34,7 @@ from .conftest import Library, sign_in
     ],
 )
 def test_names(folder: str, expected: tuple[str, str | None] | None) -> None:
-    album = album_of("gemeinsam", f"{folder}/a.jpg".lstrip("/"))
+    album = album_of("shared", f"{folder}/a.jpg".lstrip("/"))
     assert (album and (album.name, album.date)) == expected
 
 
@@ -45,7 +45,7 @@ def test_same_folder_in_two_areas() -> None:
 
 def test_albums(client: TestClient, library: Library) -> None:
     for number, path in enumerate(
-        ("gemeinsam/Zoo/2001/a.png", "gemeinsam/Zoo/b.png", "privat-anna/20010203_Geheim/c.png")
+        ("shared/Zoo/2001/a.png", "shared/Zoo/b.png", "private-anna/20010203_Geheim/c.png")
     ):
         file = library.photos / path
         file.parent.mkdir(parents=True, exist_ok=True)
@@ -57,7 +57,7 @@ def test_albums(client: TestClient, library: Library) -> None:
 
     sign_in(client, "anna")
     secret = albums()["Geheim"]
-    assert (secret["date"], secret["photos"], secret["area"]) == ("2001-02-03", 1, "privat-anna")
+    assert (secret["date"], secret["photos"], secret["area"]) == ("2001-02-03", 1, "private-anna")
     dates = [album["date"] for album in client.get("/api/albums").json()["albums"]]
     assert dates[-1] is None  # "Zoo"
     known = [str(day) for day in dates if day]
@@ -141,8 +141,8 @@ def test_albums_made_by_hand(client: TestClient, library: Library) -> None:
 def test_albums_stay_in_their_area(client: TestClient, library: Library) -> None:
     run(library.config)
     sign_in(client, "anna")
-    [private, *_] = client.get("/api/search?area=privat-anna&media=image").json()["photos"]
-    [shared, *_] = client.get("/api/search?area=gemeinsam&media=image").json()["photos"]
+    [private, *_] = client.get("/api/search?area=private-anna&media=image").json()["photos"]
+    [shared, *_] = client.get("/api/search?area=shared&media=image").json()["photos"]
     album = random.randbytes(16).hex()
 
     def change(action: str, *photos: str, **more: str) -> int:

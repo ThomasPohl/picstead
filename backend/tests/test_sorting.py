@@ -25,7 +25,7 @@ def save(path: Path, taken: str = "") -> None:
 
 @pytest.fixture
 def shared(library: Library) -> Path:
-    folder = library.photos / "gemeinsam"
+    folder = library.photos / "shared"
     shutil.rmtree(folder)
     save(folder / "Scans Oma" / "IMG_5.jpg", "1970:01:01 10:00:00")
     save(folder / "eingang" / "Telefon" / "IMG_1.jpg", "2020:05:06 10:00:00")
@@ -40,8 +40,8 @@ def shared(library: Library) -> Path:
 def moves(client: TestClient, years: bool = False) -> dict[str, str]:
     answer = client.get(f"/api/sorting/table?years={years}")
     assert answer.headers["content-type"].startswith("text/csv")
-    rows = csv.DictReader(io.StringIO(answer.content.decode("utf-8-sig")), delimiter=";")
-    return {row["Datei"]: f"{row['Neuer Bereich']}: {row['Neuer Ort']}" for row in rows}
+    rows = csv.DictReader(io.StringIO(answer.content.decode("utf-8-sig")))
+    return {row["File"]: f"{row['New area']}: {row['New place']}" for row in rows}
 
 
 def test_where_photos_would_go(client: TestClient, library: Library, shared: Path) -> None:
@@ -50,15 +50,15 @@ def test_where_photos_would_go(client: TestClient, library: Library, shared: Pat
     sign_in(client, "ben")
     # "Scans Oma" is a name that somebody chose.
     assert moves(client) == {
-        "./eingang/Telefon/IMG_1.jpg": "Gemeinsam: ./2020/2020-05/IMG_1.jpg",
-        "./DCIM/img_1.JPG": "Gemeinsam: ./2020/2020-05/img_1_2.JPG",
+        "./eingang/Telefon/IMG_1.jpg": "Shared: ./2020/2020-05/IMG_1.jpg",
+        "./DCIM/img_1.JPG": "Shared: ./2020/2020-05/img_1_2.JPG",
     }
     plan = client.get("/api/sorting").json()
     assert (plan["photos"], plan["total"], plan["outside"]) == (2, 1, 1)
     assert plan["stays"] == {"event": 2, "named": 1, "sorted": 1, "undated": 1}
     assert plan["targets"][0]["sources"] == 2
     assert moves(client, years=True)["./20190703_Zoo/Tiere/IMG_3.jpg"] == (
-        "Gemeinsam: ./2019/20190703_Zoo/Tiere/IMG_3.jpg"
+        "Shared: ./2019/20190703_Zoo/Tiere/IMG_3.jpg"
     )
     assert sorted(shared.rglob("*")) == before
 
@@ -79,8 +79,8 @@ def test_albums_become_events(client: TestClient, library: Library, shared: Path
     assert answer.status_code == 204
     # Both have the same name, apart from upper and lower case.
     assert moves(client) == {
-        "./eingang/Telefon/IMG_1.jpg": "Gemeinsam: ./2020/20200506_Tag_am_Meer/IMG_1.jpg",
-        "./DCIM/img_1.JPG": "Gemeinsam: ./2020/20200506_Tag_am_Meer/img_1_2.JPG",
+        "./eingang/Telefon/IMG_1.jpg": "Shared: ./2020/20200506_Tag_am_Meer/IMG_1.jpg",
+        "./DCIM/img_1.JPG": "Shared: ./2020/20200506_Tag_am_Meer/img_1_2.JPG",
     }
     plan = client.get("/api/sorting").json()
     assert plan["renamed"] == 1
@@ -88,14 +88,14 @@ def test_albums_become_events(client: TestClient, library: Library, shared: Path
 
 
 def test_nobody_sees_private_folders(client: TestClient, library: Library, shared: Path) -> None:
-    save(library.photos / "privat-anna" / "DCIM" / "IMG_7.jpg", "2021:01:01 10:00:00")
+    save(library.photos / "private-anna" / "DCIM" / "IMG_7.jpg", "2021:01:01 10:00:00")
     run(library.config)
     sign_in(client, "anna")
     assert "./DCIM/IMG_7.jpg" in moves(client)
     photo = client.get("/api/search?q=2021").json()["photos"][0][0]
-    body = {"id": random.randbytes(16).hex(), "photos": [photo], "area": "gemeinsam"}
+    body = {"id": random.randbytes(16).hex(), "photos": [photo], "area": "shared"}
     assert client.post("/api/areas", json=body).status_code == 200
-    assert moves(client)["./DCIM/IMG_7.jpg"] == "Gemeinsam: ./2021/2021-01/IMG_7.jpg"
+    assert moves(client)["./DCIM/IMG_7.jpg"] == "Shared: ./2021/2021-01/IMG_7.jpg"
     sign_in(client, "ben")
     assert client.get("/api/search?q=2021").json()["total"] == 1
     assert "./DCIM/IMG_7.jpg" not in moves(client)
@@ -106,3 +106,12 @@ def test_names_for_every_system() -> None:
     assert clean("../..") == ""
     assert clean("Ende.") == "Ende"
     assert len(clean("x" * 200)) == 80
+
+
+def test_table_in_german(client: TestClient, library: Library, shared: Path) -> None:
+    run(library.config)
+    sign_in(client, "ben")
+    answer = client.get("/api/sorting/table?language=de")
+    first = answer.content.decode("utf-8-sig").splitlines()[0]
+    assert first == "Bereich;Datei;Neuer Bereich;Neuer Ort"
+    assert client.get("/api/sorting/table?language=fr").status_code == 422

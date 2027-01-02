@@ -19,8 +19,8 @@ _CAMERA = re.compile(
     r"DCIM|Camera( Uploads| Roll)?|\d{3}(_?[A-Z0-9_]{5}|_\d{4}|MEDIA)", re.IGNORECASE
 )
 _MONTH = re.compile(
-    r"[\d\W_]*(jan(uar)?|feb(ruar)?|märz|mrz|apr(il)?|mai|juni?|juli?|aug(ust)?"
-    r"|sept?(ember)?|okt(ober)?|nov(ember)?|dez(ember)?)[\d\W_]*",
+    r"[\d\W_]*(jan(uary?)?|feb(ruary?)?|märz|mrz|mar(ch)?|apr(il)?|mai|may|june?|juni|july?|juli"
+    r"|aug(ust)?|sept?(ember)?|o[kc]t(ober)?|nov(ember)?|de[zc](ember)?)[\d\W_]*",
     re.IGNORECASE,
 )
 

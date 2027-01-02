@@ -15,6 +15,7 @@ import { PlaceDialog, usePlaceChange } from "./place-dialog";
 import { ShareDialog } from "./share-dialog";
 import { TagDialog, changeTags } from "./tag-dialog";
 import { useTiles } from "./tiles-hook";
+import { t } from "./i18n";
 
 interface Props extends Place {
   /** The index from which tiles can be loaded */
@@ -72,7 +73,7 @@ export function SelectionBar({ run, photos, album, tag, person, onRemove, onDone
       const value = favorites ? 0 : 1;
       await edits.changeMany(changed, "favorite", value);
       return {
-        text: `${pictures(ids.length)} ${value ? "als Favorit markiert" : "kein Favorit mehr"}.`,
+        text: `${pictures(ids.length)} ${value ? t("marked as favorite") : t("no favorite any more")}.`,
         undo: () => edits.changeMany(changed, "favorite", 1 - value),
       };
     });
@@ -83,7 +84,7 @@ export function SelectionBar({ run, photos, album, tag, person, onRemove, onDone
       await edits.changeMany(all, "trash", 1);
       onChanged();
       return {
-        text: `${pictures(all.length)} im Papierkorb.`,
+        text: t("{count} in the trash.", { count: pictures(all.length) }),
         undo: async () => {
           await edits.changeMany(all, "trash", 0);
           onChanged();
@@ -95,7 +96,7 @@ export function SelectionBar({ run, photos, album, tag, person, onRemove, onDone
     save(async () => {
       await edits.changeAlbum(from.id, "remove", { photos: ids });
       return {
-        text: `${pictures(ids.length)} aus dem Album entfernt.`,
+        text: t("{count} removed from the album.", { count: pictures(ids.length) }),
         undo: () => edits.changeAlbum(from.id, "add", { photos: ids }),
       };
     });
@@ -104,9 +105,9 @@ export function SelectionBar({ run, photos, album, tag, person, onRemove, onDone
     save(async () => {
       const { all, undo } = await changeTags(edits, photos, tags, present);
       edits.collectionsChanged();
-      const names = tags.map((name) => `„${name}“`).join(", ");
+      const names = tags.map((name) => t("“{text}”", { text: name })).join(", ");
       return {
-        text: `${pictures(all.length)} ${present ? "mit" : "ohne"} ${names}.`,
+        text: `${pictures(all.length)} ${present ? t("with") : t("without")} ${names}.`,
         undo: async () => {
           await undo();
           edits.collectionsChanged();
@@ -119,7 +120,7 @@ export function SelectionBar({ run, photos, album, tag, person, onRemove, onDone
       const undo = await edits.changePeople({ person: name, photos: ids });
       edits.collectionsChanged();
       return {
-        text: `${pictures(ids.length)} ohne ${name}.`,
+        text: t("{count} without {name}.", { count: pictures(ids.length), name }),
         undo: async () => {
           await undo();
           edits.collectionsChanged();
@@ -135,7 +136,7 @@ export function SelectionBar({ run, photos, album, tag, person, onRemove, onDone
       const added = all.filter((id) => !known.has(id));
       if (added.length) await edits.changeAlbum(to.id, "add", { photos: added });
       return {
-        text: `${pictures(all.length)} in „${to.name}“.`,
+        text: t("{count} in “{name}”.", { count: pictures(all.length), name: to.name }),
         undo: async () => {
           if (added.length) await edits.changeAlbum(to.id, "remove", { photos: added });
         },
@@ -147,21 +148,21 @@ export function SelectionBar({ run, photos, album, tag, person, onRemove, onDone
       const id = randomId();
       await edits.changeAlbum(id, "create", { name, photos: await withStacks(photos) });
       return {
-        text: `Album „${name}“ angelegt.`,
+        text: t("Album “{name}” created.", { name }),
         undo: () => edits.changeAlbum(id, "delete"),
       };
     });
 
   return (
-    <div class="selection" role="toolbar" aria-label="Auswahl">
+    <div class="selection" role="toolbar" aria-label={t("Selection")}>
       <p role="status">
         {ids.length ? (
           <button type="button" class="collected" onClick={() => setLooking(true)}>
             {number.format(ids.length)}
-            <span> ausgewählt</span>
+            <span> {t("selected")}</span>
           </button>
         ) : (
-          "Bilder antippen"
+          t("Tap photos")
         )}
       </p>
       {looking && ids.length > 0 && (
@@ -176,7 +177,7 @@ export function SelectionBar({ run, photos, album, tag, person, onRemove, onDone
       <button
         type="button"
         class="round"
-        aria-label={favorites ? "Kein Favorit mehr" : "Als Favorit markieren"}
+        aria-label={favorites ? t("Remove from favorites") : t("Mark as favorite")}
         disabled={unusable}
         onClick={favorite}
       >
@@ -185,7 +186,7 @@ export function SelectionBar({ run, photos, album, tag, person, onRemove, onDone
       <button
         type="button"
         class="round"
-        aria-label="In ein Album"
+        aria-label={t("Add to album")}
         disabled={unusable}
         onClick={() => setChoosing(true)}
       >
@@ -194,7 +195,7 @@ export function SelectionBar({ run, photos, album, tag, person, onRemove, onDone
       <button
         type="button"
         class="round"
-        aria-label="Teilen"
+        aria-label={t("Share")}
         disabled={unusable}
         onClick={() => setSharing(true)}
       >
@@ -203,7 +204,7 @@ export function SelectionBar({ run, photos, album, tag, person, onRemove, onDone
       <button
         type="button"
         class="round"
-        aria-label="Angaben ändern"
+        aria-label={t("Change details")}
         disabled={unusable}
         onClick={() => setChanging(true)}
       >
@@ -212,7 +213,7 @@ export function SelectionBar({ run, photos, album, tag, person, onRemove, onDone
       <button
         type="button"
         class="round"
-        aria-label="In den Papierkorb"
+        aria-label={t("Move to trash")}
         disabled={unusable}
         onClick={() => trash()}
       >
@@ -220,22 +221,22 @@ export function SelectionBar({ run, photos, album, tag, person, onRemove, onDone
       </button>
       {photos.length === 2 && photos.every(([, , color, isVideo]) => color && !isVideo) && (
         <button type="button" disabled={busy} onClick={() => setComparing(true)}>
-          Vergleichen
+          {t("Compare")}
         </button>
       )}
       {album?.own && (
         <button type="button" disabled={unusable} onClick={() => remove(album)}>
-          Aus Album
+          {t("Remove from album")}
         </button>
       )}
       {tag && (
         <button type="button" disabled={unusable} onClick={() => setTags([tag], false)}>
-          Schlagwort entfernen
+          {t("Remove tag")}
         </button>
       )}
       {person && (
         <button type="button" disabled={unusable} onClick={() => notThis(person)}>
-          Nicht {person}
+          {t("Not {name}", { name: person })}
         </button>
       )}
       {tagging && (
@@ -248,15 +249,15 @@ export function SelectionBar({ run, photos, album, tag, person, onRemove, onDone
       )}
       {sharing && <ShareDialog photos={photos} onClose={() => setSharing(false)} />}
       {changing && (
-        <Dialog title="Angaben ändern" onClose={() => setChanging(false)}>
+        <Dialog title={t("Change details")} onClose={() => setChanging(false)}>
           <ul>
             {(
               [
-                ["Datum festlegen", setDating],
-                ["Ort festlegen", setPlacing],
-                ["Schlagwörter", setTagging],
-                ["Fotografiert von", setCrediting],
-                ...(areas.length > 1 ? [["Wer das sehen darf", setMoving] as const] : []),
+                [t("Set date"), setDating],
+                [t("Set place"), setPlacing],
+                [t("Tags"), setTagging],
+                [t("Taken by"), setCrediting],
+                ...(areas.length > 1 ? [[t("Who may see this"), setMoving] as const] : []),
               ] as const
             ).map(([name, open]) => (
               <li key={name}>
@@ -349,10 +350,9 @@ function CollectedDialog({ run, photos, onRemove, onClear, onClose }: CollectedP
   const shown = [...photos].reverse().slice(0, SHOWN);
   const tiles = useTiles(run, shown.map(([id]) => id));
   return (
-    <Dialog title="Auswahl" onClose={onClose}>
+    <Dialog title={t("Selection")} onClose={onClose}>
       <p class="dim">
-        {pictures(photos.length)}. Antippen nimmt ein Bild heraus. Die Auswahl bleibt, wenn du zu anderen
-        Seiten gehst.
+        {t("{count}. Tap a photo to take it out. The selection stays when you go to other pages.", { count: pictures(photos.length) })}
       </p>
       <div class="tiles">
         {shown.map((photo) => (
@@ -360,7 +360,7 @@ function CollectedDialog({ run, photos, onRemove, onClear, onClose }: CollectedP
             key={photo[0]}
             type="button"
             class="cell"
-            aria-label={`${photoName(photo)} herausnehmen`}
+            aria-label={t("Take out {photo}", { photo: photoName(photo) })}
             style={{ backgroundColor: `#${photo[2]}` }}
             onClick={() => onRemove(photo)}
           >
@@ -375,11 +375,11 @@ function CollectedDialog({ run, photos, onRemove, onClear, onClose }: CollectedP
         ))}
       </div>
       {photos.length > SHOWN && (
-        <p class="dim">{number.format(photos.length - SHOWN)} weitere sind nicht zu sehen.</p>
+        <p class="dim">{t("{number} more are not shown.", { number: number.format(photos.length - SHOWN) })}</p>
       )}
       <p class="choices">
         <button type="button" onClick={onClear}>
-          Auswahl aufheben
+          {t("Clear selection")}
         </button>
       </p>
     </Dialog>
@@ -409,15 +409,15 @@ function AlbumDialog({ busy, without, onAdd, onCreate, onClose }: DialogProps) {
   }, []);
   const others = albums.filter(({ id }) => id !== without);
   return (
-    <Dialog title="In ein Album" onClose={onClose}>
-      <NameForm label="Neues Album" action="Anlegen" busy={busy} onSubmit={onCreate} />
+    <Dialog title={t("Add to album")} onClose={onClose}>
+      <NameForm label={t("New album")} action={t("Create")} busy={busy} onSubmit={onCreate} />
       {others.length > 0 && (
         <ul>
           {others.map((album) => (
             <li key={album.id}>
               <button type="button" disabled={busy} onClick={() => onAdd(album)}>
                 {album.name}
-                <small class="dim">{count(album.photos, "Aufnahme", "Aufnahmen")}</small>
+                <small class="dim">{count(album.photos, t("item"), t("items"))}</small>
               </button>
             </li>
           ))}
@@ -488,7 +488,7 @@ export function Dialog({ title, onClose, children }: FrameProps) {
           <button
             type="button"
             class="round"
-            aria-label="Schließen"
+            aria-label={t("Close")}
             onClick={() => dialog.current?.close()}
           >
             ✕
@@ -522,7 +522,7 @@ export function AlbumTools({ album, onDeleted }: { album: Album; onDeleted: () =
     setBusy(true);
     try {
       await edits.changeAlbum(album.id, "delete");
-      notify({ text: "Album gelöscht. Die Bilder bleiben.", undo: () => void restore() });
+      notify({ text: t("Album deleted. The photos stay."), undo: () => void restore() });
       onDeleted();
     } catch (error) {
       notify({ text: errorText(error) });
@@ -536,25 +536,25 @@ export function AlbumTools({ album, onDeleted }: { album: Album; onDeleted: () =
   return (
     <p class="choices">
       <button type="button" disabled={busy} onClick={() => setRenaming(true)}>
-        Umbenennen
+        {t("Rename")}
       </button>
       <button type="button" disabled={busy} onClick={remove}>
-        Album löschen
+        {t("Delete album")}
       </button>
       {renaming && (
-        <Dialog title="Album umbenennen" onClose={() => setRenaming(false)}>
-          <NameForm label="Name" action="Speichern" name={album.name} busy={busy} onSubmit={rename} />
+        <Dialog title={t("Rename album")} onClose={() => setRenaming(false)}>
+          <NameForm label={t("Name")} action={t("Save")} name={album.name} busy={busy} onSubmit={rename} />
         </Dialog>
       )}
     </p>
   );
 }
 
-const pictures = (value: number) => count(value, "Aufnahme", "Aufnahmen");
+const pictures = (value: number) => count(value, t("item"), t("items"));
 
 function problem(error: unknown): string {
   if (error instanceof ApiError && error.status === 409) {
-    return "Ein Album kann nur Bilder aus einem Bereich enthalten.";
+    return t("An album can only contain photos from one area.");
   }
   return errorText(error);
 }

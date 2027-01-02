@@ -8,6 +8,7 @@ import { useNotify } from "./notify";
 import { searchAddress } from "./search";
 import { DeliverButtons } from "./share-dialog";
 import { PageHeader } from "./page-header";
+import { t } from "./i18n";
 
 const EDGE = 2400;
 const GAP = 16;
@@ -43,7 +44,7 @@ export function CollagePage({ theme, onError }: Props) {
       if (controller.signal.aborted) return;
       if (error instanceof ApiError && error.status === 401) onError(error);
       else if (error instanceof ApiError && error.status === 404) {
-        setProblem("Dafür gibt es gerade nicht genug Bilder.");
+        setProblem(t("There are not enough photos for this at the moment."));
       } else setProblem(errorText(error));
     });
     return () => controller.abort();
@@ -79,7 +80,7 @@ export function CollagePage({ theme, onError }: Props) {
     try {
       await change(true);
       notify({
-        text: "Das wird dir nicht mehr vorgeschlagen.",
+        text: t("This will not be suggested to you any more."),
         undo: () => void change(false).catch((error) => notify({ text: errorText(error) })),
       });
       location.hash = "";
@@ -91,31 +92,31 @@ export function CollagePage({ theme, onError }: Props) {
   const search = found && themeSearch(found);
   return (
     <main class="collage" aria-busy={!picture && !problem}>
-      <PageHeader title={found ? themeName(found) : "Collage"} back={["#", "Fotos"]} />
+      <PageHeader title={found ? themeName(found) : t("Collage")} back={["#", t("Photos")]} />
       {problem && (
         <p role="alert" class="warning">
           {problem}
         </p>
       )}
-      <div class="picture">{picture && <img src={picture.url} alt={`Collage aus ${found?.photos.length ?? 0} Bildern`} />}</div>
+      <div class="picture">{picture && <img src={picture.url} alt={t("Collage of {value} photos", { value: found?.photos.length ?? 0 })} />}</div>
       <p class="actions">
         <DeliverButtons files={picture && [picture.file]} onProblem={setProblem} />
         <button type="button" onClick={() => setVariant(variant + 1)}>
-          Andere Bilder
+          {t("Other photos")}
         </button>
         <button type="button" onClick={() => setLayout((layout + 1) % LAYOUT_COUNT)}>
-          Andere Anordnung
+          {t("Other layout")}
         </button>
         {search && (
           <a class="button" href={searchAddress(search)}>
-            Alle Bilder dazu
+            {t("All photos for this")}
           </a>
         )}
         <button type="button" onClick={() => void hide()}>
-          Nicht mehr vorschlagen
+          {t("Do not suggest any more")}
         </button>
       </p>
-      <p class="dim">Die Collage entsteht auf diesem Gerät. Teile sie oder lade sie herunter, um sie zu behalten.</p>
+      <p class="dim">{t("The collage is made on this device. Share or download it to keep it.")}</p>
     </main>
   );
 }
@@ -181,7 +182,7 @@ export function HiddenThemes({ onError }: { onError: (error: unknown) => void })
   if (!themes.length) return null;
   return (
     <section>
-      <h2>Ausgeblendete Vorschläge</h2>
+      <h2>{t("Hidden suggestions")}</h2>
       <ul>
         {themes.map((theme) => (
           <li key={theme}>
@@ -192,7 +193,7 @@ export function HiddenThemes({ onError }: { onError: (error: unknown) => void })
                 void api.hideTheme({ id: randomId(), theme, hidden: false }).then(load, onError)
               }
             >
-              Wieder zeigen
+              {t("Show again")}
             </button>
           </li>
         ))}

@@ -19,8 +19,9 @@ import { EMPTY, searchAddress } from "./search";
 import { useTiles } from "./tiles-hook";
 import type { Size } from "./zoom";
 import { PageHeader } from "./page-header";
+import { t } from "./i18n";
 
-const PAGE = "#karte";
+const PAGE = "#map";
 const MARKER = 60;
 /** Movements below this many pixels are still a tap. */
 const TAP = 8;
@@ -68,7 +69,7 @@ export function MapPage({ state, onError }: Props) {
     fetch(mapUrl)
       .then((answer) => answer.json())
       .then((data) => current && setWorld(prepare(data)))
-      .catch(() => current && setProblem("Die Karte lässt sich gerade nicht laden."));
+      .catch(() => current && setProblem(t("The map cannot be loaded at the moment.")));
     return () => {
       current = false;
     };
@@ -167,7 +168,7 @@ export function MapPage({ state, onError }: Props) {
 
   return (
     <main class="map">
-      <PageHeader title="Karte" back={["#sammlungen", "Sammlungen"]} />
+      <PageHeader title={t("Map")} back={["#collections", t("Collections")]} />
       <div ref={area} class="world" {...touch}>
         <canvas ref={canvas} aria-hidden="true" />
         {visible.map(({ photo, left, top, count: size, box }) => {
@@ -177,7 +178,7 @@ export function MapPage({ state, onError }: Props) {
               key={photo}
               type="button"
               class="marker"
-              aria-label={count(size, "Bild", "Bilder")}
+              aria-label={count(size, t("photo"), t("photos"))}
               style={{ transform: `translate(${left}px, ${top}px) translate(-50%, -50%)` }}
               onClick={() => open({ photo, left, top, count: size, box, x: 0, y: 0 })}
             >
@@ -194,15 +195,15 @@ export function MapPage({ state, onError }: Props) {
           );
         })}
         <div class="buttons">
-          <button type="button" class="round" aria-label="Vergrößern" onClick={() => zoom(2)}>
+          <button type="button" class="round" aria-label={t("Zoom in")} onClick={() => zoom(2)}>
             +
           </button>
-          <button type="button" class="round" aria-label="Verkleinern" onClick={() => zoom(0.5)}>
+          <button type="button" class="round" aria-label={t("Zoom out")} onClick={() => zoom(0.5)}>
             −
           </button>
         </div>
         {(problem || found?.spots.length === 0) && (
-          <p role="status">{problem || "Noch keine Bilder mit Ortsangabe."}</p>
+          <p role="status">{problem || t("No photos with a location yet.")}</p>
         )}
       </div>
     </main>

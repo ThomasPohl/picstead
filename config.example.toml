@@ -1,112 +1,112 @@
-# Beispielkonfiguration. Kopieren, anpassen und AUSSERHALB des Repositorys ablegen.
-# Picstead findet die Datei über --config oder die Umgebungsvariable PICSTEAD_CONFIG.
-# Relative Pfade gelten ab dem Ordner, in dem diese Datei liegt.
-# Unter Windows Pfade in einfache Anführungszeichen setzen: 'D:\Fotos'
+# Example configuration. Copy it, adapt it and store it OUTSIDE of the repository.
+# Picstead finds the file by --config or the environment variable PICSTEAD_CONFIG.
+# Relative paths start at the folder of this file.
+# On Windows, put paths in single quotes: 'D:\Photos'
 
 [storage]
-# Schreibt nur der nächtliche Lauf: Hauptdatenbank und veröffentlichter Stand.
+# Only the nightly run writes here: the main database and the published state.
 library = "/var/lib/picstead/library"
-# Schreibt nur der Dienst: Konten und Anmeldungen.
+# Only the service writes here: accounts and sessions.
 service = "/var/lib/picstead/service"
-# Dorthin kopiert der Dienst laufend Favoriten, Alben und alles andere von Hand Eingegebene.
-# Am besten ein eigener Ordner auf dem Datenspeicher, nicht der mit den Fotos.
-# log_copy = "/mnt/handangaben"
-# Hier merkt sich der Dienst Speicherorte, die in der App eingerichtet wurden. Ab der ersten
-# Änderung dort gelten sie statt der Abschnitte [[areas]] am Ende dieser Datei. Ohne diese
-# Zeile lassen sie sich nur hier ändern.
+# The service keeps copying favorites, albums and everything else entered by hand to this folder.
+# Best a folder of its own on the storage, not the one with the photos.
+# log_copy = "/mnt/entries"
+# The service remembers storage locations here that were set up in the app. From the first change
+# there, they apply instead of the sections [[areas]] at the end of this file. Without this line,
+# they can only be changed here.
 settings = "/var/lib/picstead/settings"
-# Nur Ordner unterhalb von diesen lassen sich in der App auswählen.
-photo_roots = ["/mnt/fotos"]
+# Only folders below these can be chosen in the app.
+photo_roots = ["/mnt/photos"]
 
 [server]
-# Nur lokal erreichbar, von außen führt der Weg über einen HTTPS-Proxy wie Caddy.
+# Only reachable on this device. The way from outside leads through an HTTPS proxy such as Caddy.
 host = "127.0.0.1"
 port = 8420
-# Nur für Tests ohne HTTPS auf false setzen.
+# Only set this to false for tests without HTTPS.
 secure_cookies = true
-# Gebaute Web-App (Ordner web/dist). Weglassen, wenn sie woanders ausgeliefert wird.
+# The built web app (folder web/dist). Leave it out if something else delivers the app.
 web = "/opt/picstead/web/dist"
 
 [run]
-# Dateien, die jünger sind, werden vielleicht noch hochgeladen und warten bis zum nächsten Lauf.
+# Files that are newer may still be uploading and wait for the next run.
 settle_seconds = 120
-# Nach so vielen Sekunden gilt ein Bild als nicht lesbar.
+# After this many seconds, an image counts as unreadable.
 image_timeout_seconds = 60
-# Erlaubt "Jetzt einlesen" in der App. Den Lauf startet picstead-run.path.
+# Allows "Index now" in the app. picstead-run.path starts the run.
 on_request = true
 
-# Suche nach Personen. Die Merkmale der Gesichter bleiben auf diesem Gerät. Nach dem Einschalten
-# einmal "picstead models" ausführen. Wieder auf false gesetzt, löscht der nächste Lauf sie.
+# Search for people. The features of faces stay on this device. After switching it on, execute
+# "picstead models" once. If it is set to false again, the next run deletes them.
 [faces]
 enabled = false
-# So viele Minuten sucht ein Lauf höchstens, den Rest holen die nächsten nach.
+# A run searches for at most this many minutes, the next ones catch up on the rest.
 minutes = 60
-# Ein anderes Modell im Format ONNX, siehe docs/architektur.md, Abschnitt "Personen".
-# recognizer = "/etc/picstead/modell.onnx"
+# Another model in the ONNX format, see docs/architecture.md, section "People".
+# recognizer = "/etc/picstead/model.onnx"
 # same = 0.45
 
-# Suche nach Bildinhalten wie "Strand" oder "Hund". Auch hier einmal "picstead models"
-# ausführen, das lädt rund 350 MB.
+# Search for contents such as "beach" or "dog". Execute "picstead models" once for this as well,
+# which downloads about 350 MB.
 [contents]
 enabled = false
 minutes = 60
 
-# Strom- und Gaszähler in Fotos ablesen. Braucht [contents], das die Fotos findet, und einmal
-# "picstead models" für weitere 30 MB.
+# Read electricity and gas meters in photos. Needs [contents], which finds the photos, and
+# "picstead models" once for another 30 MB.
 [meters]
 enabled = false
 minutes = 30
 
-# Ein anderer Rechner kann Vorschaubilder, Personen, Bildinhalte und Videos vorab erledigen und
-# legt die Ergebnisse in diesen Ordner, siehe docs/raspberry-pi.md.
+# Another computer can prepare previews, people, contents and videos and put the results into
+# this folder, see docs/raspberry-pi.md.
 # [helper]
-# folder = "/mnt/uebergabe"
-# Personen, Bildinhalte und alte Videos ganz dem anderen Rechner überlassen
+# folder = "/mnt/handover"
+# Leave people, contents and old videos entirely to the other computer
 # only = false
 
-# Das Backup der Fotos macht ein anderes Programm. Schreibt es nach jedem Erfolg diese Datei,
-# warnt die App, sobald sie älter ist, siehe docs/raspberry-pi.md.
+# Another program makes the backup of the photos. If it writes this file after each success, the
+# app warns as soon as the file is older than this, see docs/raspberry-pi.md.
 # [backup]
-# file = "/mnt/handangaben/backup-ok"
+# file = "/mnt/entries/backup-ok"
 # days = 8
 
-# In diesen Bereichen darf der Lauf Dateien in andere Ordner verschieben, aber nur, was jemand in
-# der App unter "Einsortieren" bestätigt hat. Ab Werk nirgends. Vorher ein Backup anlegen und mit
-# einem Testbereich beginnen, siehe docs/raspberry-pi.md.
+# In these areas, the run may move files into other folders, but only what somebody has confirmed
+# in the app under "Sort into folders". By default nowhere. Make a backup before and start with an
+# area for tests, see docs/raspberry-pi.md.
 # [sorting]
 # areas = ["test"]
 
-# In diesen Bereichen darf der Lauf Dateien endgültig löschen, aber nur, was mindestens 30 Tage im
-# Papierkorb liegt und was jemand in der App bestätigt hat. Ab Werk nirgends. Zurück kommt eine
-# gelöschte Datei nur aus einem Backup, siehe docs/raspberry-pi.md.
+# In these areas, the run may delete files for good, but only what has been in the trash for at
+# least 30 days and what somebody has confirmed in the app. By default nowhere. A deleted file
+# only comes back from a backup, see docs/raspberry-pi.md.
 # [trash]
 # areas = ["test"]
 
-# In diese Bereiche darf der Lauf Bilder aus Google Fotos oder iCloud kopieren, aber nur, was jemand
-# in der App unter "Import" bestätigt hat. Ab Werk nirgends. In "folder" liegt je Bereich ein Ordner
-# mit seiner id und darin jeder Export in einem eigenen, siehe docs/raspberry-pi.md.
+# Into these areas, the run may copy photos from Google Photos or iCloud, but only what somebody
+# has confirmed in the app under "Import". By default nowhere. "folder" contains a folder for each
+# area, named by its id, and in there each export in a folder of its own, see docs/raspberry-pi.md.
 # [import]
 # folder = "/mnt/import"
 # areas = ["test"]
 
-# Zugang für KI-Programme wie Claude (MCP). Sie lesen nur Angaben zu den Bildern, und jede Person
-# legt ihre Zugänge selbst auf der Seite "Konto" an. Nur Geräte aus dem Heimnetz kommen heran.
+# Access for AI programs such as Claude (MCP). They only read details of the photos, and each
+# person creates their own access on the page "Account". Only devices in the home network get in.
 [mcp]
 enabled = false
-# Adresse der App, für Links zu den Bildern
-address = "https://fotos.example.org"
-# Andere Netze statt der üblichen privaten, zum Beispiel nur das eigene
+# Address of the app, for links to the photos
+address = "https://photos.example.org"
+# Other networks instead of the usual private ones, for example only your own
 # networks = ["192.168.1.0/24"]
 
-# Jeder Bereich ist ein eigener Ordner. Nur die genannten Konten sehen seine Bilder.
+# Each area is a folder of its own. Only the named accounts see its photos.
 [[areas]]
-id = "gemeinsam"
-name = "Gemeinsam"
-path = "/mnt/fotos/gemeinsam"
+id = "shared"
+name = "Shared"
+path = "/mnt/photos/shared"
 members = ["anna", "ben"]
 
 [[areas]]
-id = "privat-anna"
-name = "Privat Anna"
-path = "/mnt/fotos/privat-anna"
+id = "private-anna"
+name = "Private Anna"
+path = "/mnt/photos/private-anna"
 members = ["anna"]

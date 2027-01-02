@@ -9,6 +9,7 @@ import { FaceTile, PEOPLE } from "./people-page";
 import { EMPTY, searchAddress } from "./search";
 import { tripName } from "./trip-names";
 import { useTiles } from "./tiles-hook";
+import { t } from "./i18n";
 
 /** How many fit into a strip. The rest is on the page of its own. */
 const IN_STRIP = 12;
@@ -62,29 +63,29 @@ export function CollectionsPage({ overview, onError }: Props) {
 
   return (
     <main class="photos collections">
-      <PageHeader title="Sammlungen">
+      <PageHeader title={t("Collections")}>
         <AccountLink user={overview.user} />
       </PageHeader>
       {trip && (
         <a class="hint" href={ALBUMS}>
           {picture(trip.covers[0])}
           <b>
-            {trips.length === 1 ? "Reise erkannt" : count(trips.length, "Reise", "Reisen") + " erkannt"}
-            <small>{tripName(trip)}{trips.length > 1 && " und weitere"}</small>
+            {trips.length === 1 ? t("Trip detected") : count(trips.length, t("trip"), t("trips")) + t(" detected")}
+            <small>{tripName(trip)}{trips.length > 1 && t(" and more")}</small>
           </b>
-          <span class="button">Ansehen</span>
+          <span class="button">{t("View")}</span>
         </a>
       )}
       {shown.length > 0 && (
         <section>
-          <StripTitle name="Alben" address={ALBUMS} />
+          <StripTitle name={t("Albums")} address={ALBUMS} />
           <ul class="strip">
             {shown.map((album) => (
               <li key={album.id}>
                 <a href={searchAddress({ ...EMPTY, album: album.id })}>
                   {picture(album.cover)}
                   {album.name}
-                  <small class="dim">{count(album.photos, "Aufnahme", "Aufnahmen")}</small>
+                  <small class="dim">{count(album.photos, t("item"), t("items"))}</small>
                 </a>
               </li>
             ))}
@@ -93,7 +94,7 @@ export function CollectionsPage({ overview, onError }: Props) {
       )}
       {people.length > 0 && (
         <section>
-          <StripTitle name="Personen" address={PEOPLE} />
+          <StripTitle name={t("People")} address={PEOPLE} />
           <ul class="strip persons">
             {people.slice(0, IN_STRIP).map(({ name, face, photos }) => (
               <li key={name}>
@@ -108,7 +109,7 @@ export function CollectionsPage({ overview, onError }: Props) {
         </section>
       )}
       <section>
-        <h2>Alle Sammlungen</h2>
+        <h2>{t("All collections")}</h2>
         <ul class="kinds">
           {collections(overview).map(({ name, address, icon }) => (
             <li key={address}>
@@ -129,7 +130,7 @@ function StripTitle({ name, address }: { name: string; address: string }) {
     <h2>
       {name}
       <a href={address}>
-        Alle<span class="hidden"> {name}</span>
+        {t("All")}<span class="hidden"> {name}</span>
       </a>
     </h2>
   );

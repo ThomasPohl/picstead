@@ -77,7 +77,7 @@ def test_bad_blocks_do_not_hide_others(tmp_path: Path, xmp: bytes) -> None:
 def test_the_app_shows_all_metadata(
     client: TestClient, library: Library, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    path = library.photos / "gemeinsam" / "20010203_Zoo" / "a.jpg"
+    path = library.photos / "shared" / "20010203_Zoo" / "a.jpg"
     path.parent.mkdir()
     save(path)
     run(library.config)
