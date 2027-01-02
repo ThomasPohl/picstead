@@ -1,7 +1,7 @@
 """Finds out what an export from a cloud would add to an area. Only reads the export.
 
 [import] of the configuration names a folder. In it, each area has a folder named like its id,
-and in that one each folder is an export: import/gemeinsam/google/Takeout/...
+and in that one each folder is an export: import/shared/google/Takeout/...
 
 Reading the files takes long, so what was found is kept in a database of its own. The results
 are made anew whenever the library or the export has changed.
