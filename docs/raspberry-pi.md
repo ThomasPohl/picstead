@@ -331,6 +331,36 @@ Then the preview can be confirmed, also for single folders only. The next run mo
 - **Other programs** do not notice the move. If a phone backs up its photos into the same folder, it may upload them again afterwards. Try this with a few photos first.
 - **Switching it off again:** Remove the section `[sorting]` and restart the service.
 
+### If the run may not write
+
+The app says “The run may not write to this folder” if one of two rights is missing: that of the file system, or that of systemd. The request keeps waiting, so nothing has to be confirmed again. For a network share, check `systemctl status mnt-photos-test.mount` and go through steps 1 and 2 [above](#sorting-photos-into-folders).
+
+For a folder on the Pi itself or on a disk, here `/mnt/photos/test`:
+
+1. Give the files to the run. Repeat this after copying photos with `sudo`, because the copies belong to `root`.
+
+   ```sh
+   sudo chown -R picstead-run:picstead /mnt/photos/test
+   sudo chmod -R u+rwX,g+rX /mnt/photos/test
+   ```
+
+2. Let systemd allow it. Enter this with `sudo systemctl edit picstead-run`:
+
+   ```ini
+   [Service]
+   ReadWritePaths=-/mnt/photos/test
+   ```
+
+3. Check both and start a run. The first command has to name the folder, the second one must not print anything.
+
+   ```sh
+   systemctl show picstead-run -p ReadWritePaths
+   sudo -u picstead-run find /mnt/photos/test -type d ! -writable
+   picstead run
+   ```
+
+Folders below `/home` do not work, because the run cannot see them. On disks with exFAT or NTFS, `chown` does nothing. There, `uid=picstead-run,gid=picstead` among the options in `/etc/fstab` gives the files to the run.
+
 ## Emptying the trash
 
 The trash of the app only hides photos. A photo can only be deleted for good when it has been in there for 30 days and the configuration allows it for its area. **A deleted file only comes back from the backup.**
@@ -509,7 +539,7 @@ Do not let the folder lead to the originals in a second way, such as another sha
 | Sign | Next step |
 | --- | --- |
 | The run does not start | `systemctl status picstead-run mnt-photos.mount`. Usually the share cannot be reached. |
-| Sorting says that the run may not write | Check `systemctl status mnt-photos-test.mount` and [steps 1 and 2](#sorting-photos-into-folders). The request stays and follows in the next run. |
+| Sorting says that the run may not write | See [If the run may not write](#if-the-run-may-not-write). The request stays and follows in the next run. |
 | The run reports an error | `journalctl -u picstead-run -n 50` |
 | Many photos are missing at once | Check whether the folder is connected completely. If they were really removed: `picstead run --accept-missing` |
 | Videos do not play, photos stay blurry when zooming | `sudo systemctl start mnt-photos.mount`. Then check with `sudo -u picstead-service ls /mnt/photos` whether the service may read. |

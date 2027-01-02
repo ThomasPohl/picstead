@@ -30,7 +30,7 @@ const PROBLEMS: Record<string, string> = {
 const OTHER = t("because they are locked at the moment");
 
 const BLOCKED: Record<NonNullable<ImportRequest["blocked"]>, string> = {
-  "read-only": t("The run may not write to this folder. The manual explains how to allow it."),
+  "read-only": t("The run may not write to this folder."),
   unreachable: t("The folder or the export could not be reached."),
   locked: t("The configuration does not allow the import here any more."),
   full: t("There is not enough space on the storage."),

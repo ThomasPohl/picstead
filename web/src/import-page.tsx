@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useState } from "preact/hooks"
 import { type ImportExport, type Imports, type Overview, api } from "./api";
 import { randomId } from "./edits";
 import { count, fileSize } from "./format";
+import { WriteHelp } from "./manual";
 import { importProblem, importText, resultLines, unknownText, wanted } from "./import-text";
 import { PageHeader } from "./page-header";
 import { Dialog } from "./selection";
@@ -56,6 +57,7 @@ export function ImportPage({ areas, state, onError }: Props) {
               {text}
             </p>
           ))}
+          <WriteHelp blocked={request.finished || request.withdrawn ? null : request.blocked} />
           {areas.length > 1 && <p class="dim">{areaName(request.area)}</p>}
           {!request.finished && !request.withdrawn && (
             <button type="button" disabled={busy} onClick={() => void stop(request.id)}>

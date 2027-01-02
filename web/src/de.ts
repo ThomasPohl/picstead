@@ -23,8 +23,7 @@ export const de = {
   "It is as good as a password.": "Er gilt wie ein Passwort.",
   Key: "Schlüssel",
   "Command for Claude Code": "Befehl für Claude Code",
-  "The manual of Picstead describes the setup for Claude Desktop.":
-    "Die Einrichtung für Claude Desktop steht in der Anleitung zu Picstead.",
+  "Setup for Claude Desktop, in the manual": "Einrichtung für Claude Desktop in der Anleitung",
   Done: "Fertig",
   Copied: "Kopiert",
   "Tap to copy": "Zum Kopieren antippen",
@@ -41,8 +40,9 @@ export const de = {
   "Requested. The run is about to start.": "Angefordert. Der Lauf beginnt gleich.",
   "No run has finished yet.": "Noch kein Lauf beendet.",
   Progress: "Fortschritt",
-  "The requested run has not started. Maybe picstead-run.path is missing on the device, see the manual.":
-    "Der angeforderte Lauf hat nicht begonnen. Auf dem Gerät fehlt vielleicht picstead-run.path, siehe Anleitung.",
+  "The requested run has not started. Maybe picstead-run.path is missing on the device.":
+    "Der angeforderte Lauf hat nicht begonnen. Auf dem Gerät fehlt vielleicht picstead-run.path.",
+  "Open the manual": "Anleitung öffnen",
   "Index now": "Jetzt einlesen",
   "Earlier runs": "Frühere Läufe",
   Log: "Protokoll",
@@ -504,8 +504,8 @@ export const de = {
   "because somebody has withdrawn the request": "weil jemand den Auftrag zurückgezogen hat",
   "because the photo is in the trash": "weil das Bild im Papierkorb liegt",
   "because they are locked at the moment": "weil sie gerade gesperrt sind",
-  "The run may not write to this folder. The manual explains how to allow it.":
-    "Der Lauf darf in diesem Ordner nicht schreiben. Die Anleitung erklärt, wie das geht.",
+  "The run may not write to this folder.": "Der Lauf darf in diesem Ordner nicht schreiben.",
+  "How to allow it, in the manual": "So erlaubst du es (Anleitung)",
   "The folder or the export could not be reached.":
     "Der Ordner oder der Export war nicht erreichbar.",
   "The configuration does not allow the import here any more.":

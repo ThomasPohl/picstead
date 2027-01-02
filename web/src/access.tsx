@@ -1,3 +1,4 @@
+import { ManualLink } from "./manual";
 import { useCallback, useEffect, useState } from "preact/hooks";
 import { type Access, type AccessList, type Overview, ApiError, api } from "./api";
 import { count, dateTime } from "./format";
@@ -140,7 +141,7 @@ function NewToken({ address, token, onClose }: { address: string; token: string;
       </p>
       <Copied label={t("Key")} text={token} />
       <Copied label={t("Command for Claude Code")} text={command} />
-      <p class="dim">{t("The manual of Picstead describes the setup for Claude Desktop.")}</p>
+      <p class="dim"><ManualLink section="ai" text={t("Setup for Claude Desktop, in the manual")} /></p>
       <button type="button" onClick={onClose}>
         {t("Done")}
       </button>

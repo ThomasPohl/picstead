@@ -1,3 +1,4 @@
+import { ManualLink } from "./manual";
 import { type ComponentChildren } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { type Account, type Admin, type AreaSettings, type Folders, type RestoreTest, type RunState, ApiError, api } from "./api";
@@ -172,7 +173,8 @@ function Runs({ canStart, onError, children }: RunsProps) {
             ) : null}
             {state.request === "stuck" && (
               <p class="warning">
-                {t("The requested run has not started. Maybe picstead-run.path is missing on the device, see the manual.")}
+                {t("The requested run has not started. Maybe picstead-run.path is missing on the device.")}{" "}
+                <ManualLink section="updating" text={t("Open the manual")} />
               </p>
             )}
             {canStart && !running && state.request !== "waiting" && (
