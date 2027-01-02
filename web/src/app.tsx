@@ -213,7 +213,7 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
       <Notices>
       <CollectingProvider run={run} onChanged={() => void onRefresh()}>
       {page === ACCOUNT ? (
-        <Account overview={overview} onError={onError} />
+        <Account overview={overview} onRefresh={onRefresh} onError={onError} />
       ) : page === ADMIN && overview.admin ? (
         <AdminPage user={overview.user} onChanged={onRefresh} onError={onError} />
       ) : page === COLLECTIONS ? (
@@ -232,7 +232,7 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
         <AlbumsPage overview={overview} onError={onError} />
       ) : page === CAMERAS ? (
         <CamerasPage state={run} onError={onError} />
-      ) : page === METERS ? (
+      ) : page === METERS && (overview.meters || !overview.metersOffered) ? (
         <MetersPage state={run} onChanged={onRefresh} onError={onError} />
       ) : page === PEOPLE ? (
         <PeoplePage state={run} onError={onError} />
@@ -321,7 +321,7 @@ function Photos({ overview, position, memories, onOutdated, onError }: PhotosPro
   );
 }
 
-function Account({ overview, onError }: Pick<HomeProps, "overview" | "onError">) {
+function Account({ overview, onRefresh, onError }: Pick<HomeProps, "overview" | "onRefresh" | "onError">) {
   useLayoutEffect(() => window.scrollTo(0, 0), []);
   return (
     <main>
@@ -358,6 +358,21 @@ function Account({ overview, onError }: Pick<HomeProps, "overview" | "onError">)
       <section>
         <LanguageChoice />
       </section>
+      {overview.metersOffered && (
+        <section>
+          <h2>{t("Meters")}</h2>
+          <label class="check">
+            <input
+              type="checkbox"
+              checked={overview.meters}
+              onChange={(event) =>
+                void api.changeAccount({ meters: event.currentTarget.checked }).then(onRefresh, onError)
+              }
+            />
+            {t("Show me meter readings")}
+          </label>
+        </section>
+      )}
       <OwnPassword onError={onError} />
       <HiddenThemes onError={onError} />
       <ProgramAccess areas={overview.areas} onError={onError} />

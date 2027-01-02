@@ -212,6 +212,8 @@ Albums come from folders, see `picstead/albums.py`. `20270802_Urlaub_Hallstatt` 
 - **Home** is, for each year, the region with photos from the most weeks, and further ones with at least eight weeks, such as that of the grandparents. Moving house therefore does no harm. Without at least four weeks with places, there are no suggestions.
 - **A trip** starts with the first photo more than 60 km away and ends with the first one back home, or after two days without a place, four on distant trips. Days at sea therefore do not end it. It needs ten photos on at least two days.
 - **Stops** are places with at least three photos. Places within 15 km count as one. If at least three are far apart and there are photos far from any town, the app suggests “Cruise” as a name. This is only a guess.
+- **Outings** are single days away from home with at least 15 photos. They are not among the highlights.
+- **Names** get the month and year in the app, such as “Hallstatt, August 2027”, and can be changed before saving.
 - **Received photos** without camera and without place are left out, and so are photos from home.
 - If there is an album with mostly the same photos already, no suggestion appears. A refusal applies to everybody in the area and is in `changes.db`.
 
@@ -315,6 +317,7 @@ This is also off until `[meters]` switches it on. It needs `[contents]`, because
 - **The unit shows where the reading is.** `nightly/meterreading.py` looks for “kWh” or “m³” and reads the spot to the left of it 30 times, each time cut out a little differently. The most frequent answer applies. If less than 60% agree, the reading counts as uncertain.
 - **Bidirectional meters** alternate between consumption (1.8.0) and feed-in (2.8.0). Without a readable code, the app asks.
 - **Water meters** with wheels behind curved glass are not read reliably. Their reading is entered by hand. Once the kind is known for a meter number, it applies to all photos of this meter.
+- **Off for single accounts:** The column `meters` of `user` in `service.db` switches the whole function off for one person, under “Account” or in the administration. `/api/meters` then answers with 404, and the details of a photo say nothing about a reading. Readings and entries stay, also the choice to hide photos of meters in the timeline.
 - **Histories** are arranged by `service/meters.py` by kind, meter number and register. A meter never runs backwards: Readings that do not fit into the longest rising row are marked and do not count for the consumption.
 - **Hiding** is up to each account. It only affects photos with a known reading. They stay in search and albums.
 
@@ -390,7 +393,8 @@ A video belongs to a Live Photo if it lies next to an image with the same name a
 
 `/api/sorting`, see `service/sorting.py`, shows into which folder each photo would move.
 
-- **Events:** An own album over at most 60 days becomes `2027/20270802_Urlaub_Hallstatt`. If a photo belongs to several, the shortest counts.
+- **Events:** An own album over at most 60 days becomes `2027/20270802_Urlaub_Hallstatt`. If a photo belongs to several, the shortest counts. The page also offers the trips and outings that have no album yet. Month and year at the end of the name are left out, because the folder starts with the date.
+- **Whole folders:** A folder with a name whose photos lie within 60 days moves as a whole to its year, so `Hallstatt` becomes `2027/Hallstatt`. Up to 5 % of its photos at each end of the period may have other dates. Folders that are already below a year stay, and so do those with event folders inside. This goes together with the option for existing event folders.
 - **Everything else** would move by date taken into a folder for the month such as `2027/2027-08`.
 - **These stay:** photos in event folders, in other folders with a name, and photos without a date. Folders such as “Eingang” or “MobileBackup” do not count as a name. Single folders with a name can be released, then the same applies to their photos as to all others. Subfolders with a name of their own are offered separately. If wanted, the preview also shows how existing event folders would move to their year.
 - **If the file name exists already,** the file would get a number. Image and video of a Live Photo stay together.

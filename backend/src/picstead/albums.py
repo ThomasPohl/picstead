@@ -38,7 +38,7 @@ def album_of(area: str, path: str) -> Album | None:
     """The album of the photo at this path."""
     folders = PurePosixPath(path).parts[:-1]
     events = [depth for depth, folder in enumerate(folders) if _EVENT.match(folder)]
-    others = [depth for depth, folder in enumerate(folders) if _has_name(folder)]
+    others = [depth for depth, folder in enumerate(folders) if has_name(folder)]
     if not events and not others:
         return None
     depth = events[0] if events else others[-1]
@@ -57,7 +57,8 @@ def event_folder(path: str) -> tuple[str, int] | None:
     return None
 
 
-def _has_name(folder: str) -> bool:
+def has_name(folder: str) -> bool:
+    """Whether somebody chose the name, unlike those for years, months and cameras"""
     if _CAMERA.fullmatch(folder) or _MONTH.fullmatch(folder):
         return False
     return any(letter.isalpha() for letter in _split(folder)[0])

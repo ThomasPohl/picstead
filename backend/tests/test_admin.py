@@ -84,7 +84,7 @@ def test_accounts(admin: TestClient) -> None:
     assert problem(admin.post("/api/admin/users", json=short)) == (409, "account")
 
     users = {user["name"]: user for user in admin.get("/api/admin").json()["users"]}
-    assert users["carla"] == {"name": "carla", "admin": False, "lastSeen": None}
+    assert users["carla"] == {"name": "carla", "admin": False, "meters": True, "lastSeen": None}
     assert users["anna"]["admin"]
     assert users["anna"]["lastSeen"]
 
@@ -96,8 +96,13 @@ def test_accounts(admin: TestClient) -> None:
     assert problem(admin.put("/api/admin/users/anna", json={"admin": False})) == (409, "self")
     assert problem(admin.delete("/api/admin/users/anna")) == (409, "self")
 
+    assert admin.put("/api/admin/users/ben", json={"meters": False}).status_code == 204
+    users = {user["name"]: user for user in admin.get("/api/admin").json()["users"]}
+    assert (users["ben"]["meters"], users["anna"]["meters"]) == (False, True)
+
     log = admin.get("/api/admin/run").json()["changes"]
     assert [(entry["action"], entry["detail"]) for entry in log] == [
+        ("meters-off", "ben"),
         ("user-remove", "carla"),
         ("password", "ben"),
         ("admin-on", "carla"),

@@ -88,12 +88,18 @@ def test_stay_and_tour() -> None:
     "days",
     [
         ("Bonn", "Bonn", "Bonn"),  # not far enough
-        ("Hallstatt",),  # only a day
         (None, None, None),
     ],
 )
 def test_no_trip(days: tuple[str | None, ...]) -> None:
     assert trips(everyday(), journey(date(2027, 7, 1), *days, count=12)) == []
+
+
+def test_outings_need_more_photos() -> None:
+    day = date(2027, 7, 1)
+    assert trips(everyday(), journey(day, "Hallstatt", count=14)) == []
+    [trip] = trips(everyday(), journey(day, "Hallstatt", count=15))
+    assert trip.first == trip.last == day
 
 
 def test_day_at_home_ends_a_trip() -> None:

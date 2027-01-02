@@ -3,6 +3,7 @@
 The pattern is the one that albums.py understands: "2027/20270802_Urlaub_Hallstatt" for an
 event, otherwise a folder for the month. Folders that already have a name stay as they are,
 because somebody chose it. People can release such a folder, then its photos are sorted too.
+If a folder has the photos of one event, it can also move to its year as a whole.
 """
 
 import re
@@ -15,7 +16,7 @@ from hashlib import sha256
 from pathlib import PurePosixPath
 from typing import Any, Literal
 
-from picstead.albums import album_of, event_folder
+from picstead.albums import album_of, event_folder, has_name
 from picstead.library import UNDATED
 
 Reason = Literal["album", "year", "date", "area"]
@@ -23,6 +24,16 @@ Stay = Literal["event", "named", "sorted", "undated"]
 
 # An album such as "Die schönsten Bilder" is no event. Long journeys still are.
 _LONGEST_DAYS = 60
+# A few photos with a wrong date do not change what a folder is about: one of this many at
+# each end.
+_ODD_DATES = 20
+_YEAR = re.compile(r"(?:19|20)\d\d")
+# At the end of the names that the app proposes for trips: ", July 2027"
+_PERIOD = re.compile(
+    r",(?:[\s\d–-]|jan(?:uary|uar)|feb(?:ruary|ruar)|march|märz|april|may|mai|june|juni|july|juli"
+    r"|august|september|o[ck]tober|november|de[cz]ember)+\d{4}\s*$",
+    re.IGNORECASE,
+)
 # Not allowed in names on Windows and on network shares
 _FORBIDDEN = re.compile(r'[<>:"/\\|?*\x00-\x1f]+')
 _MAX_NAME = 80
@@ -62,7 +73,7 @@ class Plan:
     stays: Counter[Stay] = field(default_factory=Counter)
     # Files that would get a new name, because another one has it already
     renamed: int = 0
-    # Event folders that are not in the folder of their year
+    # Folders of one event that are not in the folder of their year
     outside: int = 0
     # Folders with a name that hold photos, released or not, by number
     named: dict[str, NamedFolder] = field(default_factory=dict)
@@ -81,7 +92,7 @@ def plan(
     years: bool,
     release: Collection[str] = (),
 ) -> Plan:
-    """With `years`, existing event folders would move into the folder of their year.
+    """With `years`, whole folders of one event would move into the folder of their year.
 
     `release` has the numbers of named folders whose photos are sorted like all others.
     """
@@ -96,8 +107,9 @@ def plan(
         (*areas, *areas),
     ).fetchall()
     events = _events(snapshot, areas)
+    whole = _whole_folders(rows)
     result = Plan()
-    outside = set()
+    outside: set[tuple[str, ...]] = {(area, folder) for area, folder in whole}
     wanted: list[tuple[sqlite3.Row, str, Reason]] = []
     # Names on network shares differ in more than upper and lower case.
     taken: set[tuple[str, str]] = set()
@@ -115,6 +127,8 @@ def plan(
             if number in release:
                 named = None
         target = _target(row, event, own, named, years)
+        if target == "named" and years and (moved := _with_folder(row, whole)):
+            target = moved, "year"
         if target in ("event", "named", "sorted", "undated") and row["area"] == row["new_area"]:
             result.stays[target] += 1
             for path in filter(None, (row["path"], row["video"])):
@@ -224,6 +238,84 @@ def _target(
     return "sorted" if folder == "/".join(parts) else (folder, "date")
 
 
+def _whole_folders(rows: Sequence[sqlite3.Row]) -> dict[tuple[str, str], str]:
+    """Where folders with a name would be in the folder of their year, if all is one event.
+
+    The outermost folder counts, so that the folders within it stay together.
+    """
+    days: defaultdict[tuple[str, str], list[str]] = defaultdict(list)
+    photos: Counter[tuple[str, str]] = Counter()
+    # Folders with a name directly within another one, and whether that has photos of its own
+    within: defaultdict[tuple[str, str], set[str]] = defaultdict(set)
+    direct = set()
+    mixed = set()
+    known = set()
+    for row in rows:
+        area, path = row["area"], row["path"]
+        folders = PurePosixPath(path).parts[:-1]
+        known |= {(area, "/".join(folders[: depth + 1]).lower()) for depth in range(len(folders))}
+        names = _names_above(path)
+        if event_folder(path):
+            mixed |= {(area, name) for name in names}
+            continue
+        if not names or _named(area, path) is None:
+            continue
+        for name, inner in zip(names, [*names[1:], None], strict=True):
+            photos[area, name] += 1
+            if len(row["taken_at"]) >= 10 and row["taken_at"] != UNDATED:
+                days[area, name].append(row["taken_at"][:10])
+            if inner:
+                within[area, name].add(inner)
+            else:
+                direct.add((area, name))
+    found: dict[tuple[str, str], str] = {}
+    for place in sorted(photos):
+        area, name = place
+        dated = sorted(days[place])
+        outer = PurePosixPath(name).parents
+        if (
+            place in mixed
+            or 2 * len(dated) < photos[place]
+            or any((area, str(folder)) in found for folder in outer)
+            # Only a cover for the folder that matters, such as "Trips"
+            or (place not in direct and len(within[place]) == 1)
+        ):
+            continue
+        odd = len(dated) // _ODD_DATES
+        first, last = dated[odd], dated[-1 - odd]
+        if (date.fromisoformat(last) - date.fromisoformat(first)).days > _LONGEST_DAYS:
+            continue
+        number = 1
+        base = target = f"{first[:4]}/{PurePosixPath(name).name}"
+        # Two folders called "Beach" are not the same event.
+        while (area, target.lower()) in known:
+            number += 1
+            target = f"{base}_{number}"
+        known.add((area, target.lower()))
+        found[place] = target
+    return found
+
+
+def _names_above(path: str) -> list[str]:
+    """Folders with a name around a photo, the outermost first. None if they are in a year."""
+    parts = PurePosixPath(path).parts[:-1]
+    start = 2 if parts[:1] == ("Import",) else 0
+    if any(map(_YEAR.fullmatch, parts[start:])):
+        return []
+    event = event_folder(path)
+    end = event[1] if event else len(parts)
+    return ["/".join(parts[: n + 1]) for n in range(start, end) if has_name(parts[n])]
+
+
+def _with_folder(row: sqlite3.Row, whole: dict[tuple[str, str], str]) -> str | None:
+    """The new folder of a photo that moves together with everything around it"""
+    parts = PurePosixPath(row["path"]).parts[:-1]
+    for depth in range(1, len(parts) + 1):
+        if target := whole.get((row["area"], "/".join(parts[:depth]))):
+            return "/".join((target, *parts[depth:]))
+    return None
+
+
 def _named(area: str, path: str) -> str | None:
     """The folder whose name somebody chose, if the photo is in one"""
     parts = PurePosixPath(path).parts[:-1]
@@ -256,7 +348,8 @@ def _events(snapshot: sqlite3.Connection, areas: Sequence[str]) -> dict[str, _Ev
     found: dict[str, _Event] = {}
     for (_, name), rows in members.items():
         days = sorted(row["taken_at"][:10] for row in rows if len(row["taken_at"]) >= 10)
-        name = clean(name)
+        # The folder starts with the date already.
+        name = clean(_PERIOD.sub("", name)) or clean(name)
         if not days or not name:
             continue
         first = date.fromisoformat(days[0])

@@ -333,6 +333,28 @@ def test_hidden_in_the_timeline(shown: Photos, client: TestClient) -> None:
     assert visible() == (before, count)
 
 
+def test_switched_off_for_one_account(shown: Photos, client: TestClient) -> None:
+    one = shown.shared[0]
+    shown.show({one: ("2025-01-01T12:00:00", reading("100"))})
+    sign_in(client, "ben")
+    assert client.get(f"/api/photos/{one}/info").json()["reading"]
+
+    assert client.put("/api/account", json={"meters": False}).status_code == 204
+    assert client.get("/api/overview").json()["meters"] is False
+    found = client.get(f"/api/photos/{one}/info").json()
+    assert (found["reading"], found["meters"]) == (None, False)
+    assert client.get("/api/meters").status_code == 404
+    body = {"id": random.randbytes(16).hex(), "photo": one}
+    assert client.post("/api/meters", json=body).status_code == 404
+
+    sign_in(client, "anna")
+    assert series(client)
+    # Nothing is lost by it.
+    sign_in(client, "ben")
+    assert client.put("/api/account", json={"meters": True}).status_code == 204
+    assert series(client) == {("power", "1.8.0"): [("100", True)]}
+
+
 def test_no_memories_of_meters(shown: Photos, client: TestClient) -> None:
     one, *_ = shown.shared
     shown.show({one: ("2001-02-03T12:00:00", reading("100"))})

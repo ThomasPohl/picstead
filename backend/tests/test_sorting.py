@@ -55,13 +55,49 @@ def test_where_photos_would_go(client: TestClient, library: Library, shared: Pat
         "./DCIM/img_1.JPG": "Shared: ./2020/2020-05/img_1_2.JPG",
     }
     plan = client.get("/api/sorting").json()
-    assert (plan["photos"], plan["total"], plan["outside"]) == (2, 1, 1)
+    assert (plan["photos"], plan["total"], plan["outside"]) == (2, 1, 2)
     assert plan["stays"] == {"event": 2, "named": 1, "sorted": 1, "undated": 1}
     assert plan["targets"][0]["sources"] == 2
     assert moves(client, years=True)["./20190703_Zoo/Tiere/IMG_3.jpg"] == (
         "Shared: ./2019/20190703_Zoo/Tiere/IMG_3.jpg"
     )
     assert sorted(shared.rglob("*")) == before
+
+
+def test_whole_folders_move_to_their_year(
+    client: TestClient, library: Library, shared: Path
+) -> None:
+    # A trip with folders of its own, and one photo with a wrong clock among many
+    for day in range(1, 22):
+        save(shared / "Kroatien" / "Split" / f"{day}.jpg", f"2024:07:{day:02} 10:00:00")
+    save(shared / "Kroatien" / "Split" / "uhr.jpg", "2019:01:01 10:00:00")
+    save(shared / "Kroatien" / "DCIM" / "a.jpg", "2024:07:23 10:00:00")
+    save(shared / "Kroatien" / "ohne.jpg")
+    # The outer folder is about many years.
+    save(shared / "Urlaube" / "Strand" / "b.jpg", "2022:07:01 10:00:00")
+    save(shared / "Urlaube" / "Wandern" / "c.jpg", "2023:07:01 10:00:00")
+    # The same name, and a folder that is there already
+    save(shared / "Alt" / "Strand" / "d.jpg", "2022:08:01 10:00:00")
+    save(shared / "Alt" / "Katze" / "e.jpg", "2001:08:01 10:00:00")
+    save(shared / "2023" / "Ostern" / "f.jpg", "2023:04:01 10:00:00")
+    run(library.config)
+    sign_in(client, "ben")
+    assert not any("Kroatien" in path for path in moves(client))
+    plan = client.get("/api/sorting").json()
+    # Kroatien, two times Strand, Wandern, Katze, Scans Oma, and 20190703_Zoo
+    assert plan["outside"] == 7
+    found = {
+        path.removeprefix("./"): to.removeprefix("Shared: ./")
+        for path, to in moves(client, years=True).items()
+    }
+    assert found["Kroatien/Split/1.jpg"] == "2024/Kroatien/Split/1.jpg"
+    assert found["Kroatien/Split/uhr.jpg"] == "2024/Kroatien/Split/uhr.jpg"
+    assert found["Kroatien/DCIM/a.jpg"] == "2024/Kroatien/DCIM/a.jpg"
+    assert found["Kroatien/ohne.jpg"] == "2024/Kroatien/ohne.jpg"
+    assert found["Urlaube/Wandern/c.jpg"] == "2023/Wandern/c.jpg"
+    assert found["Alt/Strand/d.jpg"] == "2022/Strand/d.jpg"
+    assert found["Urlaube/Strand/b.jpg"] == "2022/Strand_2/b.jpg"
+    assert "2023/Ostern/f.jpg" not in found
 
 
 def test_released_folders(client: TestClient, library: Library, shared: Path) -> None:
@@ -129,6 +165,30 @@ def test_nobody_sees_private_folders(client: TestClient, library: Library, share
     sign_in(client, "ben")
     assert client.get("/api/search?q=2021").json()["total"] == 1
     assert "./DCIM/IMG_7.jpg" not in moves(client)
+
+
+@pytest.mark.parametrize(
+    ("name", "folder"),
+    [
+        ("Hallstatt, Mai 2020", "Hallstatt"),
+        ("Bergen and Oslo, April – May 2020", "Bergen_and_Oslo"),
+        ("Oslo, December 2019 – January 2020", "Oslo"),
+        ("Geburtstag, Opa 2020", "Geburtstag,_Opa_2020"),
+        ("Abi 2020", "Abi_2020"),
+    ],
+)
+def test_the_month_is_not_repeated(
+    client: TestClient, library: Library, shared: Path, name: str, folder: str
+) -> None:
+    run(library.config)
+    sign_in(client, "ben")
+    photo = client.get("/api/search?q=eingang").json()["photos"][0][0]
+    body = {"id": random.randbytes(16).hex(), "action": "create", "name": name, "photos": [photo]}
+    album = f"/api/albums/{random.randbytes(16).hex()}"
+    assert client.post(album, json=body).status_code == 204
+    assert moves(client)["./eingang/Telefon/IMG_1.jpg"].endswith(
+        f"./2020/20200506_{folder}/IMG_1.jpg"
+    )
 
 
 def test_names_for_every_system() -> None:

@@ -18,8 +18,10 @@ export interface Overview {
   months: [month: string, count: number][];
   /** Whether the nightly run looks for people */
   faces: boolean;
-  /** Whether it reads meters */
+  /** Whether it reads meters and this account wants to see them */
   meters: boolean;
+  /** Whether it reads meters at all */
+  metersOffered: boolean;
   /** Whether exports from a cloud may be imported into one of the areas */
   imports: boolean;
   /** The copy of everything entered by hand. null if none is set up. */
@@ -598,12 +600,22 @@ export interface AreaSettings {
   members: string[];
 }
 
+export interface Account {
+  name: string;
+  admin: boolean;
+  /** Whether this person sees meter readings */
+  meters: boolean;
+  lastSeen: string | null;
+}
+
 export interface Admin {
-  users: { name: string; admin: boolean; lastSeen: string | null }[];
+  users: Account[];
   /** `mine`: this account may change it. */
   areas: (AreaSettings & { id: string; mine: boolean })[];
   /** Whether the configuration allows to change areas here */
   editable: boolean;
+  /** Whether the nightly run reads meters */
+  meters: boolean;
   /** Folders that may contain areas */
   roots: string[];
   canStart: boolean;
@@ -771,6 +783,9 @@ export const api = {
   changePassword: async (current: string, password: string): Promise<void> => {
     await request("POST", "password", { body: { current, new: password } });
   },
+  changeAccount: async (change: { meters: boolean }): Promise<void> => {
+    await request("PUT", "account", { body: change });
+  },
   admin: async (): Promise<Admin> => (await request("GET", "admin")).json(),
   unlock: async (password: string): Promise<void> => {
     await request("POST", "admin/unlock", { body: { password } });
@@ -780,7 +795,7 @@ export const api = {
   },
   changeUser: async (
     name: string,
-    change: { password?: string; admin?: boolean },
+    change: { password?: string; admin?: boolean; meters?: boolean },
   ): Promise<void> => {
     await request("PUT", `admin/users/${encodeURIComponent(name)}`, { body: change });
   },

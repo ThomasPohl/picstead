@@ -222,6 +222,8 @@ sudo systemctl restart picstead
 picstead run
 ```
 
+Whoever does not need this can switch it off under “Account”. An administrator can do the same for other users. Everybody else keeps seeing the readings.
+
 It works best straight from the front, without reflections on the display and so close that the meter fills the photo. For meters with several displays, each needs a photo of its own.
 
 ## Moving expensive steps elsewhere
@@ -322,7 +324,9 @@ Under “Tasks”, “Sort into folders”, the app shows which photos would mov
 Then the preview can be confirmed, also for single folders only. The next run moves the files, `picstead run` does so at once. Until then, the request can be withdrawn, after that it can be undone.
 
 - **Nothing is overwritten or deleted.** If a name is taken at the destination or the file has changed, it stays, and the app gives the reason.
-- **Folders with a name** such as “Scans Grandma” stay as they are at first. If their photos should go into the folders for months too, open “Also sort folders with a name” in the preview and choose the folders.
+- **Trips and outings** without an album are offered on the same page. Saved as an album, they get a folder of their own.
+- **Whole folders** of one trip or event can move to their year, for example `Hallstatt` to `2027/Hallstatt`. Choose this in the preview.
+- **Other folders with a name** such as “Scans Grandma” stay as they are at first. If their photos should go into the folders for months too, open “Also sort folders with a name” in the preview and choose the folders.
 - **Old folders stay**, even if they are empty.
 - **Other programs** do not notice the move. If a phone backs up its photos into the same folder, it may upload them again afterwards. Try this with a few photos first.
 - **Switching it off again:** Remove the section `[sorting]` and restart the service.
