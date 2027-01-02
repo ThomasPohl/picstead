@@ -11,7 +11,7 @@ Web app ◀──HTTPS proxy──▶ service ◀──read only── published
                     accounts and sessions
 ```
 
-\* The run only moves files in areas that allow it, see [Sorting into folders](#sorting-into-folders).
+\* The run only moves files in areas that allow it, see [Sorting into folders](#sorting-into-folders). The same applies to [entries next to the photos](#entries-next-to-the-photos).
 
 | Folder | Content |
 | --- | --- |
@@ -233,6 +233,16 @@ The app shows a change at once and takes it back if it cannot be saved. The rota
 
 If `storage.log_copy` is set, the service copies the file there at most once a minute as soon as something has changed. It first writes a complete copy on its own device, because a database must not be used through a network share. `picstead restore` puts a copy back in place. If a new index has given other numbers to the photos, it finds them by area, path and fingerprint.
 
+### Entries next to the photos
+
+In areas under `[entries]` in the configuration, the run writes `.picstead.json` into each folder with entries.
+
+1. **Collecting:** The run cannot read `changes.db`. The service therefore leaves all entries by number of the photo as `entries.json` in the folder for settings (`service/entries.py`), at most once a minute. It leaves out photos that are shown in another area than the one of their file.
+2. **Writing:** After publishing, `nightly/entries.py` puts each entry into the folder where the photo is now. A file is only replaced if its content differs, and removed if nothing is left. Areas that could not be indexed completely are left out.
+3. **Reading back:** `picstead read-entries` (`service/read_entries.py`) finds the photos by fingerprint, if possible in the same place, and enters what is missing with the same functions as the app. The database wins: a kind of entry that has any history for a photo stays as it is. The files count as foreign input, and a damaged one is left out as a whole.
+
+**An empty database never replaces the files.** Each `changes.db` has a random origin, which is in each file. The run only replaces files whose origin is in the table `origin`. A new or restored database gets a new origin and only knows the old one after reading back. If more than half of the entries belong to unknown photos, the index is new, and nothing is written either.
+
 ### A photo in another area
 
 `/api/areas` assigns photos to another area, for example a private one, see `service/area_changes.py`. This applies at once. The file stays where it is until the run may move it one day.
@@ -402,7 +412,7 @@ A video belongs to a Live Photo if it lies next to an image with the same name a
 - **These stay:** photos in event folders, in other folders with a name, and photos without a date. Folders such as “Eingang” or “MobileBackup” do not count as a name. Single folders with a name can be released, then the same applies to their photos as to all others. Subfolders with a name of their own are offered separately. If wanted, the preview also shows how existing event folders would move to their year.
 - **If the file name exists already,** the file would get a number. Image and video of a Live Photo stay together.
 
-Only `nightly/moving.py` can move files, and only in areas under `[sorting]` in the configuration. The app cannot change this list.
+Only `nightly/moving.py` can sort files, and only in areas under `[sorting]` in the configuration. The app cannot change this list.
 
 1. **Request:** Somebody confirms the preview. A checksum makes sure that it is exactly the one shown. The service writes the request to the log (`sort_change`, `sort_move`) and leaves it for the run as `sorting.json` in the folder for settings.
 2. **Plan:** The run takes each file into its database one by one before anything moves. It does not trust the request: Paths have to stay within the area, and size, time and checksum have to fit the index.

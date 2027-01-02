@@ -1,7 +1,7 @@
 """Moves photos into the folders that somebody confirmed in the web app.
 
-Only this code, emptying.py and importing.py change anything where the originals are. The rules
-here:
+Only this code, emptying.py, importing.py and entries.py change anything where the originals
+are. The rules here:
 
 - Only areas in [sorting] of the configuration. The web app cannot change that.
 - Files are renamed within their area, never copied, overwritten or deleted.

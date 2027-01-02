@@ -197,6 +197,35 @@ sudo systemctl start picstead
 
 This also works after a new installation, as soon as a run has indexed all photos: Picstead finds the photos by path and content. The previous state stays in the folder of the service as `changes-replaced-….db`. After a new installation, the accounts have to be created again.
 
+## Entries next to the photos
+
+Picstead can also write what was entered by hand into the folders of the photos, as a small file named `.picstead.json` in each folder: people, places, dates, descriptions, tags, albums, favorites, photographers and meter readings. These files are part of every backup of the photos, and a text editor can open them. Picstead itself can read them back, even if nothing else is left.
+
+1. The run needs the right to write as for [sorting](#sorting-photos-into-folders), steps 1 and 2. If you have set this up already, skip this.
+2. Allow it for the area in `/etc/picstead/config.toml`, then restart the service with `sudo systemctl restart picstead`:
+
+   ```toml
+   [entries]
+   areas = ["test"]
+   ```
+
+The files are written at the end of each complete run. The photos themselves never change.
+
+- **Whoever can open the folder can read the entries**, also without an account. Entries of a photo that was moved to another area in the app are therefore left out.
+- **After a change** it takes until the next run. If a photo moves to another folder, its entry follows.
+- **Not included** are owners of cameras, rules for dates, refused suggestions and accounts. The [copy of the entries](#copying-entries-by-hand) and the [backup](#backup) contain more, so keep them.
+- **Switching it off again:** Remove the section `[entries]` and restart the service. The files stay and can be deleted.
+
+To read the entries back, for example after a new installation, wait for a complete run first:
+
+```sh
+sudo systemctl stop picstead
+picstead read-entries
+sudo systemctl start picstead
+```
+
+This only fills gaps. If a photo already has a description in Picstead, the one from the file is ignored, and the same applies to all other kinds of entries. Until you execute this, a new installation leaves the files as they are, so that it cannot replace them with less. Do the same after `picstead restore`.
+
 ## Finding people and contents
 
 Both are off until you switch them on yourself. Photos and results do not leave the Pi.
@@ -541,6 +570,7 @@ Do not let the folder lead to the originals in a second way, such as another sha
 | Sign | Next step |
 | --- | --- |
 | The run does not start | `systemctl status picstead-run mnt-photos.mount`. Usually the share cannot be reached. |
+| The log says that entries from another installation stay as they are | Execute `picstead read-entries`, see [Entries next to the photos](#entries-next-to-the-photos). |
 | Sorting says that the run may not write | See [If the run may not write](#if-the-run-may-not-write). The request stays and follows in the next run. |
 | The run reports an error | `journalctl -u picstead-run -n 50` |
 | Many photos are missing at once | Check whether the folder is connected completely. If they were really removed: `picstead run --accept-missing` |

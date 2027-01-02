@@ -60,6 +60,7 @@ from picstead.service import (
 from picstead.service.accounts import Session
 from picstead.service.admin import clean_name
 from picstead.service.backup import BackupWatch
+from picstead.service.entries import EntriesExport
 from picstead.service.log_copy import LogCopy
 from picstead.service.throttle import Throttle
 
@@ -503,6 +504,9 @@ def create_app(config: Config) -> FastAPI:
     backup = BackupWatch(config.backup) if config.backup else None
     log_copy = LogCopy(config.service_dir, config.log_copy_dir) if config.log_copy_dir else None
 
+    area_store = AreaStore(config)
+    entries = EntriesExport(config, area_store) if config.entries else None
+
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         accounts.open_accounts(config.service_dir).close()  # upgrade the schema once
@@ -511,17 +515,20 @@ def create_app(config: Config) -> FastAPI:
             face_examples.export(log, config.settings_dir)
         if log_copy:
             log_copy.start()
+        if entries:
+            entries.start()
         if backup:
             backup.start()
         yield
         if backup:
             backup.stop()
+        if entries:
+            entries.stop()
         if log_copy:
             log_copy.stop()
 
     app = FastAPI(title="Picstead", lifespan=lifespan, openapi_url=None)
     throttle = Throttle()
-    area_store = AreaStore(config)
     previews = PreviewStore(config.library_dir)
     reaching = threading.BoundedSemaphore(8)
 
