@@ -174,6 +174,14 @@ def tags(path: Path, timeout: float) -> list[tuple[str, str, str]]:
         return []
 
 
+def duration(path: Path, timeout: float) -> float | None:
+    """In seconds, or None if nobody can tell"""
+    try:
+        return _duration(_probe(path, timeout)["format"].get("duration"))
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+        return None
+
+
 def _frame_rate(value: Any) -> str | None:
     top, _, bottom = str(value).partition("/")
     try:

@@ -5,6 +5,7 @@ import type { Overview } from "./api";
 import { CAMERAS } from "./cameras-page";
 import { CLEANUP } from "./cleanup";
 import { DATE_CONFLICTS } from "./date-conflicts";
+import { IMPORT } from "./import-text";
 import { Album, Camera, Chart, Collections, Heart, Lock, Person, Photos, Pin, Search, Tasks, Video } from "./icons";
 import { isMap, mapAddress } from "./map-page";
 import { METERS } from "./meters-page";
@@ -24,7 +25,7 @@ export function sectionOf(page: string): Section {
   const criteria = criteriaOf(page);
   if (criteria) return criteria.album || criteria.person ? "collections" : "search";
   if ([COLLECTIONS, ALBUMS, PEOPLE, CAMERAS, METERS].includes(page) || isMap(page)) return "collections";
-  if ([TASKS, SORTING, DATE_CONFLICTS].includes(page) || page.split("?")[0] === CLEANUP || reviewOf(page)) return "tasks";
+  if ([TASKS, SORTING, IMPORT, DATE_CONFLICTS].includes(page) || page.split("?")[0] === CLEANUP || reviewOf(page)) return "tasks";
   if (page === ACCOUNT || page === ADMIN) return "account";
   return "photos";
 }

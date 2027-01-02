@@ -99,7 +99,9 @@ def versions(snapshot: sqlite3.Connection, areas: Sequence[str]) -> dict[str, An
 def trash(snapshot: sqlite3.Connection, areas: Sequence[str]) -> dict[str, Any]:
     marks = ", ".join("?" * len(areas))
     rows = snapshot.execute(
-        f"""SELECT dated.id, dated.taken_at, photo.path, count(*) OVER () AS total
+        f"""SELECT dated.id, dated.taken_at, photo.path, count(*) OVER () AS total,
+            (SELECT made_at FROM log.change WHERE change.photo = dated.id AND field = 'trash'
+                ORDER BY number DESC LIMIT 1) AS trashed_at
         FROM dated JOIN photo ON photo.id = dated.id
         WHERE dated.area IN ({marks})
             AND dated.id IN (SELECT photo FROM log.edit WHERE field = 'trash' AND value = 1)
@@ -108,7 +110,7 @@ def trash(snapshot: sqlite3.Connection, areas: Sequence[str]) -> dict[str, Any]:
     ).fetchall()
     return {
         "total": rows[0]["total"] if rows else 0,
-        "photos": [_describe(row) for row in rows],
+        "photos": [{**_describe(row), "trashedAt": row["trashed_at"]} for row in rows],
     }
 
 

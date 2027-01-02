@@ -25,6 +25,7 @@ const SOURCES: Record<string, string> = {
   gps: "GPS",
   filename: "Dateiname",
   container: "Videodatei",
+  export: "Google Fotos",
   folder: "Ordner",
   file: "Änderungsdatum der Datei",
 };

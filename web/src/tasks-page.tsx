@@ -4,6 +4,7 @@ import { TRASH } from "./cleanup";
 import { useEdits } from "./edits-hook";
 import { count, runSummary } from "./format";
 import { GapsList } from "./gaps";
+import { IMPORT } from "./import-text";
 import { AccountLink, PageHeader } from "./page-header";
 import { SORTING } from "./sorting-page";
 import { tasksIn } from "./tasks";
@@ -104,6 +105,17 @@ export function TasksPage({ overview, cleanup: { found, failed } }: Props) {
           </a>
         </p>
       </section>
+      {overview.imports && !found?.imports && (
+        <section>
+          <h2>Import</h2>
+          <p class="dim">Bilder aus Google Fotos oder iCloud übernehmen.</p>
+          <p>
+            <a class="button" href={IMPORT}>
+              Import ansehen
+            </a>
+          </p>
+        </section>
+      )}
       <section>
         <h2>Papierkorb</h2>
         <p>

@@ -9,6 +9,7 @@ const nothing = {
   trash: { total: 3, photos: [] },
   review: { screenshots: 0, blurry: 0 },
   dates: 0,
+  imports: 0,
 } as unknown as Cleanup;
 
 test("the trash alone is no task", () => {
@@ -22,6 +23,13 @@ test("duplicates and versions are one task with a few photos", () => {
   expect(tasks).toHaveLength(1);
   expect(tasks[0]?.detail).toBe("1 Bild mehrfach vorhanden, 2 Bilder in mehreren Fassungen");
   expect(tasks[0]?.photos).toEqual(["p0", "p1", "p2", "p3"]);
+});
+
+test("an export that somebody may confirm", () => {
+  expect(tasksIn({ ...nothing, imports: 1 })[0]).toMatchObject({
+    detail: "1 Export ist geprüft und enthält Neues",
+    address: "#import",
+  });
 });
 
 test("suggestions lead to their own pages", () => {

@@ -6,7 +6,7 @@ import sqlite3
 import threading
 import time
 from collections import Counter
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterator, Sequence
 from contextlib import asynccontextmanager, contextmanager
 from datetime import date, datetime
 from functools import partial
@@ -35,6 +35,7 @@ from picstead.service import (
     date_rules,
     duplicates,
     highlights,
+    import_requests,
     locations,
     mcp,
     mcp_tools,
@@ -52,6 +53,7 @@ from picstead.service import (
     tags,
     taken,
     timeline,
+    trash_requests,
     trips,
 )
 from picstead.service.accounts import Session
@@ -276,6 +278,20 @@ class DateRule(BaseModel):
         return self
 
 
+class TrashRequest(BaseModel):
+    """Confirms to delete what `digest` stands for. Nothing but a backup brings it back."""
+
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    area: str = Field(max_length=50)
+    digest: str = Field(max_length=64)
+
+
+class ImportRequest(TrashRequest):
+    """Confirms to copy what `digest` stands for from an export into its area."""
+
+    export: str = Field(max_length=255)
+
+
 class AreaChange(BaseModel):
     """Either another area for photos or the number of a change to undo"""
 
@@ -398,7 +414,9 @@ class DateChange(BaseModel):
     id: str = Field(pattern=r"^[0-9a-f]{32}$")
     photos: list[Annotated[str, Field(max_length=64)]] = Field([], max_length=MAX_PHOTOS)
     value: str | None = None
-    source: Literal["exif", "video", "filename", "container", "folder", "file"] | None = None
+    source: Literal["exif", "video", "filename", "container", "export", "folder", "file"] | None = (
+        None
+    )
     # Later by this many minutes, or earlier if negative. 150 years are more than enough.
     shift: int | None = Field(None, ge=-80_000_000, le=80_000_000)
     # The file decides again.
@@ -581,6 +599,11 @@ def create_app(config: Config) -> FastAPI:
         """The only areas a request may touch. Every query on photos must use this."""
         return [area.id for area in area_store.for_user(current.user)]
 
+    def importable(current: Session) -> list[str]:
+        """Areas of this person that the configuration allows imports into"""
+        allowed = config.imports.areas if config.imports else ()
+        return [area for area in area_ids(current) if area in allowed]
+
     def current_state(snapshot: sqlite3.Connection) -> str:
         """Changes with everything that adds or hides photos. The app then loads them anew."""
         run = snapshot.execute("SELECT max(id) FROM run").fetchone()[0]
@@ -651,6 +674,7 @@ def create_app(config: Config) -> FastAPI:
             "run": run,
             "faces": config.faces is not None,
             "meters": config.meters is not None,
+            "imports": bool(importable(current)),
             "backup": backup and backup.state(),
             "runLate": run is not None
             and time.time() - datetime.fromisoformat(run["finished_at"]).timestamp() > _RUN_LATE
@@ -1035,7 +1059,11 @@ def create_app(config: Config) -> FastAPI:
         return changes.edits(snapshot, area_ids(current)) if snapshot else {}
 
     @app.get("/api/cleanup")
-    def cleanup(current: SignedIn, snapshot: Library) -> dict[str, Any]:
+    def cleanup(
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> dict[str, Any]:
         if snapshot is None:
             raise HTTPException(404, "Nothing indexed yet")
         ids = area_ids(current)
@@ -1052,6 +1080,7 @@ def create_app(config: Config) -> FastAPI:
         return {
             "run": current_state(snapshot),
             **known_answers.get(("cleanup", *ids), full_state(snapshot), find),
+            "imports": import_requests.count(log, snapshot, importable(current)),
         }
 
     @app.get("/api/gaps")
@@ -1094,18 +1123,23 @@ def create_app(config: Config) -> FastAPI:
 
     asking = threading.Lock()
 
-    def sort_settings() -> FilePath:
+    def request_folder() -> FilePath:
+        """Where the run looks for what people confirmed"""
         if config.settings_dir is None:
-            raise HTTPException(403, "Sorting is not allowed")
+            raise HTTPException(403, "The run may not change files")
         return config.settings_dir
 
     @contextmanager
-    def sort_errors() -> Iterator[None]:
+    def request_errors() -> Iterator[None]:
         # One after the other, because the file for the run has all requests.
         with asking:
             try:
                 yield
-            except sort_requests.RequestError as error:
+            except (
+                sort_requests.RequestError,
+                trash_requests.RequestError,
+                import_requests.RequestError,
+            ) as error:
                 raise HTTPException(409, str(error)) from error
 
     def sort_area(current: Session, log: sqlite3.Connection, request: str) -> str:
@@ -1128,13 +1162,13 @@ def create_app(config: Config) -> FastAPI:
             raise HTTPException(403, "Sorting is not allowed")
         plan = sorting.plan(snapshot, area_ids(current), years=body.years)
         moves = sort_requests.movable(plan.moves, body.area)
-        with sort_errors():
+        with request_errors():
             if sort_requests.digest(moves) != body.digest:
                 raise sort_requests.RequestError("outdated")
             sort_requests.ask(
                 log,
                 snapshot,
-                sort_settings(),
+                request_folder(),
                 id=body.id,
                 user=current.user,
                 area=body.area,
@@ -1153,11 +1187,11 @@ def create_app(config: Config) -> FastAPI:
         area = sort_area(current, log, request)
         if snapshot is None or area not in config.sorting:
             raise HTTPException(403, "Sorting is not allowed")
-        with sort_errors():
+        with request_errors():
             sort_requests.undo(
                 log,
                 snapshot,
-                sort_settings(),
+                request_folder(),
                 id=body.id,
                 user=current.user,
                 area=area,
@@ -1174,8 +1208,8 @@ def create_app(config: Config) -> FastAPI:
         """Takes back a request that still waits for the run."""
         sort_area(current, log, request)
         if snapshot is not None:
-            with sort_errors():
-                sort_requests.withdraw(log, snapshot, sort_settings(), request)
+            with request_errors():
+                sort_requests.withdraw(log, snapshot, request_folder(), request)
 
     @app.get("/api/sorting/table")
     def sorting_table(current: SignedIn, snapshot: Library, years: bool = False) -> Response:
@@ -1206,6 +1240,130 @@ def create_app(config: Config) -> FastAPI:
 
     trashing = threading.Lock()
 
+    @app.get("/api/trash")
+    def trash(
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> dict[str, Any]:
+        """What may be deleted for good, by area. Areas that the configuration locks are missing."""
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        ids = area_ids(current)
+        return {
+            "days": run_status.TRASH_DAYS,
+            "open": {
+                area: trash_requests.summary(snapshot, area)
+                for area in config.trash.intersection(ids)
+            },
+            "requests": trash_requests.latest(log, snapshot, ids),
+        }
+
+    @app.post("/api/trash", status_code=204)
+    def empty_trash(
+        body: TrashRequest,
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> None:
+        """Leaves a request for the run. Nothing is deleted before that."""
+        if snapshot is None or body.area not in area_ids(current):
+            raise HTTPException(404, "Unknown area")
+        if body.area not in config.trash:
+            raise HTTPException(403, "Deleting is not allowed")
+        with trashing, request_errors():
+            trash_requests.ask(
+                log,
+                snapshot,
+                request_folder(),
+                id=body.id,
+                user=current.user,
+                area=body.area,
+                seen=body.digest,
+            )
+
+    @app.delete("/api/trash/{request}", status_code=204)
+    def keep_trash(
+        request: str,
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> None:
+        """Takes back a request that still waits for the run."""
+        if snapshot is None or trash_requests.area_of(log, request) not in area_ids(current):
+            raise HTTPException(404, "Unknown request")
+        with request_errors():
+            trash_requests.withdraw(log, snapshot, request_folder(), request)
+
+    @app.get("/api/imports")
+    def imports(
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> dict[str, Any]:
+        """Exports from a cloud. Only for areas where the configuration allows an import."""
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        areas = importable(current)
+        return {
+            "areas": areas,
+            "exports": import_requests.exports(snapshot, areas),
+            "requests": import_requests.latest(log, snapshot, area_ids(current)),
+        }
+
+    @app.post("/api/imports", status_code=204)
+    def start_import(
+        body: ImportRequest,
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> None:
+        """Leaves a request for the run. Nothing is copied before that."""
+        if snapshot is None or body.area not in area_ids(current):
+            raise HTTPException(404, "Unknown area")
+        if config.imports is None or body.area not in config.imports.areas:
+            raise HTTPException(403, "Importing is not allowed")
+        with request_errors():
+            import_requests.ask(
+                log,
+                snapshot,
+                request_folder(),
+                id=body.id,
+                user=current.user,
+                area=body.area,
+                export=body.export,
+                seen=body.digest,
+            )
+
+    @app.delete("/api/imports/{request}", status_code=204)
+    def stop_import(
+        request: str,
+        current: SignedIn,
+        snapshot: Library,
+        log: Annotated[sqlite3.Connection, Depends(change_log)],
+    ) -> None:
+        """Takes back a request. What the run has copied already stays."""
+        if snapshot is None or import_requests.area_of(log, request) not in area_ids(current):
+            raise HTTPException(404, "Unknown request")
+        with request_errors():
+            import_requests.withdraw(log, snapshot, request_folder(), request)
+
+    @contextmanager
+    def leaving_trash(
+        body: Change | Changes,
+        photos: Sequence[sqlite3.Row],
+        snapshot: sqlite3.Connection,
+        log: sqlite3.Connection,
+    ) -> Iterator[None]:
+        """A photo that somebody takes out must not be deleted by a request that still waits."""
+        if body.field != "trash" or body.value == 1 or config.settings_dir is None:
+            yield
+            return
+        with asking:
+            ids = {photo["id"] for photo in photos}
+            trash_requests.release(log, snapshot, config.settings_dir, ids)
+            yield
+
     @app.post("/api/changes", status_code=204)
     def change(
         body: Change,
@@ -1220,7 +1378,7 @@ def create_app(config: Config) -> FastAPI:
             raise HTTPException(404, "Unknown photo")
         to_trash = body.field == "trash" and body.value == 1
         # Two people could each choose another copy at the same moment.
-        with trashing:
+        with trashing, leaving_trash(body, [photo], snapshot, log):
             if to_trash and not body.last_copy and not duplicates.has_visible_copy(snapshot, photo):
                 raise HTTPException(409, "This is the last copy")
             changes.add(
@@ -1237,8 +1395,10 @@ def create_app(config: Config) -> FastAPI:
         """Somebody selected these photos, so even the last copy may go to the trash."""
         if body.value not in changes.ALLOWED[body.field]:
             raise HTTPException(422, "Value not allowed")
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
         photos = known_photos(snapshot, current, body.photos)
-        with trashing:
+        with trashing, leaving_trash(body, photos, snapshot, log):
             changes.add_all(
                 log,
                 id=body.id,

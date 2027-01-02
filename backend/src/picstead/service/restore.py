@@ -40,6 +40,7 @@ _TABLES = (
     "caption_change",
     "photo_caption",
     "sort_move",
+    "empty_file",
 )
 
 
@@ -136,6 +137,9 @@ def _renumber(log: sqlite3.Connection, snapshot: sqlite3.Connection) -> tuple[in
         log.execute("DELETE FROM near_state")
         log.execute("DELETE FROM ruled_date")
         log.execute("DELETE FROM ruled_state")
+        # If files came back from a backup, an old request must not delete them again.
+        log.execute("UPDATE empty_change SET withdrawn = 1")
+        log.execute("UPDATE import_change SET withdrawn = 1")
     return len(entries) - len(lost) + len(found), len(lost) - len(found)
 
 

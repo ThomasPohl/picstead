@@ -17,6 +17,8 @@ _IMAGE_TYPES = {
     ".jpg": "image/jpeg",
     ".jpeg": "image/jpeg",
     ".png": "image/png",
+    ".gif": "image/gif",
+    ".webp": "image/webp",
 }
 # Without FFmpeg only the name tells what browsers may play. MOV is the same container as MP4,
 # and more browsers accept this type.

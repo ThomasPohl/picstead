@@ -1,6 +1,7 @@
 """Moves photos into the folders that somebody confirmed in the web app.
 
-This is the only code that changes anything where the originals are. Its rules:
+Only this code, emptying.py and importing.py change anything where the originals are. The rules
+here:
 
 - Only areas in [sorting] of the configuration. The web app cannot change that.
 - Files are renamed within their area, never copied, overwritten or deleted.
@@ -34,23 +35,24 @@ from picstead.run_status import SORT_REQUESTS
 log = logging.getLogger(__name__)
 
 # Shown in the app, see web/src/sorting.ts
-Problem = Literal["taken", "gone", "changed", "invalid", "withdrawn", "other"]
-Blocked = Literal["read-only", "unreachable", "locked"]
+Problem = Literal["taken", "gone", "changed", "invalid", "withdrawn", "early", "other"]
+Blocked = Literal["read-only", "unreachable", "locked", "full"]
 
 # Without the right to write, the first file already fails. Later ones are open in a program.
 _DENIED = {errno.EACCES, errno.EPERM, errno.EBUSY}
+_FULL = {errno.ENOSPC, errno.EDQUOT}
 _BAD_NAME = {errno.EINVAL, errno.ENAMETOOLONG, errno.ENOTDIR, errno.EILSEQ}
 
 
-class _NotNowError(Exception):
-    """Nothing in this area can be moved at the moment. The next run tries again."""
+class NotNowError(Exception):
+    """Nothing in this area can be changed at the moment. The next run tries again."""
 
     def __init__(self, reason: Blocked) -> None:
         super().__init__(reason)
         self.reason = reason
 
 
-class _RefusedError(Exception):
+class RefusedError(Exception):
     """These files stay where they are."""
 
     def __init__(self, problem: Problem) -> None:
@@ -159,11 +161,11 @@ def _move(
         try:
             _move_group(connection, root, area, group, wanted, first=not moved)
             moved += len(group)
-        except _RefusedError as error:
+        except RefusedError as error:
             problem = error.problem
             failed += len(group)
             log.warning("%s stays where it is (%s)", root / group[0]["path"], problem)
-        except _NotNowError as error:
+        except NotNowError as error:
             log.error("Cannot move photos in %s (%s)", root, error.reason)
             return error.reason
         connection.executemany(
@@ -189,8 +191,8 @@ def _move_group(
 ) -> None:
     pairs = []
     for row in group:
-        if not (_is_safe(row["path"]) and _is_safe(row["new_path"])):
-            raise _RefusedError("invalid")
+        if not (is_safe(row["path"]) and is_safe(row["new_path"])):
+            raise RefusedError("invalid")
         pairs.append((root / row["path"], root / row["new_path"]))
     moved: list[tuple[Path, Path]] = []
     try:
@@ -202,24 +204,24 @@ def _move_group(
             else:
                 ready.append((row, old, new))
         if ready and not wanted:
-            raise _RefusedError("withdrawn")
+            raise RefusedError("withdrawn")
         for row, old, _ in ready:
-            _check_source(connection, area, row, old)
+            check_source(connection, area, row, old)
         for row, old, new in ready:
-            _make_folders(connection, root, area, PurePosixPath(row["new_path"]).parent)
+            make_folders(connection, root, area, PurePosixPath(row["new_path"]).parent)
             rename(old, new)
             moved.append((old, new))
-    except (OSError, _RefusedError) as error:
+    except (OSError, RefusedError) as error:
         try:
             for old, new in reversed(moved):
                 rename(new, old)
         except OSError as worse:
             # The next run finds out where the files are.
-            raise _NotNowError("unreachable") from worse
+            raise NotNowError("unreachable") from worse
         for row in group:
-            _remove_made_folders(connection, root, area, PurePosixPath(row["new_path"]).parent)
+            remove_made_folders(connection, root, area, PurePosixPath(row["new_path"]).parent)
         if isinstance(error, OSError):
-            raise _judge(error, root, first) from error
+            raise judge(error, root, first=first) from error
         raise
     with transaction(connection):
         # File and claims refer to each other.
@@ -238,25 +240,27 @@ def _move_group(
                     (row["new_path"], area, row["path"]),
                 )
     for row in group:
-        _remove_made_folders(connection, root, area, PurePosixPath(row["path"]).parent)
+        remove_made_folders(connection, root, area, PurePosixPath(row["path"]).parent)
 
 
-def _judge(error: OSError, root: Path, first: bool) -> _RefusedError | _NotNowError:
+def judge(error: OSError, root: Path, *, first: bool) -> RefusedError | NotNowError:
     """Whether only these files stay, or everything has to wait"""
     if isinstance(error, FileExistsError):
-        return _RefusedError("taken")
+        return RefusedError("taken")
+    if error.errno in _FULL:
+        return NotNowError("full")
     if error.errno == errno.EROFS or (error.errno in _DENIED and first):
-        return _NotNowError("read-only")
+        return NotNowError("read-only")
     if error.errno in _DENIED:
-        return _RefusedError("other")
+        return RefusedError("other")
     if error.errno in _BAD_NAME:
-        return _RefusedError("invalid")
+        return RefusedError("invalid")
     if isinstance(error, FileNotFoundError) and root.is_dir():
-        return _RefusedError("gone")
-    return _NotNowError("unreachable")
+        return RefusedError("gone")
+    return NotNowError("unreachable")
 
 
-def _is_safe(path: str) -> bool:
+def is_safe(path: str) -> bool:
     """Whether a path stays in its area, on every system"""
     parts = path.split("/")
     return (
@@ -285,7 +289,7 @@ def _is_moved(
     return known is not None and known["size"] == size
 
 
-def _check_source(connection: sqlite3.Connection, area: str, row: sqlite3.Row, old: Path) -> None:
+def check_source(connection: sqlite3.Connection, area: str, row: sqlite3.Row, old: Path) -> None:
     """Only files that are still the ones that somebody saw in the app"""
     known = connection.execute(
         "SELECT size, mtime_ns FROM file WHERE area = ? AND path = ? AND sha256 = ?",
@@ -293,9 +297,9 @@ def _check_source(connection: sqlite3.Connection, area: str, row: sqlite3.Row, o
     ).fetchone()
     found = old.lstat()
     if known is None or (known["size"], known["mtime_ns"]) != (found.st_size, found.st_mtime_ns):
-        raise _RefusedError("changed")
+        raise RefusedError("changed")
     if any(path.is_symlink() for path in _down_to(old, row["path"])):
-        raise _RefusedError("invalid")
+        raise RefusedError("invalid")
 
 
 def _down_to(file: Path, path: str) -> Iterator[Path]:
@@ -304,13 +308,13 @@ def _down_to(file: Path, path: str) -> Iterator[Path]:
     yield from file.parents[: path.count("/")]
 
 
-def _make_folders(
+def make_folders(
     connection: sqlite3.Connection, root: Path, area: str, folder: PurePosixPath
 ) -> None:
     for part in [*reversed(folder.parents), folder]:
         path = root / part
         if path.is_symlink():
-            raise _RefusedError("invalid")  # It could lead out of the area.
+            raise RefusedError("invalid")  # It could lead out of the area.
         if path.is_dir():
             continue
         path.mkdir()  # FileExistsError if there is a file with this name
@@ -319,7 +323,7 @@ def _make_folders(
         )
 
 
-def _remove_made_folders(
+def remove_made_folders(
     connection: sqlite3.Connection, root: Path, area: str, folder: PurePosixPath
 ) -> None:
     """Folders that were only made for sorting and are empty again, after an undo"""

@@ -51,7 +51,10 @@ def match(
     for path in sorted(free_files):
         if candidates := by_content.get(free_files[path]):
             name = PurePosixPath(path).name
-            best = min(candidates, key=lambda item: PurePosixPath(item.path).name != name)
+            # Photos that were there until now are more likely than those long gone.
+            best = min(
+                candidates, key=lambda item: (item.missing, PurePosixPath(item.path).name != name)
+            )
             candidates.remove(best)
             del free_photos[best.id], free_files[path]
             result.moved.append((best, path))

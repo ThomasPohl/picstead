@@ -8,6 +8,8 @@
   --accent: light-dark(#00616b, #74d5de);
   --on-accent: light-dark(#fff, #00282d);
   --warning: light-dark(#8a4b00, #ffc168);
+  --danger: light-dark(#a8201a, #ffb4ab);
+  --on-danger: light-dark(#fff, #3b0705);
   --tint: light-dark(#d5eef0, #0d3a40);
   /* Space that the navigation takes, see .sections */
   --below: 0px;
@@ -1018,6 +1020,16 @@ main.map > header {
   white-space: nowrap;
 }
 
+.selection .collected {
+  min-height: 44px;
+  padding: 0 12px;
+  margin-left: -10px;
+}
+
+dialog .tiles + .choices {
+  margin-top: 12px;
+}
+
 .selection .round {
   font-size: 22px;
 }
@@ -1030,12 +1042,12 @@ main.map > header {
 }
 
 body:has(.selection) .toast {
-  bottom: calc(84px + env(safe-area-inset-bottom));
+  bottom: calc(max(12px, env(safe-area-inset-bottom), var(--below) + 12px) + 72px);
 }
 
 /* With one more button, the bar needs a second row on phones. */
 @media (max-width: 540px) {
-  .selection > p > span {
+  .collected > span {
     position: absolute;
     overflow: hidden;
     width: 1px;
@@ -1044,7 +1056,7 @@ body:has(.selection) .toast {
   }
 
   body:has(.selection > button:not(.round)) .toast {
-    bottom: calc(136px + env(safe-area-inset-bottom));
+    bottom: calc(max(12px, env(safe-area-inset-bottom), var(--below) + 12px) + 124px);
   }
 }
 
@@ -1720,17 +1732,6 @@ a.account {
   --below: calc(57px + env(safe-area-inset-bottom));
 }
 
-@media (max-width: 899px) {
-  /* The tools for the selection take the place of the tabs. */
-  :root:has(.selection) {
-    --below: 0px;
-  }
-
-  :root:has(.selection) .sections {
-    display: none;
-  }
-}
-
 @media (min-width: 900px) {
   :root:has(.sections) {
     --below: 0px;
@@ -1998,6 +1999,10 @@ a.account {
   overflow-wrap: anywhere;
 }
 
+.task ul + p {
+  margin-top: 1rem;
+}
+
 .task .covers {
   grid-template-columns: repeat(4, minmax(0, 88px));
   margin-bottom: 12px;
@@ -2015,6 +2020,11 @@ a.primary {
   width: 100%;
   background: var(--accent);
   color: var(--on-accent);
+}
+
+.danger {
+  background: var(--danger);
+  color: var(--on-danger);
 }
 
 .dates {

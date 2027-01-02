@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
-import { type Cleanup, type Copy, type EditField, api } from "./api";
+import { type Cleanup, type Copy, type EditField, type Overview, api } from "./api";
 import { Compare } from "./compare";
-import { count, fileSize, number, takenAt } from "./format";
+import { count, day, fileSize, number, takenAt } from "./format";
 import { type Edits } from "./edits";
 import { useEdits } from "./edits-hook";
 import { PACK_SIZE, unpack } from "./library";
 import { REVIEWS, reviewAddress } from "./review-page";
 import { PageHeader } from "./page-header";
+import { EmptyTrash } from "./trash";
 
 export const CLEANUP = "#aufraeumen";
 /** The same page, at its last part */
@@ -16,6 +17,7 @@ export const TRASH = `${CLEANUP}?papierkorb`;
 type Version = Cleanup["versions"]["groups"][number][number];
 
 interface Props {
+  areas: Overview["areas"];
   /** Changes with every new index and every change of the trash */
   state: string | undefined;
   /** Whether to start at the trash */
@@ -25,7 +27,7 @@ interface Props {
 }
 
 /** Duplicates, other versions, suggestions and the trash. */
-export function CleanupPage({ state, atTrash, onChanged, onError }: Props) {
+export function CleanupPage({ areas, state, atTrash, onChanged, onError }: Props) {
   const edits = useEdits();
   const [data, setData] = useState<Cleanup | null>(null);
   /** The chosen copy by group, if it is not the suggested one */
@@ -103,8 +105,8 @@ export function CleanupPage({ state, atTrash, onChanged, onError }: Props) {
     <main class="cleanup" aria-busy={busy || !data}>
       <PageHeader title="Aufräumen" back={["#aufgaben", "Aufgaben"]} />
       <p class="dim">
-        Der Papierkorb blendet Bilder nur aus. Die Dateien bleiben auf dem Datenspeicher, wo sie
-        sind.
+        Der Papierkorb blendet Bilder nur aus. Die Dateien bleiben auf dem Datenspeicher, bis jemand
+        sie dort endgültig löscht.
       </p>
       {notice && (
         <p role="status" class="message">
@@ -190,6 +192,7 @@ export function CleanupPage({ state, atTrash, onChanged, onError }: Props) {
           zu sehen.
         </p>
       )}
+      <EmptyTrash areas={areas} state={data ? state : undefined} total={data?.trash.total ?? 0} />
       <ul>
         {data?.trash.photos.map((copy) => (
           <li key={copy.id}>
@@ -197,7 +200,7 @@ export function CleanupPage({ state, atTrash, onChanged, onError }: Props) {
             <span>
               {takenAt(copy.takenAt)}
               <small class="dim">
-                <CopyName copy={copy} />
+                <CopyName copy={copy} detail={`Im Papierkorb seit ${day(copy.trashedAt)}`} />
               </small>
             </span>
             <button type="button" disabled={busy} onClick={() => void save([[copy.id, "trash", 0]], "", [])}>

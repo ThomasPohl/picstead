@@ -31,7 +31,7 @@ PARTS = ((0, 11), (11, 11), (22, 11), (33, 11), (44, 10), (54, 10))
 # Many photos with the same bits are mostly dark or empty ones.
 _MOST_ALIKE = 2000
 _MAX_SHAPE = 0.015  # relative difference of width / height
-_EDGE = 80  # the tile is compared in this size
+EDGE = 80  # the tile is compared in this size
 _BLOCKS = 10
 # Tried with about 120 free sample photos. Average difference in the block that differs most,
 # of 255: copies with 800 pixels and strong compression nearly always have less than 2.5,
@@ -165,7 +165,7 @@ def same_picture(first: bytes, second: bytes) -> bool:
 
 def shrink(tile: bytes) -> Image.Image:
     with Image.open(io.BytesIO(tile)) as image:
-        return image.convert("L").resize((_EDGE, _EDGE), Image.Resampling.BOX)
+        return image.convert("L").resize((EDGE, EDGE), Image.Resampling.BOX)
 
 
 def same_shrunk(first: Image.Image, second: Image.Image) -> bool:

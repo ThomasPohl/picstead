@@ -8,6 +8,7 @@ import { ApiError, api, type Device, type Overview } from "./api";
 import { themeOf } from "./collage";
 import { CollagePage, HiddenThemes } from "./collage-page";
 import { CLEANUP, CleanupPage, TRASH } from "./cleanup";
+import { CollectingProvider } from "./collecting-hook";
 import { CollectionsPage } from "./collections-page";
 import { backupSummary, copySummary, dateTime, deviceName, errorText, mediaSummary, runSummary, warnings } from "./format";
 import { DATE_CONFLICTS } from "./date-conflicts";
@@ -18,6 +19,8 @@ import { useLibrary } from "./library-hook";
 import { MapPage, isMap } from "./map-page";
 import { Memories, useMemories } from "./memories";
 import { METERS, MetersPage } from "./meters-page";
+import { ImportPage } from "./import-page";
+import { IMPORT } from "./import-text";
 import { SORTING, SortingPage } from "./sorting-page";
 import { COLLECTIONS, Navigation, TASKS } from "./navigation";
 import { Notices } from "./notify";
@@ -203,6 +206,7 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
       <AreasContext.Provider value={overview.areas}>
       <Navigation page={page || "#"} overview={overview} waiting={cleanup.found ? tasksIn(cleanup.found).length : 0} />
       <Notices>
+      <CollectingProvider run={run} onChanged={() => void onRefresh()}>
       {page === ACCOUNT ? (
         <Account overview={overview} onError={onError} />
       ) : page === ADMIN && overview.admin ? (
@@ -212,11 +216,13 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
       ) : page === TASKS ? (
         <TasksPage overview={overview} cleanup={cleanup} />
       ) : page === CLEANUP || page === TRASH ? (
-        <CleanupPage state={run} atTrash={page === TRASH} onChanged={onRefresh} onError={onError} />
+        <CleanupPage areas={overview.areas} state={run} atTrash={page === TRASH} onChanged={onRefresh} onError={onError} />
       ) : page === DATE_CONFLICTS ? (
         <DateConflictsPage areas={overview.areas} state={run} onChanged={onRefresh} onError={onError} />
       ) : page === SORTING ? (
         <SortingPage areas={overview.areas} state={run} onError={onError} />
+      ) : page === IMPORT ? (
+        <ImportPage areas={overview.areas} state={run} onError={onError} />
       ) : page === ALBUMS ? (
         <AlbumsPage overview={overview} onError={onError} />
       ) : page === CAMERAS ? (
@@ -261,6 +267,7 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
           onError={onError}
         />
       )}
+      </CollectingProvider>
       </Notices>
       </AreasContext.Provider>
     </EditsContext.Provider>

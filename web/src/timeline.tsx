@@ -2,6 +2,8 @@ import { type RefObject, createPortal } from "preact/compat";
 import { useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from "preact/hooks";
 import type { Album, Overview, Photo } from "./api";
 import { useBackToClose } from "./back-hook";
+import type { Collected } from "./collecting";
+import { useCollecting } from "./collecting-hook";
 import { useEdits } from "./edits-hook";
 import { monthName, photoName, playTime } from "./format";
 import {
@@ -20,7 +22,6 @@ import { type Library, PACK_SIZE, type PackKey } from "./library";
 import { Heart, Stack } from "./icons";
 import { Scrubber } from "./scrubber";
 import type { StackTools } from "./stack-page";
-import { SelectionBar } from "./selection";
 import { Viewer } from "./viewer";
 
 const COLUMNS = { narrow: [2, 3, 5, 8], wide: [4, 6, 9, 12] };
@@ -132,19 +133,9 @@ export function Timeline({ months, library, position, onProblem, stack, album, t
   const screen = window.innerHeight;
   const drawn = width ? visibleRanges(layout, top - screen / 2, top + screen * 1.5) : [];
   const [open, setOpen] = useOpenPhoto(library);
-  /** By number of the photo, or null while nothing is being selected */
-  const [selected, setSelected] = useState<Map<string, Photo> | null>(null);
-  function toggle(photos: Photo[]) {
-    setSelected((old) => {
-      const next = new Map(old);
-      const all = photos.every(([id]) => next.has(id));
-      for (const photo of photos) {
-        if (all) next.delete(photo[0]);
-        else next.set(photo[0], photo);
-      }
-      return next;
-    });
-  }
+  const collecting = useCollecting({ album, tag, person });
+  // The page of a stack has other uses for its photos.
+  const selected = stack ? null : collecting.collected;
   const close = () => {
     if (!open) return;
     const target = scrollTo(layout, open, top, screen);
@@ -190,7 +181,7 @@ export function Timeline({ months, library, position, onProblem, stack, album, t
             type="button"
             class="select"
             aria-pressed={selected !== null}
-            onClick={() => setSelected(selected ? null : new Map())}
+            onClick={selected ? collecting.stop : collecting.start}
           >
             {selected ? "Fertig" : "Auswählen"}
           </button>
@@ -205,7 +196,7 @@ export function Timeline({ months, library, position, onProblem, stack, album, t
             library={library}
             onOpen={setOpen}
             selected={selected}
-            onToggle={toggle}
+            onToggle={collecting.toggle}
           />
         ))}
       </div>
@@ -217,18 +208,6 @@ export function Timeline({ months, library, position, onProblem, stack, album, t
           onJump={(y) => window.scrollTo(0, y + start)}
         />
       )}
-      {selected &&
-        createPortal(
-          <SelectionBar
-            photos={[...selected.values()]}
-            album={album}
-            tag={tag}
-            person={person}
-            onDone={() => setSelected(null)}
-            onChanged={onProblem}
-          />,
-          document.body,
-        )}
       {open &&
         createPortal(
           <Viewer
@@ -263,7 +242,7 @@ interface MonthProps {
   layout: Layout;
   library: Library;
   onOpen: (position: Position) => void;
-  selected: Map<string, Photo> | null;
+  selected: Collected | null;
   onToggle: (photos: Photo[]) => void;
 }
 

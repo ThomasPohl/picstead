@@ -175,7 +175,10 @@ def _target(
         return ("/".join(new), "year") if years and new != parts else "event"
     if own:
         return own.folder, "album"
-    if album_of(row["area"], row["path"]) and not any(map(_INBOX.fullmatch, parts)):
+    # An import keeps the albums of the cloud: Import/<export>/<album>
+    folders = parts[2:] if parts[:1] == ("Import",) else parts
+    named = album_of(row["area"], "/".join((*folders, "photo")))
+    if named and not any(map(_INBOX.fullmatch, folders)):
         return "named"
     taken_at = row["taken_at"]
     if taken_at == UNDATED:

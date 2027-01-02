@@ -433,6 +433,39 @@ MIGRATIONS = (
     ) WITHOUT ROWID;
     CREATE TABLE ruled_state (state TEXT NOT NULL)
     """,
+    """
+    -- Requests to empty the trash, see trash_requests.py
+    CREATE TABLE empty_change (
+        number INTEGER PRIMARY KEY AUTOINCREMENT,
+        id TEXT NOT NULL UNIQUE,
+        made_at TEXT NOT NULL,
+        user TEXT NOT NULL,
+        area TEXT NOT NULL,
+        withdrawn INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE empty_file (
+        request TEXT NOT NULL,
+        number INTEGER NOT NULL,
+        photo TEXT NOT NULL,
+        path TEXT NOT NULL,
+        sha256 TEXT NOT NULL,
+        trashed_at TEXT NOT NULL,
+        PRIMARY KEY (request, number)
+    ) WITHOUT ROWID
+    """,
+    """
+    -- Confirmed imports, see import_requests.py
+    CREATE TABLE import_change (
+        number INTEGER PRIMARY KEY AUTOINCREMENT,
+        id TEXT NOT NULL UNIQUE,
+        made_at TEXT NOT NULL,
+        user TEXT NOT NULL,
+        area TEXT NOT NULL,
+        export TEXT NOT NULL,
+        digest TEXT NOT NULL,
+        withdrawn INTEGER NOT NULL DEFAULT 0
+    )
+    """,
 )
 
 
@@ -610,6 +643,8 @@ LOGS = (
     "caption_change",
     "sort_change",
     "date_rule_change",
+    "empty_change",
+    "import_change",
 )
 
 

@@ -6,7 +6,7 @@ Answers what an import would bring. Only reads: neither the folder nor the libra
 import logging
 import sqlite3
 from collections import Counter, defaultdict
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from functools import lru_cache
 from itertools import combinations
@@ -55,17 +55,17 @@ class Checked:
 
 
 @dataclass(frozen=True)
-class _Picture:
+class Picture:
     """A photo of the library, or one of the folder that is new"""
 
     name: str
     look: int
     facts: dict[str, Any]
     # Photos of the library are in the preview store instead.
-    shrunk: bytes | None = None
+    shrunk: Callable[[], bytes] | None = None
 
 
-class _Pictures:
+class Pictures:
     """Finds pictures that look the same."""
 
     def __init__(self, previews: PreviewStore) -> None:
@@ -73,14 +73,14 @@ class _Pictures:
             sum(((1 << size) - 1) << start for start, size in parts)
             for parts in combinations(PARTS, 2)
         ]
-        self._alike: dict[tuple[int, int], list[_Picture]] = defaultdict(list)
+        self._alike: dict[tuple[int, int], list[Picture]] = defaultdict(list)
         self._tile = lru_cache(maxsize=1000)(previews.tile)
 
-    def add(self, picture: _Picture) -> None:
+    def add(self, picture: Picture) -> None:
         for mask in self._masks:
             self._alike[mask, picture.look & mask].append(picture)
 
-    def find(self, look: int, facts: dict[str, Any], shrunk: Image.Image) -> _Picture | None:
+    def find(self, look: int, facts: dict[str, Any], shrunk: Image.Image) -> Picture | None:
         """The best version, if there are several"""
         seen: set[str] = set()
         found = []
@@ -99,11 +99,11 @@ class _Pictures:
                     and same_shrunk(shrunk, picture)
                 ):
                     found.append(other)
-        return max(found, key=lambda one: _pixels(one.facts), default=None)
+        return max(found, key=lambda one: pixels(one.facts), default=None)
 
-    def _open(self, picture: _Picture, size: tuple[int, int]) -> Image.Image | None:
+    def _open(self, picture: Picture, size: tuple[int, int]) -> Image.Image | None:
         if picture.shrunk is not None:
-            return Image.frombytes("L", size, picture.shrunk)
+            return Image.frombytes("L", size, picture.shrunk())
         tile = self._tile(picture.facts["sha256"])
         return shrink(tile) if tile else None
 
@@ -124,7 +124,7 @@ def compare(config: Config, folder: Path) -> Iterator[Checked]:
             raise PreviewError("Nothing to compare with yet. First start: picstead run")
         areas = {area.id for area in config.areas}
         known = _contents(snapshot, areas)
-        pictures = _library(snapshot, areas, previews)
+        pictures = library_pictures(snapshot, areas, previews)
     return _compare(folder, known, pictures, config.image_timeout_seconds)
 
 
@@ -135,8 +135,10 @@ def _contents(snapshot: sqlite3.Connection, areas: set[str]) -> dict[str, str]:
     return {row["sha256"]: f"{row['area']}/{row['path']}" for row in rows if row["area"] in areas}
 
 
-def _library(snapshot: sqlite3.Connection, areas: set[str], previews: PreviewStore) -> _Pictures:
-    pictures = _Pictures(previews)
+def library_pictures(
+    snapshot: sqlite3.Connection, areas: set[str], previews: PreviewStore
+) -> Pictures:
+    pictures = Pictures(previews)
     rows = snapshot.execute(
         """SELECT area, path, file.sha256, look, width, height,
             CASE taken_source WHEN 'exif' THEN taken_at END AS taken_at
@@ -149,12 +151,12 @@ def _library(snapshot: sqlite3.Connection, areas: set[str], previews: PreviewSto
         if row["area"] in areas and row["sha256"] not in seen:
             seen.add(row["sha256"])
             facts = {key: row[key] for key in ("sha256", "width", "height", "taken_at")}
-            pictures.add(_Picture(f"{row['area']}/{row['path']}", int(row["look"], 16), facts))
+            pictures.add(Picture(f"{row['area']}/{row['path']}", int(row["look"], 16), facts))
     return pictures
 
 
 def _compare(
-    folder: Path, known: dict[str, str], pictures: _Pictures, timeout: float
+    folder: Path, known: dict[str, str], pictures: Pictures, timeout: float
 ) -> Iterator[Checked]:
     try:
         files = list_area(folder).found
@@ -196,18 +198,18 @@ def _compare(
             bits = int(look(facts.images.tile), 16)
             shrunk = shrink(facts.images.tile)
             same = pictures.find(bits, shape, shrunk)
-            if same is None or _pixels(shape) > _pixels(same.facts):
-                pictures.add(_Picture(name, bits, shape, shrunk.tobytes()))
+            if same is None or pixels(shape) > pixels(same.facts):
+                pictures.add(Picture(name, bits, shape, shrunk.tobytes))
             if same is None:
                 yield Checked(name, file.size, "new")
             elif same.shrunk is not None:
                 yield Checked(name, file.size, "repeated", same.name)
             else:
-                better = _pixels(shape) > _pixels(same.facts)
+                better = pixels(shape) > pixels(same.facts)
                 yield Checked(name, file.size, "better" if better else "version", same.name)
 
 
-def _pixels(facts: dict[str, Any]) -> int:
+def pixels(facts: dict[str, Any]) -> int:
     return int(facts["width"] * facts["height"])
 
 

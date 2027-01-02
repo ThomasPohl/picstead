@@ -192,6 +192,7 @@ Alben entstehen aus Ordnern, siehe `picstead/albums.py`. Aus `20270802_Urlaub_Ha
 - Die Kennung entsteht aus Bereich und Ordner. Wird ein Ordner umbenannt, ist es ein neues Album.
 - Die App öffnet ein Album als Suche mit `album=`. Titelbild ist ein Favorit, sonst das erste Bild.
 - **Eigene Alben** stehen in `changes.db`: `album_change` ist das Protokoll, `own_album` und `own_album_photo` folgen daraus. Ein eigenes Album gehört zu dem Bereich seiner Bilder. Alle, die den Bereich sehen, können es ändern. Dateien bleiben, wo sie sind.
+- **Die Auswahl bleibt beim Wechsel der Seite** (`collecting-hook.tsx`), damit sich Bilder aus mehreren Ansichten sammeln lassen. Erst eine Aktion, „Fertig“ oder ein Neuladen beendet sie. Was nur zu einer Seite passt, etwa „Aus Album“, gibt es nur, wenn alle Bilder dort ausgewählt wurden.
 - `/api/changes/many` ändert bis zu 500 ausgewählte Bilder auf einmal, entweder alle oder keines. Weil jemand die Bilder ausgewählt hat, darf dabei auch die letzte Kopie in den Papierkorb. Bei einem Stapel in der Zeitachse schickt die App für Album und Papierkorb alle seine Bilder.
 
 ## Reisen
@@ -326,10 +327,22 @@ Nennen Kamera, Dateiname oder Ordner sehr verschiedene Tage, wartet das Bild unt
 
 `/api/cleanup` nennt Bilder, die im selben Bereich mehrfach mit genau demselben Inhalt liegen. Vorgeschlagen wird, einen Favoriten zu behalten, sonst die Kopie in einem Ereignisordner, danach die in einem Jahres- oder Monatsordner.
 
-- **Der Papierkorb ist nur eine Markierung.** Der Dienst blendet markierte Bilder überall aus. Die Datei bleibt an ihrem Ort, bis es ein Backup und das Verschieben durch den nächtlichen Lauf gibt.
+- **Der Papierkorb ist nur eine Markierung.** Der Dienst blendet markierte Bilder überall aus. Die Datei bleibt an ihrem Ort, bis jemand das endgültige Löschen bestätigt.
 - **Die letzte Kopie bleibt sichtbar.** Der Dienst lehnt es ab, sie in den Papierkorb zu legen. Eine andere Fassung desselben Bilds zählt dabei als Kopie. Beim Aussortieren und bei ausgewählten Bildern geht das trotzdem, weil dort jemand das Bild selbst bestimmt.
 - **Abfragen nach Bildern nutzen die Sicht `visible`**, nicht die Tabelle `timeline`. Nur so bleibt der Papierkorb ausgeblendet.
 - Der Stand, den die App vergleicht, besteht aus der Nummer des Laufs und der letzten Änderung an Papierkorb, Stapeln oder Daten. Ändert er sich, lädt die App neu.
+
+### Endgültig löschen
+
+Der Dienst kann nicht löschen. Er schreibt den bestätigten Auftrag nach `settings/trash.json` (`service/trash_requests.py`), und der nächste Lauf führt ihn aus, bevor er die Ordner liest (`nightly/emptying.py`). Der Lauf vertraut dem Auftrag nicht, sondern prüft alles selbst:
+
+1. **Erlaubnis:** Nur Bereiche unter `[trash]` in der Konfiguration. Die App kann das nicht ändern.
+2. **Frist:** 30 Tage seit dem letzten Mal, dass das Bild in den Papierkorb kam.
+3. **Dieselbe Datei:** Nummer, Ort, Größe, Zeit und der vollständige Inhalt müssen stimmen. Nummern sind zufällig, deshalb passt nach dem Verlust des Index kein alter Auftrag mehr.
+4. **Noch gewollt:** Direkt vor jedem Bild sieht der Lauf nach, ob es noch im Auftrag steht. Zurückholen nimmt es erst aus dem Auftrag und dann aus dem Papierkorb. Gelingt das Erste nicht, scheitert beides sichtbar.
+5. **Protokoll:** Jede Datei steht in `trash_file`, bevor sie verschwindet. Nach einem Abbruch sieht der nächste Lauf, was schon gelöscht ist.
+
+Bei einem Live Photo werden zuerst beide Dateien geprüft, dann verschwindet das Video und zuletzt das Bild. Bilder, die in der App zu einem anderen Bereich gehören als ihre Datei, bleiben. Die Nummer eines gelöschten Bilds bleibt bekannt. Deshalb liegt es wieder im Papierkorb, falls die Datei zurückkommt, und wird nicht von selbst noch einmal gelöscht.
 
 ## Andere Fassungen
 
@@ -340,6 +353,18 @@ Nennen Kamera, Dateiname oder Ordner sehr verschiedene Tage, wartet das Bild unt
 - **Ergebnisse bleiben gespeichert** (`comparison`), damit der Lauf nur neue Bilder vergleicht, höchstens 10 Minuten pro Nacht.
 - **Vergleichen** zeigt zwei Fassungen nebeneinander (`compare.tsx`). Zoomen und Verschieben gelten für beide. Das geht auch mit zwei ausgewählten Bildern.
 - Die App schlägt vor, die Fassung mit den meisten Bildpunkten zu behalten. `distinct` hält fest, dass jemand auch die anderen behalten will.
+
+## Import aus einer Cloud
+
+Unter `[import]` in der Konfiguration steht, in welche Bereiche der Lauf kopieren darf. Der Dienst sieht nur Zahlen.
+
+1. **Prüfen** (`nightly/import_check.py`): Nach dem Einlesen sieht der Lauf jede neue Datei des Exports einmal an und merkt sich Prüfsumme und Merkmale in `import.db`. Daraus entsteht das Ergebnis in `import_file`, neu berechnet, sobald sich Export oder Bestand ändern. Erst wenn alle Dateien gelesen sind, steht fest, welche Fassung die beste ist.
+2. **Verglichen** wird mit dem Bereich selbst und mit Bereichen, die alle seine Mitglieder ohnehin sehen. Sonst verriete das Ergebnis etwas über fremde private Bilder. Gelöschte Bilder erkennt der Lauf an der Prüfsumme, kleinere Fassungen davon an Aufnahmezeit und Merkmal (`deleted_look`). Ein Vorschaubild bleibt dafür nicht liegen.
+3. **Auftrag** (`service/import_requests.py`): Die Bestätigung gilt für genau ein Ergebnis, festgehalten in einer Prüfsumme. Was im Papierkorb liegt, weiß nur der Dienst und schreibt es dazu.
+4. **Kopieren** (`nightly/importing.py`): Die Datei entsteht unter einem versteckten Namen und bekommt ihren eigenen erst, wenn die Prüfsumme stimmt. Nichts wird überschrieben, ein vergebener Name bekommt eine Nummer. Jeder Schritt steht vorher in der Datenbank. Nach dem Einlesen vergleicht der Lauf die Prüfsumme noch einmal. Höchstens die halbe Laufzeit geht ins Kopieren, damit die Bilder in derselben Nacht erscheinen.
+5. **Angaben von Google** (`nightly/takeout.py`, `nightly/told.py`) gehören zum Inhalt einer Datei (`told`) und gelten als eigene Quelle `export`. Beim Datum kommt sie nach Kamera, Dateiname und Videodatei und vor dem Ordner.
+
+Ein Video gehört zu einem Live Photo, wenn es neben einem Bild gleichen Namens liegt und höchstens fünf Sekunden dauert. Ist das Bild schon da, bleibt auch das Video im Export.
 
 ## Vergleich mit einem fremden Ordner
 
@@ -406,4 +431,5 @@ Die Karte braucht keinen Kartendienst. Niemand außerhalb erfährt also, wo Foto
 
 ## Was noch fehlt
 
-- Papierkorb auf dem Datenspeicher, Leeren von Hand frühestens nach 30 Tagen
+- Beim Import auch Beschreibungen übernehmen und Alben für Bilder, die schon da sind
+- Dateien zwischen Bereichen verschieben

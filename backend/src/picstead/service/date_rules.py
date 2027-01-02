@@ -22,7 +22,7 @@ from picstead.database import transaction
 from picstead.service.changes import DATABASE
 
 # The most exact one first. The date of the file is no source here: it changes with every copy.
-Source = Literal["exif", "video", "filename", "container", "folder"]
+Source = Literal["exif", "video", "filename", "container", "export", "folder"]
 SOURCES: tuple[Source, ...] = get_args(Source)
 
 _MAX_GROUPS = 100

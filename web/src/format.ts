@@ -57,7 +57,8 @@ export function playTime(seconds: number): string {
 }
 
 export function fileSize(bytes: number): string {
-  const [value, unit] = bytes < 1e6 ? [bytes / 1e3, "KB"] : [bytes / 1e6, "MB"];
+  const [value, unit] =
+    bytes < 1e6 ? [bytes / 1e3, "KB"] : bytes < 1e9 ? [bytes / 1e6, "MB"] : [bytes / 1e9, "GB"];
   const digits = value < 10 ? 1 : 0;
   return `${value.toLocaleString("de-DE", { maximumFractionDigits: digits })} ${unit}`;
 }
@@ -73,6 +74,11 @@ export function photoName(photo: Photo): string {
 
 export function dateTime(iso: string): string {
   return new Date(iso).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" });
+}
+
+/** "3. Dezember 2026" */
+export function day(iso: string): string {
+  return new Date(iso).toLocaleDateString("de-DE", { dateStyle: "long" });
 }
 
 /** Today where the device is, not in Greenwich */
