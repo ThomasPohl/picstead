@@ -36,6 +36,17 @@ export function Stack() {
   );
 }
 
+export function Book() {
+  return (
+    <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true">
+      <g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+        <path d="M12 6.5C10 4.8 7 4.2 3 4.5V18c4-.3 7 .3 9 2 2-1.7 5-2.3 9-2V4.5c-4-.3-7 .3-9 2Z" />
+        <path d="M12 6.5V20" />
+      </g>
+    </svg>
+  );
+}
+
 export function Album() {
   return (
     <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true">

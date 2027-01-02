@@ -6,7 +6,7 @@ import { CAMERAS } from "./cameras-page";
 import { CLEANUP } from "./cleanup";
 import { DATE_CONFLICTS } from "./date-conflicts";
 import { IMPORT } from "./import-text";
-import { Album, Camera, Chart, Collections, Heart, Home, Lock, Person, Photos, Pin, Search, Tasks, Video } from "./icons";
+import { Album, Book, Camera, Chart, Collections, Heart, Home, Lock, Person, Photos, Pin, Search, Tasks, Video } from "./icons";
 import { isMap, mapAddress } from "./map-page";
 import { METERS } from "./meters-page";
 import { PLACES } from "./places-page";
@@ -15,6 +15,7 @@ import { PEOPLE, facesIn } from "./people-page";
 import { reviewOf } from "./review-page";
 import { EMPTY, criteriaOf, searchAddress } from "./search";
 import { SORTING } from "./sorting-page";
+import { YEARBOOK } from "./yearbook-page";
 import { t } from "./i18n";
 
 export const COLLECTIONS = "#collections";
@@ -26,7 +27,7 @@ export type Section = "photos" | "collections" | "search" | "tasks" | "account";
 export function sectionOf(page: string): Section {
   const criteria = criteriaOf(page);
   if (criteria) return criteria.album || criteria.person ? "collections" : "search";
-  if ([COLLECTIONS, ALBUMS, PEOPLE, PLACES, CAMERAS, METERS].includes(page) || isMap(page) || facesIn(page)) return "collections";
+  if ([COLLECTIONS, ALBUMS, PEOPLE, PLACES, CAMERAS, METERS, YEARBOOK].includes(page) || isMap(page) || facesIn(page)) return "collections";
   if ([TASKS, SORTING, IMPORT, DATE_CONFLICTS].includes(page) || page.split("?")[0] === CLEANUP || reviewOf(page)) return "tasks";
   if (page === ACCOUNT || page === ADMIN) return "account";
   return "photos";
@@ -57,6 +58,7 @@ export function collections({ areas, faces, meters, edits }: Overview): Collecti
       address: searchAddress({ ...EMPTY, area: id }),
       icon: <Lock />,
     })),
+    { name: t("Review of the year"), address: YEARBOOK, icon: <Book /> },
     ...(meters ? [{ name: t("Meters"), address: METERS, icon: <Chart /> }] : []),
     // Only for assigning them to people
     ...(edits ? [{ name: t("Cameras"), address: CAMERAS, icon: <Camera /> }] : []),
