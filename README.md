@@ -23,6 +23,7 @@ Picstead shows your own photo collection in the browser and on the phone without
 - setting date and place, own names for places such as “Home”, clarifying conflicting dates, assigning cameras to people, assigning single photos to a private area
 - stacks of similar photos, hiding exact duplicates and smaller versions, suggestions for sorting out screenshots and blurry photos
 - reading electricity and gas meters
+- notifications on the phone if the nightly run or the backup has problems, and for memories
 - managing users, storage locations and runs in the app
 
 Picstead only reads the originals. It only moves files into folders by year and event if this is [allowed in the configuration](docs/raspberry-pi.md#sorting-photos-into-folders) and confirmed in the app. In the same way, a photo can only be deleted for good with a [permission of its own](docs/raspberry-pi.md#emptying-the-trash) and after at least 30 days in the trash. If you want, Picstead writes what was entered by hand [next to the photos](docs/raspberry-pi.md#entries-next-to-the-photos), copies missing photos from an [export](docs/raspberry-pi.md#importing-photos-from-google-photos-and-icloud) of Google Photos or iCloud, and gives AI programs in the home network read access through [MCP](docs/raspberry-pi.md#connecting-ai-programs-mcp).
@@ -61,6 +62,7 @@ The service can only be reached on its own device. For other devices in the home
 | --- | --- |
 | `picstead run` | Index all areas once. With `--max-minutes 120`, the run stops in time and continues the next time. |
 | `picstead serve` | Start the service |
+| `picstead send` | Send waiting [notifications](docs/raspberry-pi.md#notifications-on-the-phone) |
 | `picstead assist` | Do the expensive steps in advance on a faster computer, see the [guide](docs/raspberry-pi.md#moving-expensive-steps-elsewhere) |
 | `picstead models` | Download the models for the search for people and contents and for meters, see the [guide](docs/raspberry-pi.md#finding-people-and-contents) |
 | `picstead user add NAME` | Create an account, likewise `list`, `password`, `remove` and `admin`, which allows managing Picstead in the app |

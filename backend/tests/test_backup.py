@@ -6,7 +6,7 @@ import pytest
 
 from picstead.config import Backup, ConfigError, parse_config
 from picstead.nightly.run import run
-from picstead.service import app as service
+from picstead.service import notifications
 from picstead.service.backup import BackupWatch
 
 from .conftest import Library, sign_in
@@ -40,7 +40,7 @@ def test_app_shows_it(library: Library, monkeypatch: pytest.MonkeyPatch) -> None
             assert time.monotonic() < deadline
         assert not found["backup"]["late"]
         assert not found["runLate"]
-        monkeypatch.setattr(service, "_RUN_LATE", -1)
+        monkeypatch.setattr(notifications, "RUN_LATE", -1)
         assert client.get("/api/overview").json()["runLate"]
 
 

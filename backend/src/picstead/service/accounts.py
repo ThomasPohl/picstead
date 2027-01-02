@@ -83,6 +83,31 @@ MIGRATIONS = (
     -- Whether this account may change anything about photos. Otherwise, it can only view them.
     ALTER TABLE user ADD COLUMN edits INTEGER NOT NULL DEFAULT 1
     """,
+    """
+    -- Devices that get notifications, see notifications.py. Signing out ends them.
+    CREATE TABLE push_device (
+        id TEXT PRIMARY KEY,
+        session TEXT NOT NULL UNIQUE REFERENCES session (id) ON DELETE CASCADE,
+        address TEXT NOT NULL,
+        p256dh TEXT NOT NULL,
+        auth TEXT NOT NULL,
+        -- A JSON list
+        kinds TEXT NOT NULL,
+        language TEXT NOT NULL
+    ) WITHOUT ROWID;
+    -- What each device heard last, so that nobody is told the same again
+    CREATE TABLE push_sent (
+        device TEXT NOT NULL REFERENCES push_device (id) ON DELETE CASCADE,
+        kind TEXT NOT NULL,
+        what TEXT NOT NULL,
+        PRIMARY KEY (device, kind)
+    ) WITHOUT ROWID;
+    -- Only one, which browsers know this installation by
+    CREATE TABLE push_key (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        private TEXT NOT NULL
+    )
+    """,
 )
 
 
