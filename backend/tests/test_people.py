@@ -462,3 +462,55 @@ def test_faces_are_turned_upright() -> None:
     assert np.allclose(matrix, [[0, -2, 20], [2, 0, 30]], atol=1e-4)
     assert overlap((0, 0, 2, 2), (1, 0, 2, 2)) == pytest.approx(1 / 3)
     assert overlap((0, 0, 1, 1), (2, 2, 1, 1)) == 0
+
+
+def raw_face(library: Library, client: TestClient, name: str) -> dict[str, Any]:
+    photo = face_in(library, client, name)["id"].split("-")[0]
+    answer = client.get(f"/api/photos/{photo}/raw").json()["faces"]
+    assert answer["same"] == 0.5
+    [face] = answer["found"]
+    found: dict[str, Any] = face
+    return found
+
+
+def test_raw_data_says_why_a_face_has_its_name(mistaken: Library) -> None:
+    with open_app(mistaken.config) as client:
+        sign_in(client, "ben")
+        face = raw_face(mistaken, client, "a0")
+        assert (face["name"], face["namedBy"]) == (None, None)
+        assert (face["score"], face["size"]) == (0.9, 104)
+        # Four equal faces and three that are similar
+        assert face["likeness"] == pytest.approx((4 + 3 * 0.8) / 7, abs=0.001)
+        assert face["group"]["photos"] == 8
+        [near] = face["near"]
+        assert (near["name"], near["photos"], near["likeness"]) == (None, 5, 0)
+
+        change(client, faces=[face["id"]], whole=True, name="Anna")
+        assert raw_face(mistaken, client, "a1")["namedBy"] == "group"
+        other = raw_face(mistaken, client, "c0")
+        change(client, faces=[other["id"]], name="Carla")
+        assert raw_face(mistaken, client, "c0")["namedBy"] == "face"
+
+        run(mistaken.config)
+        learned = raw_face(mistaken, client, "c1")
+        assert (learned["name"], learned["namedBy"]) == ("Carla", "learned")
+        assert learned["likeness"] == 1
+        assert (learned["near"][0]["name"], learned["near"][0]["likeness"]) == ("Anna", 0.8)
+
+        # A face without others like it has nothing to compare with.
+        assert raw_face(mistaken, client, "once")["likeness"] is None
+
+
+def test_raw_data_respects_areas(album: Library) -> None:
+    with open_app(album.config) as client:
+        sign_in(client, "anna")
+        [private] = [group for group in groups(client) if group["photos"] == 3]
+        address = f"/api/photos/{private['faces'][0].split('-')[0]}/raw"
+        # Faces of other areas are not even compared.
+        assert client.get(address).json()["faces"]["found"][0]["near"] == []
+        sign_in(client, "ben")
+        assert client.get(address).status_code == 404
+
+        run(replace(album.config, faces=None))
+        sign_in(client, "anna")
+        assert client.get(address).json() == {"faces": None}

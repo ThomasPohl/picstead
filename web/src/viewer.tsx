@@ -2,12 +2,14 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState } from "preact
 import type { EditField } from "./api";
 import { useEdits } from "./edits-hook";
 import { useFaces } from "./face-names";
+import { isExpert } from "./expert";
 import { errorText, photoDate, photoName } from "./format";
 import { Gestures } from "./gestures";
 import { Heart, Info, Play, Rotate, Share, Stack, Trash } from "./icons";
 import { InfoSheet } from "./info";
 import { type Layout, type Position, neighbor } from "./layout";
 import type { Library } from "./library";
+import { useRawFaces } from "./raw-data";
 import { MayChange, MayDelete } from "./rights";
 import { ShareDialog } from "./share-dialog";
 import { Slide, needsOriginal, screenSize, sizeOf } from "./slide";
@@ -65,8 +67,10 @@ export function Viewer({ layout, library, position, onMove, onClose, onSlideshow
   const [sharing, setSharing] = useState(false);
   /** Only a mouse can point at a face without opening or moving anything. */
   const [mouse, setMouse] = useState(false);
+  const [expert] = useState(isExpert);
   // Names may change in the details, so they load again afterwards.
-  const faces = useFaces(photo, mouse && !details);
+  const faces = useFaces(photo, mouse && !details && !expert);
+  const rawFaces = useRawFaces(photo, expert && !details && photo?.[3] === 0);
   useLayoutEffect(() => {
     setNotice(null);
     setSharp(false);
@@ -269,6 +273,7 @@ export function Viewer({ layout, library, position, onMove, onClose, onSlideshow
                 margin={bar.current?.offsetHeight ?? 0}
                 sharp={side === 0 && sharp}
                 faces={side === 0 ? faces : []}
+                rawFaces={side === 0 ? rawFaces : []}
                 playing={side === 0 && playing}
                 onPlay={() => {
                   setBars(true);
