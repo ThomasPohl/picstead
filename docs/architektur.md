@@ -378,7 +378,7 @@ Ein Video gehört zu einem Live Photo, wenn es neben einem Bild gleichen Namens 
 
 - **Ereignisse:** Ein eigenes Album über höchstens 60 Tage wird zu `2027/20270802_Urlaub_Hallstatt`. Gehört ein Bild zu mehreren, zählt das kürzeste.
 - **Alles andere** käme nach Aufnahmedatum in einen Monatsordner wie `2027/2027-08`.
-- **Es bleiben** Bilder in Ereignisordnern, in anderen Ordnern mit Namen und Bilder ohne Datum. Ordner wie „Eingang“ oder „MobileBackup“ gelten nicht als Name. Auf Wunsch zeigt die Vorschau auch, wie vorhandene Ereignisordner in ihr Jahr kämen.
+- **Es bleiben** Bilder in Ereignisordnern, in anderen Ordnern mit Namen und Bilder ohne Datum. Ordner wie „Eingang“ oder „MobileBackup“ gelten nicht als Name. Einzelne Ordner mit Namen lassen sich freigeben, dann gilt für ihre Bilder dasselbe wie für alle anderen. Unterordner mit eigenem Namen stehen einzeln zur Wahl. Auf Wunsch zeigt die Vorschau auch, wie vorhandene Ereignisordner in ihr Jahr kämen.
 - **Gibt es den Dateinamen schon,** bekäme die Datei eine Nummer. Bild und Video eines Live Photos bleiben zusammen.
 
 Verschieben kann nur `nightly/moving.py`, und nur in Bereichen, die unter `[sorting]` in der Konfiguration stehen. Die App kann diese Liste nicht ändern.

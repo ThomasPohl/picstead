@@ -175,6 +175,22 @@ def test_only_chosen_folders(trial: Trial) -> None:
     trial.confirm(409, skip=["2020/2020-05"])
 
 
+def test_released_folders_and_back(trial: Trial) -> None:
+    save(trial.folder / "Handy Anna" / "IMG_6.jpg", "2022:02:03 10:00:00")
+    trial.run()
+    before = trial.files()
+    (number,) = [entry["id"] for entry in trial.plan()["named"]]
+    shown = trial.client.get(f"/api/sorting?release={number}").json()["open"][HERE]["digest"]
+    trial.confirm(409, digest=shown)  # Without the folder it is another preview.
+    request = trial.confirm(digest=shown, release=[number])
+    trial.run()
+    assert "2022/2022-02/IMG_6.jpg" in trial.files()
+    assert trial.plan()["named"] == []
+    trial.undo(request)
+    trial.run()
+    assert trial.files() == before
+
+
 def test_what_is_confirmed_must_be_what_was_shown(trial: Trial) -> None:
     trial.confirm(409, digest="old")
     trial.confirm(204)

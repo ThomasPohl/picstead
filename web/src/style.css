@@ -2047,6 +2047,19 @@ a.primary {
   margin-bottom: 12px;
 }
 
+.named-folders {
+  margin-bottom: 20px;
+}
+
+.named-folders summary {
+  padding: 12px 0;
+  cursor: pointer;
+}
+
+.named-folders .check span {
+  overflow-wrap: anywhere;
+}
+
 dialog ul + .choices,
 dialog label + .dim {
   margin-top: 12px;

@@ -318,6 +318,7 @@ Unter „Aufgaben“, „Einsortieren“ zeigt die App, welche Bilder in welche 
 Danach lässt sich die Vorschau bestätigen, auch nur für einzelne Ordner. Der nächste Lauf verschiebt die Dateien, sofort geht es mit `picstead run`. Bis dahin lässt sich der Auftrag zurückziehen, danach rückgängig machen.
 
 - **Nichts wird überschrieben oder gelöscht.** Ist ein Name am Ziel vergeben oder hat sich die Datei geändert, bleibt sie liegen, und die App nennt den Grund.
+- **Ordner mit Namen** wie „Scans Oma“ bleiben zuerst, wie sie sind. Sollen ihre Bilder auch in die Monatsordner, in der Vorschau „Ordner mit Namen auch einsortieren“ öffnen und die Ordner auswählen.
 - **Alte Ordner bleiben stehen**, auch wenn sie leer sind.
 - **Andere Programme** merken vom Verschieben nichts. Sichert ein Handy seine Bilder in denselben Ordner, lädt es sie danach vielleicht noch einmal hoch. Das zuerst mit wenigen Bildern ausprobieren.
 - **Wieder abschalten:** den Abschnitt `[sorting]` entfernen und den Dienst neu starten.
