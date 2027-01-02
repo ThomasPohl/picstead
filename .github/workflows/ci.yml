@@ -40,7 +40,10 @@ jobs:
       - run: uv run ruff check .
       - run: uv run mypy
       # One after the other, they take more than 15 minutes on Windows.
-      - run: uv run pytest -n auto
+      - run: uv run pytest -n auto --durations=10
+        env:
+          # On Windows, the usual folder is on a much slower disk.
+          TEMP: ${{ runner.temp }}
 
   # The service must work without the GPL-licensed test tools.
   runtime-only:
