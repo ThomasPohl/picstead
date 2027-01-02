@@ -32,6 +32,8 @@ export interface Overview {
   logCopy: { at: string | null; failed: boolean } | null;
   /** The latest backup of the photos. null if Picstead does not know how to find out. */
   backup: { at: string | null; late: boolean } | null;
+  /** Whether this account may share albums by link */
+  sharing: boolean;
   /** Whether phones can get notifications */
   notifications: boolean;
   /** No run has finished for days. */
@@ -43,6 +45,26 @@ export interface Overview {
   /** When this was loaded, if it comes from the device because the service cannot be reached */
   stored: string | null;
   run: { id: string; finished_at: string; state: "ok" | "partial" | "failed" } | null;
+}
+
+/** A link to an album for people without an account */
+export interface SharedLink {
+  id: string;
+  album: string;
+  name: string;
+  user: string;
+  until: string;
+  password: boolean;
+  details: boolean;
+  address: string;
+}
+
+export interface NewLink {
+  id: string;
+  album: string;
+  days: number;
+  password: string | null;
+  details: boolean;
 }
 
 export type NotificationKind = "run" | "backup" | "memories";
@@ -838,6 +860,9 @@ export const api = {
   changeAccount: async (change: { meters: boolean }): Promise<void> => {
     await request("PUT", "account", { body: change });
   },
+  sharedLinks: async (): Promise<SharedLink[]> => (await request("GET", "shares")).json(),
+  addSharedLink: async (link: NewLink): Promise<void> => void (await request("POST", "shares", { body: link })),
+  endSharedLink: async (id: string): Promise<void> => void (await request("DELETE", `shares/${id}`)),
   notifications: async (): Promise<Notifications> => (await request("GET", "notifications")).json(),
   switchNotificationsOn: async (device: PushDevice): Promise<void> =>
     void (await request("PUT", "notifications", { body: device })),

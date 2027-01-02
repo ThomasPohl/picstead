@@ -499,6 +499,37 @@ Programs such as Claude can use this to search for photos and read details such 
 
 **Only in the home network:** The service refuses requests whose address is not from a private network. A VPN into your own router usually belongs to it. `networks` can narrow this down. Access does not work in the Claude app on the phone and on claude.ai, because they connect from the internet. If there is a tunnel or another proxy in front of Caddy, the service only sees its address. In this case, block `/mcp` there.
 
+## Sharing albums by link
+
+People without an account can see single albums through a link, for example the family after a trip. Everybody who may change photos can create such links on the page of an album. “Account” lists all of them, and each one can be withdrawn there.
+
+A guest sees the photos of this one album as previews with at most 2016 pixels, without place and other metadata. Dates and descriptions only appear if this is chosen. Videos are left out. A link ends after a year at the latest and can have a password. It follows the album: Photos added later appear within a minute, and those removed, put into the trash or moved to another area disappear.
+
+Guests never reach the service itself. It copies the previews of shared albums to `/var/lib/picstead/shared`, and `picstead-share.service` shows what is there. This program has a user of its own and sees no other photos, accounts or settings. All its addresses begin with `/s/`.
+
+1. In the configuration, `address` is the address under which guests reach Picstead, usually that of the app:
+
+   ```toml
+   [sharing]
+   enabled = true
+   address = "https://photos.example.org"
+   folder = "/var/lib/picstead/shared"
+   port = 8421
+   ```
+
+2. Start both programs:
+
+   ```sh
+   sudo systemctl enable --now picstead-share
+   sudo systemctl restart picstead
+   ```
+
+3. Extend the Caddyfile as in [deploy/Caddyfile.example](../deploy/Caddyfile.example). There, `handle /s/*` leads everybody to the program for guests, and everything else stays limited to home network and VPN. The two parts have to be in `handle` blocks as shown, otherwise `abort` also applies to guests. Then `sudo systemctl reload caddy`.
+
+Up to here, links only work in the home network. To let guests in from outside, the port 443 of the router has to lead to the Pi, and the name of the address has to lead to the public address of the router. **Check this before you open the port, and again afterwards** with a phone without Wi-Fi and VPN: `https://photos.example.org/` must not open, and `https://photos.example.org/s/health` has to answer `{"status":"ok"}`. If the app itself opens from outside, close the port again. This happens if the router or another proxy replaces the address of the visitor by one from the home network.
+
+Whoever has the link can pass it on, and a photo that somebody has seen can be saved. Withdrawing a link does not change that.
+
 ## Notifications on the phone
 
 Picstead can report on phones and computers if the run has problems or the backup of the photos is too old. Only administrators get these two. Everybody can get a hint in the morning if there are photos of this day from earlier years.
@@ -605,6 +636,7 @@ Do not let the folder lead to the originals in a second way, such as another sha
 | An old video has no playable version yet | Videos are converted at the end of the run. `journalctl -u picstead-run` shows the state. |
 | “Account” says that the copy does not work | `sudo systemctl start mnt-entries.mount`. Then the service tries again within ten minutes. |
 | The app cannot be reached | `systemctl status picstead` and `journalctl -u picstead -n 50` |
+| A shared link does not open | `systemctl status picstead-share`, then `curl http://127.0.0.1:8421/s/health` on the Pi. If this works, the Caddyfile or the router is the reason. |
 | A test notification does not arrive | `journalctl -u picstead-send -n 20`. Without any lines, `systemctl status picstead-send.path` shows whether sending is switched on. |
 | Signing in works, but the form appears again | The page was opened without HTTPS. |
 
@@ -624,13 +656,15 @@ Do not let the folder lead to the originals in a second way, such as another sha
 
 If [notifications](#notifications-on-the-phone) are switched on, `picstead-send.service` may use the internet. It runs as `picstead-service`, but of all data it only sees the folder with the encrypted notifications.
 
+If [sharing by link](#sharing-albums-by-link) is switched on, `picstead-share.service` shows the copies of shared previews to guests. It has the user `picstead-share`, can read only these copies and the program itself, and change nothing.
+
 Programs for images and FFmpeg run within the nightly run and therefore have no network either. The system connects the share, not the run.
 
 ## Removing
 
 ```sh
 sudo systemctl disable --now picstead.service picstead-run.timer picstead-run.path \
-  picstead-send.timer picstead-send.path
+  picstead-send.timer picstead-send.path picstead-share.service
 sudo rm -r /opt/picstead /usr/local/bin/picstead /etc/systemd/system/picstead*
 sudo systemctl daemon-reload
 ```

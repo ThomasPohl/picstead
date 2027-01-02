@@ -222,6 +222,17 @@ Albums come from folders, see `picstead/albums.py`. `20270802_Urlaub_Hallstatt` 
 - **The selection stays when the page changes** (`collecting-hook.tsx`), so that photos from several views can be collected. Only an action, “Done” or a reload ends it. What only fits one page, such as “Remove from album”, is only offered if all photos were selected there.
 - `/api/changes/many` changes up to 500 selected photos at once, either all or none. Because somebody has selected the photos, even the last copy may go to the trash here. For a stack in the timeline, the app sends all of its photos for album and trash.
 
+### Sharing by link
+
+Guests see an album without an account. This is the only part of Picstead that may be reachable from the internet, so it is separate from everything else.
+
+- **Two programs.** `service/sharing.py` copies what guests may see into the folder `shared`. `picstead share` (`service/guests.py`) shows it. It has its own user, port and page (`web/src/guest.tsx`), and can read neither library nor accounts. An error in it reveals shared previews at most.
+- **All addresses begin with `/s/`.** So the proxy can let exactly this through. The page is built on its own by `web/vite.share.config.ts` and contains nothing that talks to the app.
+- **The link is the key:** 192 random bits. In the folder, files are named after its hash. Photos have names that do not tell which original they belong to. Requests are not logged, because their addresses are secret.
+- **With a password,** the program gives out a key that has to be in the address of each photo. After five wrong attempts, it waits.
+- **It follows the album.** Every minute, the service compares the folder with the album, as the person who created the link may see it at this moment. Trash, private areas, deleted albums and lost rights therefore also apply to guests. The program for guests checks the end of a link itself.
+- **Turned photos** get a note in the copy about how to show them, so the service does not have to open images.
+
 ## Trips
 
 `/api/trips` suggests albums for trips, also for those with several places, see `service/trips.py`.

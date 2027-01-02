@@ -37,6 +37,7 @@ import { Search } from "./search-page";
 import { StackPage, stackOf } from "./stack-page";
 import { tasksIn } from "./tasks";
 import { TasksPage, useCleanup } from "./tasks-page";
+import { SharedLinks } from "./share-link";
 import { Timeline } from "./timeline";
 import { t } from "./i18n";
 import { LanguageChoice } from "./language";
@@ -382,6 +383,7 @@ function Account({ overview, onRefresh, onError }: Pick<HomeProps, "overview" | 
           </label>
         </section>
       )}
+      {overview.sharing && <SharedLinks />}
       {overview.notifications && <NotificationSettings />}
       <OwnPassword onError={onError} />
       <HiddenThemes onError={onError} />

@@ -90,6 +90,17 @@ class Notifications:
     outbox: Path
 
 
+@dataclass(frozen=True)
+class Sharing:
+    """Links to albums for people without an account, see service/sharing.py"""
+
+    # Under which guests reach the program, for the links
+    address: str
+    # Copies of the shared previews, the only thing that the program for guests can read
+    folder: Path
+    port: int = 8421
+
+
 # Home networks. Addresses from the internet are never in them.
 _HOME = (
     "127.0.0.0/8",
@@ -163,6 +174,7 @@ class Config:
     # Areas where entries by hand are also written next to the photos, see nightly/entries.py
     entries: frozenset[str] = frozenset()
     notifications: Notifications | None = None
+    sharing: Sharing | None = None
 
     def own_folders(self) -> list[Path]:
         folders = [self.library_dir, self.service_dir, self.log_copy_dir, self.settings_dir]
@@ -170,6 +182,10 @@ class Config:
             folders.append(self.helper.folder)
         if self.imports:
             folders.append(self.imports.folder)
+        if self.sharing:
+            folders.append(self.sharing.folder)
+        if self.notifications:
+            folders.append(self.notifications.outbox)
         return [folder for folder in folders if folder]
 
 
@@ -228,6 +244,7 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
     imports = _Table("import", root.take("import", dict, {}))
     entries = _Table("entries", root.take("entries", dict, {}))
     notifications = _Table("notifications", root.take("notifications", dict, {}))
+    sharing = _Table("sharing", root.take("sharing", dict, {}))
     area_tables = root.take("areas", list, [])
     root.done()
 
@@ -265,10 +282,11 @@ def parse_config(raw: Mapping[str, Any], base: Path) -> Config:
         imports=_parse_imports(imports, path),
         entries=_parse_open(entries),
         notifications=_parse_notifications(notifications, path),
+        sharing=_parse_sharing(sharing, path),
         areas=tuple(_parse_area(_Table("areas", item), path) for item in area_tables),
     )
     own = (storage, server, run, faces, contents, meters, mcp, helper, backup)
-    for table in (*own, sorting, trash, imports, entries, notifications):
+    for table in (*own, sorting, trash, imports, entries, notifications, sharing):
         table.done()
     _check(config)
     return config
@@ -365,6 +383,22 @@ def _parse_notifications(table: _Table, path: Any) -> Notifications | None:
     return Notifications(contact, path(outbox))
 
 
+def _parse_sharing(table: _Table, path: Any) -> Sharing | None:
+    enabled = table.take("enabled", bool, False)
+    address = table.take("address", str, "").rstrip("/")
+    folder = table.take("folder", str, "")
+    port = table.take("port", int, 8421)
+    if not enabled:
+        return None
+    if not re.fullmatch(r"https?://[^/?#\s]+", address):
+        raise ConfigError(
+            'sharing.address must be the address for guests, like "https://example.org"'
+        )
+    if not folder:
+        raise ConfigError("sharing.folder is missing")
+    return Sharing(address, path(folder), port)
+
+
 def _parse_area(table: _Table, path: Any) -> Area:
     members = table.take("members", list)
     if not all(isinstance(member, str) for member in members):
@@ -400,6 +434,10 @@ def _check(config: Config) -> None:
         folders.append(("helper.folder", config.helper.folder.resolve()))
     if config.imports:
         folders.append(("import.folder", config.imports.folder.resolve()))
+    if config.sharing:
+        folders.append(("sharing.folder", config.sharing.folder.resolve()))
+    if config.notifications:
+        folders.append(("notifications.outbox", config.notifications.outbox.resolve()))
     if config.meters and not config.contents:
         raise ConfigError("meters.enabled needs contents.enabled")
     if config.sorting and not config.settings_dir:

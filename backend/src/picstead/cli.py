@@ -1,5 +1,5 @@
 """Command line: `picstead serve`, `run`, `assist`, `models`, `user`, `restore`, `read-entries`,
-`send`, `compare`, `check-backup` and `testdata`."""
+`send`, `share`, `compare`, `check-backup` and `testdata`."""
 
 import argparse
 import csv
@@ -48,6 +48,8 @@ def _parser() -> argparse.ArgumentParser:
 
     commands.add_parser("read-entries", help="read back the entries that lie next to the photos")
 
+    commands.add_parser("share", help="show shared albums to guests")
+
     commands.add_parser("send", help="send waiting notifications to phones")
 
     compare = commands.add_parser(
@@ -91,6 +93,8 @@ def main(arguments: list[str] | None = None) -> int:
                 return _restore(options)
             case "read-entries":
                 return _read_entries(options)
+            case "share":
+                return _share(options)
             case "send":
                 return _send(options)
             case "compare":
@@ -249,6 +253,24 @@ def _read_entries(options: argparse.Namespace) -> int:
             f"{report.waiting} photos with entries are not in the index yet."
             " Execute this again after the next complete run."
         )
+    return 0
+
+
+def _share(options: argparse.Namespace) -> int:
+    import uvicorn
+
+    from picstead.service.guests import PAGE, create_guest_app
+
+    config = load_config(options.config)
+    if not config.sharing:
+        return _fail("Sharing is not enabled in the configuration.")
+    if config.web_dir is not None and not (config.web_dir / "share" / PAGE).is_file():
+        return _fail(f"No page for guests in {config.web_dir}. Build the web app first.")
+    app = create_guest_app(config.sharing, config.web_dir)
+    # Without a log of requests, because their addresses are the keys to the albums
+    uvicorn.run(
+        app, host=config.host, port=config.sharing.port, server_header=False, access_log=False
+    )
     return 0
 
 

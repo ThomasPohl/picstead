@@ -73,6 +73,26 @@ def find(
     ]
 
 
+def images(snapshot: sqlite3.Connection, areas: Sequence[str], album: str) -> list[sqlite3.Row]:
+    """The photos of an album for guests, without videos. Those without a date come last."""
+    return snapshot.execute(
+        f"""SELECT visible.sha256, visible.color, visible.width, visible.height,
+            visible.taken_at, coalesce(rotation.value, 0) AS rotation,
+            nullif(coalesce(photo_caption.text, caption.text), '') AS text
+        FROM {_ALBUMS} AS album
+        JOIN {_MEMBERS} AS member ON member.album = album.id
+        JOIN visible ON visible.id = member.photo AND visible.area = album.area
+        LEFT JOIN log.edit AS rotation ON rotation.photo = visible.id
+            AND rotation.field = 'rotation'
+        LEFT JOIN log.photo_caption ON photo_caption.photo = visible.id
+        LEFT JOIN main.caption ON caption.sha256 = visible.sha256
+        WHERE album.id = ? AND album.area IN ({", ".join("?" * len(areas))})
+            AND visible.media = 'image' AND visible.color IS NOT NULL
+        ORDER BY visible.taken_at = '{UNDATED}', visible.taken_at, visible.id""",  # noqa: S608
+        (album, *areas),
+    ).fetchall()
+
+
 def of_photo(
     snapshot: sqlite3.Connection, areas: Sequence[str], photo: str
 ) -> list[dict[str, str]]:

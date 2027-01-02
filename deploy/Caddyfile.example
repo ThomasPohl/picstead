@@ -1,12 +1,23 @@
 # Example for Caddy on the same device. Replace the name by your own.
 photos.example.org {
+	# Albums shared by link, for everybody. This is a program of its own that knows nothing else,
+	# see docs/raspberry-pi.md. Without sharing, leave this block out.
+	handle /s/* {
+		# Guests need no cookies, so those of the app do not get there.
+		reverse_proxy 127.0.0.1:8421 {
+			header_up -Cookie
+		}
+	}
+
 	# Only home network and VPN, even if Caddy can be reached from the internet.
 	# Tailscale also uses 100.64.0.0/10.
-	@foreign not remote_ip private_ranges
-	abort @foreign
+	handle {
+		@foreign not remote_ip private_ranges
+		abort @foreign
 
-	encode
-	reverse_proxy 127.0.0.1:8420
+		encode
+		reverse_proxy 127.0.0.1:8420
+	}
 
 	# Without open ports, Caddy gets the certificate by DNS. This needs the extension for
 	# your own DNS provider: https://caddyserver.com/docs/automatic-https#dns-challenge
