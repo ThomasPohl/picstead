@@ -50,6 +50,8 @@ test("app and service worker agree", () => {
 });
 
 test("only answers what works without the service", () => {
+  // Pages for guests are not part of the app.
+  expect(kindOf("GET", "navigate", "/s/abc")).toBeNull();
   expect(kindOf("GET", "navigate", "/")).toBe("page");
   expect(kindOf("GET", "no-cors", "/assets/a.js")).toBe("file");
   expect(kindOf("GET", "cors", "/api/years/2027")).toBe("data");

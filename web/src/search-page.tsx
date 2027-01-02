@@ -17,6 +17,7 @@ import { AlbumTools } from "./selection";
 import { AccountLink, PageHeader } from "./page-header";
 import { PEOPLE, PersonTools } from "./people-page";
 import { period } from "./trip-names";
+import { ShareLinkButton } from "./share-link";
 import { Timeline } from "./timeline";
 import { t } from "./i18n";
 import { contentName, townName } from "./names";
@@ -153,6 +154,7 @@ export function Search({ overview, onOutdated, onError }: Props) {
           onDeleted={() => location.replace(ALBUMS)}
         />
       )}
+      {album && overview.sharing && <ShareLinkButton key={`link-${album.id}`} album={album} />}
       <p role="status" class={problem ? "warning" : "dim"}>
         {problem || (found && wanted ? summary(found.result, wanted === `album=${criteria.album}`) : "")}
       </p>

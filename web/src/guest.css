@@ -1,0 +1,193 @@
+/* Only for guests. The app has its own in style.css. */
+:root {
+  color-scheme: light dark;
+  --background: light-dark(#fff, #000);
+  --text: light-dark(#101415, #f3f6f6);
+  --dim: light-dark(#5a5f70, #a9adbb);
+  --soft: light-dark(#f0f1f6, #1b1d25);
+  --accent: light-dark(#3d4bb8, #b4bdff);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font: 16px/1.45 system-ui, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+
+main {
+  max-width: 1400px;
+  margin: auto;
+  padding: max(20px, env(safe-area-inset-top)) 2px max(28px, env(safe-area-inset-bottom));
+}
+
+h1,
+p {
+  margin: 0 14px 8px;
+  overflow-wrap: anywhere;
+}
+
+h1 {
+  font-size: 28px;
+  line-height: 1.15;
+}
+
+.dim {
+  color: var(--dim);
+  margin-bottom: 16px;
+}
+
+ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(32%, 180px), 1fr));
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+li button {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+
+li img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+
+.message {
+  max-width: 400px;
+  padding-top: 15vh;
+}
+
+.message button,
+.message input {
+  min-height: 48px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--soft);
+  color: inherit;
+  font: inherit;
+}
+
+.message > button,
+form {
+  margin: 12px 14px;
+}
+
+form p {
+  min-height: 1.45em;
+  margin: 8px 0;
+}
+
+form input {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.large {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  color: #f3f6f6;
+}
+
+.track {
+  display: flex;
+  height: 100%;
+  overflow: auto hidden;
+  outline: 0;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.track > div {
+  display: grid;
+  flex: 0 0 100%;
+  height: 100%;
+  place-items: center;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+}
+
+.track img {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 100dvh;
+}
+
+.large button {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 55%);
+  color: inherit;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.large .close {
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+}
+
+.large .previous,
+.large .next {
+  top: calc(50% - 24px);
+  font-size: 32px;
+  line-height: 1;
+}
+
+.large .previous {
+  left: 12px;
+}
+
+.large .next {
+  right: 12px;
+}
+
+/* Fingers swipe. */
+@media (pointer: coarse) {
+  .large .previous,
+  .large .next {
+    display: none;
+  }
+}
+
+.large p {
+  position: absolute;
+  inset: auto 0 0;
+  max-height: 35%;
+  margin: 0;
+  padding: 16px 20px max(16px, env(safe-area-inset-bottom));
+  overflow: auto;
+  background: rgb(0 0 0 / 60%);
+  white-space: pre-line;
+}
+
+.large small {
+  display: block;
+  color: #c3c8d4;
+}

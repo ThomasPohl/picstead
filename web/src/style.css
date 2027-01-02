@@ -2190,3 +2190,23 @@ dialog ul + .choices,
 dialog label + .dim {
   margin-top: 12px;
 }
+
+.links li {
+  display: block;
+}
+
+.links small {
+  display: block;
+}
+
+.links .choices {
+  margin: 8px 0;
+}
+
+.links .choices button,
+dialog .links .choices button {
+  width: auto;
+  padding: 0 16px;
+  border-radius: 24px;
+  background: var(--soft);
+}

@@ -11,7 +11,7 @@
     "dev": "vite",
     "check": "tsc --noEmit",
     "test": "vitest run",
-    "build": "tsc --noEmit && vite build"
+    "build": "tsc --noEmit && vite build && vite build --config vite.share.config.ts"
   },
   "dependencies": {
     "preact": "^11.3.0"

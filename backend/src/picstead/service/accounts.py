@@ -108,6 +108,23 @@ MIGRATIONS = (
         private TEXT NOT NULL
     )
     """,
+    """
+    -- Links to albums for people without an account, see sharing.py.
+    CREATE TABLE share (
+        id TEXT PRIMARY KEY,
+        -- Readable, so that the app can show the link again
+        token TEXT NOT NULL UNIQUE,
+        user TEXT NOT NULL REFERENCES user (name) ON DELETE CASCADE,
+        album TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        until TEXT NOT NULL,
+        -- NULL if everybody with the link may enter
+        password TEXT,
+        -- Whether guests also see date and description
+        details INTEGER NOT NULL,
+        secret TEXT NOT NULL
+    ) WITHOUT ROWID
+    """,
 )
 
 

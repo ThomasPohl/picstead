@@ -9,7 +9,7 @@ fail() {
 	exit 1
 }
 
-sudo systemd-analyze verify /etc/systemd/system/picstead{,-run,-send}.service \
+sudo systemd-analyze verify /etc/systemd/system/picstead{,-run,-send,-share}.service \
 	/etc/systemd/system/picstead-{run,send}.{timer,path}
 
 photos=$(mktemp -d)
@@ -182,6 +182,24 @@ done
 [ -z "$(waiting)" ] || fail "The notification was not picked up."
 sudo systemctl stop picstead-send.path
 
+# Sharing: guests get one album from a program that sees nothing else.
+sudo sed -i '/^\[sharing\]/,/^enabled/s/^enabled = false/enabled = true/' /etc/picstead/config.toml
+sudo systemctl restart picstead.service
+sudo systemctl start picstead-share.service
+guests=http://127.0.0.1:8421/s
+for address in "$server/api" "$guests"; do
+	curl -sS --fail --retry 20 --retry-delay 1 --retry-all-errors "$address/health"
+done
+album=$(curl -sS --fail -b "$cookies" "$server/api/albums" | field '["albums"][0]["id"]')
+curl -sS --fail -b "$cookies" -H 'X-Picstead: 1' -H 'Content-Type: application/json' \
+	-d "{\"id\":\"$(printf '%032d' 9)\",\"album\":\"$album\",\"days\":1}" "$server/api/shares"
+link=$(curl -sS --fail -b "$cookies" "$server/api/shares" | field '[0]["address"]')
+link=$guests/${link##*/}
+curl -sS --fail -o /dev/null "$link" || fail "Guests do not get the page."
+image=$(curl -sS --fail "$link/album" | field '["photos"][0]["name"]')
+curl -sS --fail -o /dev/null "$link/$image.jpg" || fail "Guests do not get the photos."
+sudo systemctl stop picstead-share.service
+
 # The same limits as the run, but with a program that tries to exceed them.
 probe=/opt/picstead/probe.py
 override=/run/systemd/system/picstead-run.service.d
@@ -237,5 +255,34 @@ sudo -u picstead-service touch "$outbox/waiting/probe"
 sudo systemctl start picstead-send.service || fail "The sending of notifications sees too much."
 sudo test -e "$outbox/probe" || fail "The program for notifications did not start."
 sudo rm -r "$override" "$probe" "$outbox/probe" "$outbox/waiting/probe"
+sudo systemctl daemon-reload
+
+# Sharing, the only part that can be reached from the internet
+sudo tee "$probe" >/dev/null <<'PYTHON'
+import os
+import socket
+
+
+def refused(action):
+    try:
+        action()
+    except OSError:
+        return True
+    return False
+
+
+assert os.listdir("/var/lib/picstead") == ["shared"]
+assert os.listdir("/var/lib/picstead/shared")
+assert refused(lambda: open("/var/lib/picstead/shared/new", "w"))
+assert refused(lambda: os.listdir("/mnt")) or not os.listdir("/mnt")
+assert refused(lambda: socket.create_connection(("1.1.1.1", 443), timeout=3))
+PYTHON
+override=/run/systemd/system/picstead-share.service.d
+sudo mkdir -p "$override"
+printf '[Service]\nType=oneshot\nRestart=no\nExecStart=\nExecStart=/usr/bin/python3 %s\n' "$probe" |
+	sudo tee "$override/test.conf" >/dev/null
+sudo systemctl daemon-reload
+sudo systemctl start picstead-share.service || fail "The program for guests sees too much."
+sudo rm -r "$override" "$probe"
 sudo systemctl daemon-reload
 echo "Everything is fine."

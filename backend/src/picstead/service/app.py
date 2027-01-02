@@ -48,6 +48,7 @@ from picstead.service import (
     photographers,
     review,
     search,
+    sharing,
     sort_requests,
     sorting,
     stacks,
@@ -96,6 +97,18 @@ _SECURITY_HEADERS = {
 
 
 T = TypeVar("T")
+
+
+class NewShare(BaseModel):
+    """A link to an album for guests"""
+
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    album: str = Field(max_length=64)
+    days: int = Field(ge=1, le=366)
+    password: str | None = Field(
+        None, min_length=sharing.MIN_PASSWORD, max_length=accounts.MAX_PASSWORD
+    )
+    details: bool = False
 
 
 class Credentials(BaseModel):
@@ -521,6 +534,7 @@ def create_app(config: Config) -> FastAPI:
         if config.notifications
         else None
     )
+    sharer = sharing.Sharer(config, config.sharing, area_store) if config.sharing else None
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -536,7 +550,11 @@ def create_app(config: Config) -> FastAPI:
             backup.start()
         if notifier:
             notifier.start()
+        if sharer:
+            sharer.start()
         yield
+        if sharer:
+            sharer.stop()
         if notifier:
             notifier.stop()
         if backup:
@@ -804,6 +822,7 @@ def create_app(config: Config) -> FastAPI:
             "backup": backup and backup.state(),
             "runLate": run is not None and notifications.is_late(run["finished_at"], config),
             "notifications": config.notifications is not None,
+            "sharing": sharer is not None and current.edits,
             "logCopy": log_copy and {"at": log_copy.finished_at, "failed": log_copy.failed},
         }
 
@@ -1903,6 +1922,40 @@ def create_app(config: Config) -> FastAPI:
         if len(found) != len(set(wanted)):
             raise HTTPException(404, "Unknown photo")
         return found
+
+    def links(
+        connection: sqlite3.Connection, snapshot: sqlite3.Connection | None, current: Session
+    ) -> list[dict[str, Any]]:
+        if snapshot is None or not config.sharing or not current.edits:
+            return []
+        return sharing.find(connection, snapshot, area_ids(current), config.sharing)
+
+    @app.get("/api/shares")
+    def shares(current: SignedIn, snapshot: Library, connection: Database) -> list[dict[str, Any]]:
+        """Everybody who may change the album also sees and ends its links."""
+        return links(connection, snapshot, current)
+
+    @app.post("/api/shares", status_code=204)
+    def add_share(
+        body: NewShare, current: SignedIn, snapshot: Library, connection: Database
+    ) -> None:
+        if sharer is None or snapshot is None:
+            raise HTTPException(404, "Sharing is switched off")
+        if not albums.find(snapshot, area_ids(current), body.album):
+            raise HTTPException(404, "Unknown album")
+        try:
+            sharer.add(connection, user=current.user, **body.model_dump())
+        except sharing.NothingToShare as error:
+            raise HTTPException(409, "No photos in this album") from error
+        except (sharing.NoSpace, OSError) as error:
+            raise HTTPException(507, "Cannot copy the photos") from error
+
+    @app.delete("/api/shares/{share}", status_code=204)
+    def end_share(share: str, current: SignedIn, snapshot: Library, connection: Database) -> None:
+        known = links(connection, snapshot, current)
+        if sharer is None or not any(link["id"] == share for link in known):
+            raise HTTPException(404, "Unknown link")
+        sharer.end(connection, share)
 
     @app.get("/api/photos/{photo}/preview")
     def preview(
