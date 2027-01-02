@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "preact/hooks";
+import { useCallback, useContext, useEffect, useState } from "preact/hooks";
 import { ApiError, type Overview, type OwnPlace, api } from "./api";
 import { randomId } from "./edits";
 import { useEdits } from "./edits-hook";
@@ -8,6 +8,7 @@ import { countryName, townName } from "./names";
 import { useNotify } from "./notify";
 import { PageHeader } from "./page-header";
 import { RADII } from "./place-dialog";
+import { MayChange } from "./rights";
 import { EMPTY, searchAddress } from "./search";
 import { Dialog } from "./selection";
 
@@ -24,6 +25,7 @@ interface Props {
 export function PlacesPage({ areas, state, onError }: Props) {
   const edits = useEdits();
   const notify = useNotify();
+  const mayChange = useContext(MayChange);
   const [places, setPlaces] = useState<OwnPlace[] | null>(null);
   const [problem, setProblem] = useState("");
   const [editing, setEditing] = useState<OwnPlace | null>(null);
@@ -59,7 +61,9 @@ export function PlacesPage({ areas, state, onError }: Props) {
       <p role="status" class={problem ? "warning" : "dim"}>
         {problem ||
           (places &&
-            t("Open a photo taken there and choose “Name this place” in its details. All photos around it then have this place."))}
+            (mayChange
+              ? t("Open a photo taken there and choose “Name this place” in its details. All photos around it then have this place.")
+              : !places.length && t("No own places yet.")))}
       </p>
       <ul>
         {places?.map((place) => (
@@ -68,13 +72,15 @@ export function PlacesPage({ areas, state, onError }: Props) {
               <a href={searchAddress({ ...EMPTY, q: place.name })}>{place.name}</a>
               <small class="dim">{described(place)}</small>
             </span>
-            <button
-              type="button"
-              aria-label={t("Change {name}", { name: place.name })}
-              onClick={() => setEditing(place)}
-            >
-              {t("Change")}
-            </button>
+            {mayChange && (
+              <button
+                type="button"
+                aria-label={t("Change {name}", { name: place.name })}
+                onClick={() => setEditing(place)}
+              >
+                {t("Change")}
+              </button>
+            )}
           </li>
         ))}
       </ul>

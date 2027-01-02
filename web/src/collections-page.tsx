@@ -24,7 +24,7 @@ export function CollectionsPage({ overview, onError }: Props) {
   const edits = useEdits();
   const { collectionVersion } = edits;
   const run = overview.run?.id;
-  const { faces } = overview;
+  const { faces, edits: mayChange } = overview;
   const [albums, setAlbums] = useState<{ run: string; albums: Album[] } | null>(null);
   const [people, setPeople] = useState<PeopleResult["people"]>([]);
   const [trips, setTrips] = useState<Trip[]>([]);
@@ -42,12 +42,13 @@ export function CollectionsPage({ overview, onError }: Props) {
         },
       );
     load(api.albums(), setAlbums);
-    load(api.trips(localDate()), (found) => setTrips(found.trips));
+    // They are only suggestions for new albums.
+    if (mayChange) load(api.trips(localDate()), (found) => setTrips(found.trips));
     if (faces) load(api.people(), (found) => setPeople(found.people));
     return () => {
       current = false;
     };
-  }, [run, faces, collectionVersion, onError]);
+  }, [run, faces, mayChange, collectionVersion, onError]);
 
   const shown = albums?.albums.slice(0, IN_STRIP) ?? [];
   const [trip] = trips;

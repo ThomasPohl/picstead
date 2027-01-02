@@ -1276,6 +1276,13 @@ span.face,
   margin-top: 6px;
 }
 
+.sheet .persons > span {
+  width: 92px;
+  font-size: 14px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
 .sheet .persons button {
   width: 92px;
   padding: 0;

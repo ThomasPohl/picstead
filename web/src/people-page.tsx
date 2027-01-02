@@ -1,9 +1,10 @@
 import { createPortal } from "preact/compat";
-import { useEffect, useLayoutEffect, useState } from "preact/hooks";
+import { useContext, useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { ApiError, type FaceGroup, type PeopleResult, api, faceUrl } from "./api";
 import { useEdits } from "./edits-hook";
 import { count, errorText, number } from "./format";
 import { useNotify } from "./notify";
+import { MayChange } from "./rights";
 import { EMPTY, searchAddress } from "./search";
 import { Dialog, NameForm } from "./selection";
 import { PageHeader } from "./page-header";
@@ -73,7 +74,8 @@ export function PeoplePage({ state, onError }: Props) {
   }
 
   const people = found?.people ?? [];
-  const groups = found?.groups ?? [];
+  const mayChange = useContext(MayChange);
+  const groups = (mayChange && found?.groups) || [];
   return (
     <main class="photos albums people" aria-busy={state !== undefined && !loaded && !problem}>
       <PageHeader title={t("People")} back={["#collections", t("Collections")]} />
@@ -244,6 +246,7 @@ function Names({ title, names, busy, onName }: NamesProps) {
 
 /** Rename, for the page of a person. An existing name joins both. */
 export function PersonTools({ name }: { name: string }) {
+  const mayChange = useContext(MayChange);
   const { busy, change } = usePeopleChange();
   const [renaming, setRenaming] = useState(false);
 
@@ -258,12 +261,16 @@ export function PersonTools({ name }: { name: string }) {
       <a class="button" href={PEOPLE}>
         {t("All people")}
       </a>
-      <a class="button" href={facesAddress(name)}>
-        {t("Check faces")}
-      </a>
-      <button type="button" disabled={busy} onClick={() => setRenaming(true)}>
-        {t("Rename")}
-      </button>
+      {mayChange && (
+        <>
+          <a class="button" href={facesAddress(name)}>
+            {t("Check faces")}
+          </a>
+          <button type="button" disabled={busy} onClick={() => setRenaming(true)}>
+            {t("Rename")}
+          </button>
+        </>
+      )}
       {renaming && (
         <Dialog title={t("Rename person")} onClose={() => setRenaming(false)}>
           <NameForm

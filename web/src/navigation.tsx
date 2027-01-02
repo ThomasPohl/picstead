@@ -39,7 +39,7 @@ export interface Collection {
 }
 
 /** Everything that groups photos. A new kind of collection only needs an entry here. */
-export function collections({ areas, faces, meters }: Overview): Collection[] {
+export function collections({ areas, faces, meters, edits }: Overview): Collection[] {
   const own = areas.length > 1 ? areas.filter(({ others }) => !others.length) : [];
   return [
     { name: t("Albums"), address: ALBUMS, icon: <Album /> },
@@ -58,7 +58,8 @@ export function collections({ areas, faces, meters }: Overview): Collection[] {
       icon: <Lock />,
     })),
     ...(meters ? [{ name: t("Meters"), address: METERS, icon: <Chart /> }] : []),
-    { name: t("Cameras"), address: CAMERAS, icon: <Camera /> },
+    // Only for assigning them to people
+    ...(edits ? [{ name: t("Cameras"), address: CAMERAS, icon: <Camera /> }] : []),
   ];
 }
 
@@ -109,7 +110,7 @@ export function Navigation({ page, overview, waiting }: Props) {
         ))}
       </ul>
       {link(t("Search"), searchAddress(), <Search />, "search")}
-      {link(t("Tasks"), TASKS, <Tasks />, "tasks", waiting)}
+      {overview.edits && link(t("Tasks"), TASKS, <Tasks />, "tasks", waiting)}
       {link(t("Account"), ACCOUNT, <Person />, "account")}
     </nav>
   );

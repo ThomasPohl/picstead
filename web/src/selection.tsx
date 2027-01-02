@@ -12,7 +12,7 @@ import { Album as AlbumIcon, Heart, Pencil, Share, Trash } from "./icons";
 import { useNotify } from "./notify";
 import { PhotographerDialog, usePhotographerChange } from "./photographer-dialog";
 import { PlaceDialog, usePlaceChange } from "./place-dialog";
-import { MayDelete } from "./rights";
+import { MayChange, MayDelete } from "./rights";
 import { ShareDialog } from "./share-dialog";
 import { TagDialog, changeTags } from "./tag-dialog";
 import { useTiles } from "./tiles-hook";
@@ -45,6 +45,7 @@ export function SelectionBar({ run, photos, album, tag, person, onRemove, onDone
   const [comparing, setComparing] = useState(false);
   const [looking, setLooking] = useState(false);
   const areas = useContext(AreasContext);
+  const mayChange = useContext(MayChange);
   const mayDelete = useContext(MayDelete);
   const changeArea = useAreaChange(onChanged);
   const changePlace = usePlaceChange();
@@ -176,24 +177,28 @@ export function SelectionBar({ run, photos, album, tag, person, onRemove, onDone
           onClose={() => setLooking(false)}
         />
       )}
-      <button
-        type="button"
-        class="round"
-        aria-label={favorites ? t("Remove from favorites") : t("Mark as favorite")}
-        disabled={unusable}
-        onClick={favorite}
-      >
-        <Heart filled={favorites} />
-      </button>
-      <button
-        type="button"
-        class="round"
-        aria-label={t("Add to album")}
-        disabled={unusable}
-        onClick={() => setChoosing(true)}
-      >
-        <AlbumIcon />
-      </button>
+      {mayChange && (
+        <button
+          type="button"
+          class="round"
+          aria-label={favorites ? t("Remove from favorites") : t("Mark as favorite")}
+          disabled={unusable}
+          onClick={favorite}
+        >
+          <Heart filled={favorites} />
+        </button>
+      )}
+      {mayChange && (
+        <button
+          type="button"
+          class="round"
+          aria-label={t("Add to album")}
+          disabled={unusable}
+          onClick={() => setChoosing(true)}
+        >
+          <AlbumIcon />
+        </button>
+      )}
       <button
         type="button"
         class="round"
@@ -203,15 +208,17 @@ export function SelectionBar({ run, photos, album, tag, person, onRemove, onDone
       >
         <Share />
       </button>
-      <button
-        type="button"
-        class="round"
-        aria-label={t("Change details")}
-        disabled={unusable}
-        onClick={() => setChanging(true)}
-      >
-        <Pencil />
-      </button>
+      {mayChange && (
+        <button
+          type="button"
+          class="round"
+          aria-label={t("Change details")}
+          disabled={unusable}
+          onClick={() => setChanging(true)}
+        >
+          <Pencil />
+        </button>
+      )}
       {mayDelete && (
         <button
           type="button"
@@ -228,17 +235,17 @@ export function SelectionBar({ run, photos, album, tag, person, onRemove, onDone
           {t("Compare")}
         </button>
       )}
-      {album?.own && (
+      {mayChange && album?.own && (
         <button type="button" disabled={unusable} onClick={() => remove(album)}>
           {t("Remove from album")}
         </button>
       )}
-      {tag && (
+      {mayChange && tag && (
         <button type="button" disabled={unusable} onClick={() => setTags([tag], false)}>
           {t("Remove tag")}
         </button>
       )}
-      {person && (
+      {mayChange && person && (
         <button type="button" disabled={unusable} onClick={() => notThis(person)}>
           {t("Not {name}", { name: person })}
         </button>
@@ -302,10 +309,14 @@ export function SelectionBar({ run, photos, album, tag, person, onRemove, onDone
             title: photoDate(photo),
             detail: pixels(photo),
           }))}
-          onKeep={(id) => {
-            setComparing(false);
-            void trash(photos.filter((photo) => photo[0] !== id));
-          }}
+          onKeep={
+            mayDelete
+              ? (id) => {
+                  setComparing(false);
+                  void trash(photos.filter((photo) => photo[0] !== id));
+                }
+              : undefined
+          }
           onClose={() => setComparing(false)}
         />
       )}
@@ -541,6 +552,7 @@ export function AlbumTools({ album, onDeleted }: { album: Album; onDeleted: () =
   const restore = () =>
     edits.changeAlbum(album.id, "restore").catch((error) => notify({ text: errorText(error) }));
 
+  if (!useContext(MayChange)) return null;
   return (
     <p class="choices">
       <button type="button" disabled={busy} onClick={() => setRenaming(true)}>

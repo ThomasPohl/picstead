@@ -49,6 +49,7 @@ class NewUser(BaseModel):
     name: Name
     password: Password
     admin: bool = False
+    edits: bool = True
     deletes: bool = True
 
 
@@ -56,6 +57,7 @@ class UserChange(BaseModel):
     password: Password | None = None
     admin: bool | None = None
     meters: bool | None = None
+    edits: bool | None = None
     deletes: bool | None = None
 
 
@@ -124,6 +126,7 @@ def routes(
                     "name": row["name"],
                     "admin": bool(row["admin"]),
                     "meters": bool(row["meters"]),
+                    "edits": bool(row["edits"]),
                     "deletes": bool(row["deletes"]),
                     "lastSeen": row["last_seen"],
                 }
@@ -167,6 +170,9 @@ def routes(
         with account_errors():
             accounts.add_user(connection, name, body.password, admin=body.admin)
         log_change(connection, current.user, "user-add", name)
+        if not body.edits:
+            accounts.set_edits(connection, name, allowed=False)
+            log_change(connection, current.user, "edits-off", name)
         if not body.deletes:
             accounts.set_deletes(connection, name, allowed=False)
             log_change(connection, current.user, "deletes-off", name)
@@ -182,6 +188,10 @@ def routes(
         if body.meters is not None:
             accounts.set_meters(connection, name, body.meters)
             action = "meters-on" if body.meters else "meters-off"
+            log_change(connection, current.user, action, name)
+        if body.edits is not None:
+            accounts.set_edits(connection, name, body.edits)
+            action = "edits-on" if body.edits else "edits-off"
             log_change(connection, current.user, action, name)
         if body.deletes is not None:
             accounts.set_deletes(connection, name, body.deletes)

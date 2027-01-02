@@ -50,6 +50,8 @@ export const CHANGES: Record<string, string> = {
   "admin-off": t("Administration withdrawn"),
   "meters-on": t("Meters switched on"),
   "meters-off": t("Meters switched off"),
+  "edits-on": t("Changing allowed"),
+  "edits-off": t("Changing forbidden"),
   "deletes-on": t("Deleting allowed"),
   "deletes-off": t("Deleting forbidden"),
   "area-add": t("Storage location added"),

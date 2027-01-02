@@ -6,6 +6,7 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
+from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 from picstead import run_status
@@ -89,6 +90,7 @@ def test_accounts(admin: TestClient) -> None:
         "name": "carla",
         "admin": False,
         "meters": True,
+        "edits": True,
         "deletes": True,
         "lastSeen": None,
     }
@@ -272,3 +274,61 @@ def test_users_who_may_not_delete(managed: Library, admin: TestClient) -> None:
         assert put(ben, 0) == 204
         assert admin.put("/api/admin/users/ben", json={"deletes": True}).status_code == 204
         assert put(ben, 1, "/many") == 204
+
+
+def test_users_who_may_only_view(managed: Library, admin: TestClient) -> None:
+    run(managed.config)
+    app = create_app(managed.config)
+    with TestClient(app, headers=GUARD) as ben:
+        assert sign_in(ben, "ben") == 204
+        photo = ben.get("/api/search?area=shared").json()["photos"][0][0]
+
+        def favorite() -> int:
+            body = {"id": random.randbytes(16).hex(), "field": "favorite", "value": 1}
+            return ben.post("/api/changes", json={**body, "photo": photo}).status_code
+
+        assert favorite() == 204
+        assert admin.put("/api/admin/users/ben", json={"edits": False}).status_code == 204
+        overview = ben.get("/api/overview").json()
+        # Without changes, there is no deleting either.
+        assert overview["edits"] is overview["deletes"] is False
+        assert favorite() == 403
+        assert ben.get(f"/api/photos/{photo}/preview").status_code == 200
+
+        own = {
+            *("/api/session", "/api/password", "/api/account", "/api/access"),
+            *("/api/devices/{device_id}", "/api/access/{access_id}", "/api/highlights/hidden"),
+        }
+        closed = [
+            (method, route.path)
+            for route in app.routes
+            if isinstance(route, APIRoute)
+            and route.path.startswith("/api/")
+            and not route.path.startswith("/api/admin")
+            and route.path not in own
+            for method in (route.methods or set()) - {"GET", "HEAD"}
+        ]
+        assert len(closed) > 20
+        # Also finds routes that are added later.
+        for method, path in closed:
+            assert ben.request(method, path, json={}).status_code == 403, path
+
+        # What belongs to the account itself stays open.
+        theme = {"id": random.randbytes(16).hex(), "theme": "favorites", "hidden": True}
+        assert ben.post("/api/highlights/hidden", json=theme).status_code == 204
+        assert ben.put("/api/account", json={"meters": False}).status_code == 204
+        password = {"current": PASSWORD, "new": NEW}
+        assert ben.post("/api/password", json=password).status_code == 204
+
+    assert admin.put("/api/admin/users/ben", json={"edits": True}).status_code == 204
+    state = admin.get("/api/admin").json()
+    assert all(user["edits"] and user["deletes"] for user in state["users"])
+
+
+def test_new_user_who_may_only_view(admin: TestClient) -> None:
+    add = {"name": "carla", "password": NEW, "edits": False}
+    assert admin.post("/api/admin/users", json=add).status_code == 204
+    users = {user["name"]: user for user in admin.get("/api/admin").json()["users"]}
+    assert users["carla"]["edits"] is False
+    changes = admin.get("/api/admin/run").json()["changes"]
+    assert [change["action"] for change in changes[:2]] == ["edits-off", "user-add"]

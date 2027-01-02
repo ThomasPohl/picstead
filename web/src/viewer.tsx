@@ -8,7 +8,7 @@ import { Heart, Info, Play, Rotate, Share, Stack, Trash } from "./icons";
 import { InfoSheet } from "./info";
 import { type Layout, type Position, neighbor } from "./layout";
 import type { Library } from "./library";
-import { MayDelete } from "./rights";
+import { MayChange, MayDelete } from "./rights";
 import { ShareDialog } from "./share-dialog";
 import { Slide, needsOriginal, screenSize, sizeOf } from "./slide";
 import { useNotify } from "./notify";
@@ -71,8 +71,9 @@ export function Viewer({ layout, library, position, onMove, onClose, onLeaving, 
     setPlaying(false);
   }, [position.month, position.index]);
 
+  const mayChange = useContext(MayChange);
   function change(field: EditField, value: number) {
-    if (!photo) return;
+    if (!photo || !mayChange) return;
     setNotice(null);
     edits.change(photo[0], field, value).catch(() => {
       setNotice({ text: t("The change was not saved.") });
@@ -81,7 +82,7 @@ export function Viewer({ layout, library, position, onMove, onClose, onLeaving, 
   }
   const toggleFavorite = () => change("favorite", favorite ? 0 : 1);
   function rotate() {
-    if (!photo?.[2]) return;
+    if (!photo?.[2] || !mayChange) return;
     change("rotation", (rotation + 90) % 360);
     const undo = () => change("rotation", rotation);
     setNotice({ text: t("Rotated. The original remains unchanged."), undo });
@@ -328,15 +329,17 @@ export function Viewer({ layout, library, position, onMove, onClose, onLeaving, 
         >
           <Share />
         </button>
-        <button
-          type="button"
-          class="round"
-          aria-label={t("Rotate right")}
-          disabled={!photo?.[2]}
-          onClick={rotate}
-        >
-          <Rotate />
-        </button>
+        {mayChange && (
+          <button
+            type="button"
+            class="round"
+            aria-label={t("Rotate right")}
+            disabled={!photo?.[2]}
+            onClick={rotate}
+          >
+            <Rotate />
+          </button>
+        )}
         <button
           type="button"
           class="round"
@@ -347,16 +350,18 @@ export function Viewer({ layout, library, position, onMove, onClose, onLeaving, 
         >
           <Info />
         </button>
-        <button
-          type="button"
-          class="round"
-          aria-label={t("Favorite")}
-          aria-pressed={favorite === 1}
-          disabled={!photo}
-          onClick={toggleFavorite}
-        >
-          <Heart filled={favorite === 1} />
-        </button>
+        {mayChange && (
+          <button
+            type="button"
+            class="round"
+            aria-label={t("Favorite")}
+            aria-pressed={favorite === 1}
+            disabled={!photo}
+            onClick={toggleFavorite}
+          >
+            <Heart filled={favorite === 1} />
+          </button>
+        )}
         {mayDelete && (
           <button
             type="button"
