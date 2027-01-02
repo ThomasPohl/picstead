@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
-import { type Photo, api, liveUrl, originalUrl, previewUrl } from "./api";
+import { type Info, type Photo, api, liveUrl, originalUrl, previewUrl } from "./api";
+import { FaceNames } from "./face-names";
 import { photoName } from "./format";
 import { Play } from "./icons";
 import { type Size, fit } from "./zoom";
@@ -18,6 +19,7 @@ interface Props {
   /** Height of the bar at the top, which must not cover the controls of a video */
   margin: number;
   sharp: boolean;
+  faces?: Info["faces"];
   playing: boolean;
   onPlay: () => void;
   /** The video of a Live Photo has finished. */
@@ -52,7 +54,7 @@ type PictureProps = Omit<Props, "photo" | "margin" | "playing" | "onPlay" | "onE
  * The tile stands in until the preview is there. It shows the middle of the photo.
  * The original covers the preview as soon as someone zooms in far enough.
  */
-function Picture({ photo, rotation, tile, screen, sharp, onProblem }: PictureProps) {
+function Picture({ photo, rotation, tile, screen, sharp, faces = [], onProblem }: PictureProps) {
   const [state, setState] = useState<"loading" | "loaded" | "failed">("loading");
   const [original, setOriginal] = useState<"loading" | "loaded" | "failed">("loading");
   const size = fit(sizeOf(photo, rotation), screen);
@@ -99,6 +101,7 @@ function Picture({ photo, rotation, tile, screen, sharp, onProblem }: PicturePro
           onError={() => setOriginal("failed")}
         />
       )}
+      {state === "loaded" && <FaceNames faces={faces} rotation={rotation} />}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { EditField } from "./api";
 import { useEdits } from "./edits-hook";
+import { useFaces } from "./face-names";
 import { photoDate, photoName } from "./format";
 import { Gestures } from "./gestures";
 import { Heart, Info, Play, Rotate, Share, Stack } from "./icons";
@@ -56,6 +57,10 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem, 
   const [playing, setPlaying] = useState(false);
   const [details, setDetails] = useState(false);
   const [sharing, setSharing] = useState(false);
+  /** Only a mouse can point at a face without opening or moving anything. */
+  const [mouse, setMouse] = useState(false);
+  // Names may change in the details, so they load again afterwards.
+  const faces = useFaces(photo, mouse && !details);
   useLayoutEffect(() => {
     setNotice(null);
     setSharp(false);
@@ -114,6 +119,8 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem, 
         if (!frame) return;
         frame.style.transition = animate ? `transform ${duration()}ms` : "none";
         frame.style.transform = `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.scale})`;
+        // Names keep their size.
+        frame.style.setProperty("--zoom", String(zoom.scale));
       },
     });
   });
@@ -122,6 +129,7 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem, 
   useLayoutEffect(() => {
     for (const frame of track.current?.querySelectorAll<HTMLElement>(".frame") ?? []) {
       frame.style.transform = "";
+      frame.style.removeProperty("--zoom");
     }
     gestures.reset();
   }, [gestures, position.month, position.index, rotation, screen]);
@@ -202,9 +210,10 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem, 
           event.currentTarget.setPointerCapture(event.pointerId);
           gestures.down(event.pointerId, relative(event), event.timeStamp);
         }}
-        onPointerMove={(event) =>
-          gestures.move(event.pointerId, relative(event), event.timeStamp)
-        }
+        onPointerMove={(event) => {
+          if (event.pointerType === "mouse") setMouse(true);
+          gestures.move(event.pointerId, relative(event), event.timeStamp);
+        }}
         onPointerUp={(event) => gestures.up(event.pointerId, event.timeStamp)}
         onPointerCancel={(event) => gestures.up(event.pointerId, event.timeStamp, true)}
       >
@@ -225,6 +234,7 @@ export function Viewer({ layout, library, position, onMove, onClose, onProblem, 
                 screen={screen}
                 margin={bar.current?.offsetHeight ?? 0}
                 sharp={side === 0 && sharp}
+                faces={side === 0 ? faces : []}
                 playing={side === 0 && playing}
                 onPlay={() => {
                   setBars(true);

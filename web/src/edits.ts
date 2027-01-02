@@ -98,8 +98,9 @@ export class Edits {
 
   /** Returns how to take it back. As with tags, pages only notice after collectionsChanged. */
   async changePeople(change: PeopleRequest): Promise<() => Promise<void>> {
-    const { photos = [] } = "photos" in change ? change : {};
-    const parts = photos.length ? chunks(photos).map((part) => ({ ...change, photos: part })) : [change];
+    let parts = [change];
+    if ("photos" in change) parts = chunks(change.photos).map((photos) => ({ ...change, photos }));
+    else if ("faces" in change) parts = chunks(change.faces).map((faces) => ({ ...change, faces }));
     const done: string[] = [];
     const save = (body: PeopleRequest) =>
       this.enqueue(async (id) => {
@@ -273,6 +274,7 @@ export class Edits {
   }
 }
 
+/** Also for faces, whose limit is the same */
 function chunks(photos: string[]): string[][] {
   const parts: string[][] = [];
   for (let start = 0; start < photos.length; start += MOST_PHOTOS) {

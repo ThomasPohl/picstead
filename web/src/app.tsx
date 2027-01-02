@@ -26,7 +26,8 @@ import { COLLECTIONS, Navigation, TASKS } from "./navigation";
 import { Notices } from "./notify";
 import { ACCOUNT, AccountLink, PageHeader } from "./page-header";
 import { CAMERAS, CamerasPage } from "./cameras-page";
-import { PEOPLE, PeoplePage } from "./people-page";
+import { FacesPage } from "./faces-page";
+import { PEOPLE, PeoplePage, facesIn } from "./people-page";
 import { ReviewPage, reviewOf } from "./review-page";
 import { criteriaOf } from "./search";
 import { Search } from "./search-page";
@@ -204,6 +205,7 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
   const stack = stackOf(page);
   const review = reviewOf(page);
   const theme = themeOf(page);
+  const person = facesIn(page);
   return (
     <EditsContext.Provider value={edits}>
       <AreasContext.Provider value={overview.areas}>
@@ -234,6 +236,8 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
         <MetersPage state={run} onChanged={onRefresh} onError={onError} />
       ) : page === PEOPLE ? (
         <PeoplePage state={run} onError={onError} />
+      ) : person ? (
+        <FacesPage key={person} name={person} state={run} onError={onError} />
       ) : theme ? (
         <CollagePage key={theme} theme={theme} onError={onError} />
       ) : review ? (

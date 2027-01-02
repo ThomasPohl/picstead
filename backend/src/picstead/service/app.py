@@ -1438,6 +1438,12 @@ def create_app(config: Config) -> FastAPI:
             **people.overview(snapshot, faces.get(snapshot), area_ids(current)),
         }
 
+    @app.get("/api/people/faces")
+    def faces_of_person(name: PersonName, current: SignedIn, snapshot: Library) -> list[str]:
+        if snapshot is None:
+            raise HTTPException(404, "Nothing indexed yet")
+        return people.faces_of(snapshot, faces.get(snapshot), area_ids(current), name)
+
     @app.post("/api/people", status_code=204)
     def change_people(
         body: PeopleChange,
