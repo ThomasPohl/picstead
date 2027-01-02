@@ -273,6 +273,8 @@ def in_photo(people: People, photo: str) -> list[dict[str, Any]]:
         {
             "id": face.id,
             "name": people.name_of(face),
+            # Left, top, width and height in percent of the photo
+            "box": [value * 100 / UNIT for value in face.box],
             # Whether a new name should count for the whole group, and how many photos follow
             "whole": face.id not in people.single and not people.groups.get(face.group),
             "others": len({other.photo for other in people.by_group[face.group]}) - 1,

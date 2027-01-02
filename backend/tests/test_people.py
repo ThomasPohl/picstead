@@ -151,6 +151,9 @@ def test_corrections_count_for_one_photo(album: Library) -> None:
         [(photo, info)] = [item for item in photos.items() if item[1]["name"] == "both.png"]
         assert {face["name"] for face in info["faces"]} == {"Eins", "Zwei"}
         assert not any(face["whole"] for face in info["faces"])
+        for left, top, width, height in (face["box"] for face in info["faces"]):
+            assert 0 <= left < left + width <= 100
+            assert 0 <= top < top + height <= 100
 
         wrong = change(client, person="Eins", photos=[photo])
         assert people(client) == {"Eins": 4, "Zwei": 5}

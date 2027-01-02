@@ -263,6 +263,7 @@ Die Suche nach Personen ist ausgeschaltet, bis `[faces]` in der Konfiguration si
 - **Merkmale** stehen nur in `faces.db`. Der Dienst öffnet die Datei nie, und sie gehört nicht zum veröffentlichten Stand. Dort stehen nur Rechtecke und Nummern der Gruppen. Beim Ausschalten löscht der nächste Lauf die Datei.
 - **Namen** gehören zu den Handangaben. Protokoll ist `face_change`, der aktuelle Stand `face_label`, siehe `service/people.py`. Ein Eintrag verweist auf eine Stelle in einem Bild und nicht auf Merkmale oder Gruppen, deshalb übersteht er ein anderes Modell.
 - Ein Name gilt für die ganze Gruppe oder nur für ein Gesicht. Der Eintrag für ein einzelnes Gesicht hat Vorrang. „Niemand“ ist ein leerer Name.
+- In der Großansicht erscheint ein Name, solange die Maus über dem Gesicht steht, siehe `web/src/face-names.tsx`. Auf dem Handy stehen die Namen in den Angaben.
 - Eine Person ist, wie ein Schlagwort, nur ihr Name. Zwei Gruppen mit demselben Namen sind eine Person.
 
 ### Ein anderes Modell
