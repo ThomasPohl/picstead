@@ -3,6 +3,7 @@ import shutil
 import sqlite3
 from collections.abc import Iterator
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +14,7 @@ from picstead import testdata, towns
 from picstead.config import Config, load_config
 from picstead.library import DATABASE
 from picstead.nightly import apart, places
+from picstead.nightly.places import Gazetteer
 from picstead.service import accounts, changes
 from picstead.service.app import create_app
 
@@ -75,6 +77,23 @@ def few_towns(monkeypatch: pytest.MonkeyPatch) -> None:
         towns.write(folder, rows, names)
 
     monkeypatch.setattr(places, "write_towns", write)
+
+
+@lru_cache(maxsize=1)
+def _shared_gazetteer() -> Gazetteer:
+    return Gazetteer()
+
+
+@pytest.fixture(autouse=True)
+def one_gazetteer(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Loading all towns takes more than a second, and looking them up changes nothing."""
+    monkeypatch.setattr(places, "Gazetteer", _shared_gazetteer)
+
+
+@pytest.fixture(autouse=True)
+def quick_passwords(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Passwords are slow to check on purpose. test_accounts.py uses the real strength."""
+    monkeypatch.setattr(accounts, "_COST", {"n": 2**4, "r": 8, "p": 1})
 
 
 @pytest.fixture
