@@ -9,8 +9,8 @@ fail() {
 	exit 1
 }
 
-sudo systemd-analyze verify /etc/systemd/system/picstead{,-run,-send,-share}.service \
-	/etc/systemd/system/picstead-{run,send}.{timer,path}
+sudo systemd-analyze verify /etc/systemd/system/picstead{,-run,-send,-share,-publish}.service \
+	/etc/systemd/system/picstead-{run,send,publish}.{timer,path}
 
 photos=$(mktemp -d)
 (cd backend && uv run --quiet --no-default-groups picstead testdata "$photos/test" \
@@ -285,4 +285,31 @@ sudo systemctl daemon-reload
 sudo systemctl start picstead-share.service || fail "The program for guests sees too much."
 sudo rm -r "$override" "$probe"
 sudo systemctl daemon-reload
+
+# Meter readings: a file that waits goes to a broker, here a very small one.
+sudo sed -i '/^\[\(contents\|meters\|mqtt\)\]/,/^enabled/s/^enabled = false/enabled = true/' \
+	/etc/picstead/config.toml
+sudo sed -i '/^\[mqtt\]/,/^host/s/^host = .*/host = "127.0.0.1"/' /etc/picstead/config.toml
+sudo systemctl stop picstead.service
+python3 - >"$photos/broker" <<'PYTHON' &
+import socket
+
+with socket.create_server(("127.0.0.1", 1883)) as server:
+    server.settimeout(60)
+    connection, _ = server.accept()
+    connection.recv(1000)
+    connection.sendall(b"\x20\x02\x00\x00")
+    print(connection.recv(1000), flush=True)
+    connection.sendall(b"\x40\x02\x00\x01")
+PYTHON
+readings=/var/lib/picstead/readings
+sudo systemctl start picstead-publish.path
+echo '{"picstead/meters/gas/1/value": "12.5"}' |
+	sudo -u picstead-service tee "$readings/waiting.json" >/dev/null
+for _ in $(seq 30); do
+	if sudo test -e "$readings/sent.json"; then break; fi
+	sleep 1
+done
+sudo test -e "$readings/sent.json" || fail "The readings were not passed on."
+grep -q 'gas/1/value.*12.5' "$photos/broker" || fail "The broker did not get the reading."
 echo "Everything is fine."

@@ -57,6 +57,21 @@ minutes = 60
 enabled = false
 minutes = 30
 
+# Pass the newest reading of each meter on to home automation, through an MQTT broker in the home
+# network. Needs [meters] and two more units, see docs/raspberry-pi.md.
+[mqtt]
+enabled = false
+host = "192.168.1.10"
+port = 1883
+# Encrypted. The broker then needs a certificate that the device trusts.
+tls = false
+user = ""
+# password_file = "/etc/picstead/mqtt-password"
+topic = "picstead/meters"
+# Meters in photos of these areas. Everybody with access to the broker sees their readings.
+areas = ["shared"]
+folder = "/var/lib/picstead/readings"
+
 # Another computer can prepare previews, people, contents and videos and put the results into
 # this folder, see docs/raspberry-pi.md.
 # [helper]

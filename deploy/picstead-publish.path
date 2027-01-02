@@ -1,0 +1,10 @@
+[Unit]
+Description=Picstead: pass on meter readings as soon as there are new ones
+
+# The service has no access to the network. It only changes this file.
+[Path]
+PathChanged=/var/lib/picstead/readings/waiting.json
+Unit=picstead-publish.service
+
+[Install]
+WantedBy=multi-user.target

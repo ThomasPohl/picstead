@@ -25,6 +25,8 @@ ReadWritePaths=-/mnt/entries -/mnt/handangaben
 ReadWritePaths=-/var/lib/picstead/settings
 # Notifications. Only picstead-send.service may use the internet.
 ReadWritePaths=-/var/lib/picstead/outbox
+# Meter readings. Only picstead-publish.service may hand them to other devices.
+ReadWritePaths=-/var/lib/picstead/readings
 # Copies of shared previews. Only picstead-share.service may show them to guests.
 ReadWritePaths=-/var/lib/picstead/shared
 IPAddressDeny=any
