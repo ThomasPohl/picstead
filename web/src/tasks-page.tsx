@@ -99,10 +99,10 @@ export function TasksPage({ overview, cleanup: { found, failed } }: Props) {
       <GapsList areas={overview.areas} state={overview.run?.id} />
       <section>
         <h2>{t("Folders")}</h2>
-        <p class="dim">{t("Which photo would move where when sorting into folders? Nothing is moved yet.")}</p>
+        <p class="dim">{t("You see a preview first. Nothing is moved until you confirm it.")}</p>
         <p>
           <a class="button" href={SORTING}>
-            {t("View preview")}
+            {t("Sort photos into folders")}
           </a>
         </p>
       </section>

@@ -979,9 +979,9 @@ export const de = {
   "Nothing to decide.": "Nichts zu entscheiden.",
   "The tasks cannot be loaded at the moment.": "Die Aufgaben lassen sich gerade nicht laden.",
   Folders: "Ordner",
-  "Which photo would move where when sorting into folders? Nothing is moved yet.":
-    "Welches Bild käme beim Einsortieren wohin? Verschoben wird noch nichts.",
-  "View preview": "Vorschau ansehen",
+  "You see a preview first. Nothing is moved until you confirm it.":
+    "Du siehst zuerst eine Vorschau. Erst wenn du sie bestätigst, wird etwas verschoben.",
+  "Sort photos into folders": "Bilder einsortieren",
   "Import photos from Google Photos or iCloud.":
     "Bilder aus Google Fotos oder iCloud übernehmen.",
   "View import": "Import ansehen",
