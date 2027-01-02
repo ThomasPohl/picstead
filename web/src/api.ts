@@ -47,6 +47,18 @@ export interface Overview {
   run: { id: string; finished_at: string; state: "ok" | "partial" | "failed" } | null;
 }
 
+/** A part of the review of a year: a trip, a month, or photos without a known month */
+export type YearChapter = ({ month: string | null } | Pick<Trip, "first" | "last" | "kind" | "stops">) & {
+  photos: Photo[];
+  /** Which of them are suggested */
+  chosen: string[];
+};
+
+export interface Yearbook {
+  run: string;
+  chapters: YearChapter[];
+}
+
 /** A link to an album for people without an account */
 export interface SharedLink {
   id: string;
@@ -992,6 +1004,10 @@ export const api = {
     signal: AbortSignal,
   ): Promise<Theme & { photos: Photo[] }> =>
     (await request("GET", `collage?${new URLSearchParams({ theme, seed })}`, { signal })).json(),
+  yearbook: async (year: string, photos: number, area: string, signal: AbortSignal): Promise<Yearbook> =>
+    (
+      await request("GET", `yearbook/${year}?${new URLSearchParams({ photos: String(photos), area })}`, { signal })
+    ).json(),
   hiddenThemes: async (): Promise<string[]> => (await request("GET", "highlights/hidden")).json(),
   hideTheme: async (change: { id: string; theme: string; hidden: boolean }): Promise<void> => {
     await request("POST", "highlights/hidden", { body: change });

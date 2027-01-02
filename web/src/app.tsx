@@ -39,6 +39,7 @@ import { tasksIn } from "./tasks";
 import { TasksPage, useCleanup } from "./tasks-page";
 import { SharedLinks } from "./share-link";
 import { Timeline } from "./timeline";
+import { YEARBOOK, YearbookPage } from "./yearbook-page";
 import { t } from "./i18n";
 import { LanguageChoice } from "./language";
 
@@ -242,6 +243,8 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
         <PlacesPage areas={overview.areas} state={run} onError={onError} />
       ) : page === METERS && (overview.meters || !overview.metersOffered) ? (
         <MetersPage state={run} onChanged={onRefresh} onError={onError} />
+      ) : page === YEARBOOK ? (
+        <YearbookPage overview={overview} onError={onError} />
       ) : page === PEOPLE ? (
         <PeoplePage state={run} onError={onError} />
       ) : overview.edits && person ? (

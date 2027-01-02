@@ -2,13 +2,7 @@
 
 These features are planned, but not built yet. The order is a proposal and can change. Each one comes as its own pull request and is removed from this list with it. The [rules that the code relies on](architecture.md#rules-that-the-code-relies-on) apply to all of them.
 
-## 1. Review of the year as a PDF
-
-Picstead is to suggest the best photos of a year from favorites and trips. The suggestion can be changed and saved as a PDF, for example for a photo book.
-
-- To be decided: size of the pages, and whether the app or the nightly run creates the file. The license of a library for this must fit, see [licenses.md](licenses.md).
-
-## 2. Meter readings for home automation
+## 1. Meter readings for home automation
 
 Meter readings are to be passed on to a home automation system. To be decided: whether Picstead sends them, for example through MQTT, or the other system fetches them.
 
