@@ -748,7 +748,7 @@ input[type="radio"] {
   max-width: 520px;
   max-height: 70%;
   margin: 0 auto;
-  padding: 8px 20px max(20px, env(safe-area-inset-bottom));
+  padding: 0 20px max(20px, env(safe-area-inset-bottom));
   overflow-y: auto;
   overscroll-behavior: contain;
   border-radius: 20px 20px 0 0;
@@ -759,6 +759,15 @@ input[type="radio"] {
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+/* The button to close stays in sight. */
+.sheet > header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding: 8px 0;
+  background: #1d1f27;
 }
 
 .sheet h2 {
@@ -1157,7 +1166,15 @@ dialog::backdrop {
 }
 
 dialog > div {
-  padding: 16px 20px 20px;
+  padding: 0 20px 20px;
+}
+
+dialog > div > header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding: 16px 0 4px;
+  background: var(--background);
 }
 
 dialog h2 {
