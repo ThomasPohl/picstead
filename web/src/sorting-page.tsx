@@ -7,6 +7,7 @@ import { PageHeader } from "./page-header";
 import { Dialog } from "./selection";
 import { requestText, sortProblem } from "./sorting";
 import { useTiles } from "./tiles-hook";
+import { Trips } from "./trips";
 import { language, t } from "./i18n";
 
 export const SORTING = "#sorting";
@@ -36,6 +37,8 @@ interface Props {
 /** What sorting into folders would do. Where it is allowed, the run does it after a confirmation. */
 export function SortingPage({ areas, state, onError }: Props) {
   const edits = useEdits();
+  // A new album becomes a folder.
+  const { collectionVersion } = edits;
   const [years, setYears] = useState(false);
   /** Folders with a name whose photos are sorted as well, by number */
   const [released, setReleased] = useState(NO_FOLDERS);
@@ -59,7 +62,7 @@ export function SortingPage({ areas, state, onError }: Props) {
   useEffect(() => {
     if (state === undefined) return;
     return load().stop;
-  }, [state, load]);
+  }, [state, collectionVersion, load]);
   const reload = useCallback(() => load().loaded, [load]);
 
   const targets = found?.targets.slice(0, shown) ?? [];
@@ -80,6 +83,14 @@ export function SortingPage({ areas, state, onError }: Props) {
           : t("Only a preview. Picstead does not move files as long as the configuration does not allow it.")}
       </p>
       {found && <Requests found={found} areas={areas} onDone={reload} />}
+      {found && (
+        <Trips
+          state={state}
+          areas={new Map(areas.map(({ id, name }) => [id, name]))}
+          hint={t("Save a trip or an outing as an album, then its photos get a folder of their own.")}
+          onError={onError}
+        />
+      )}
       {found && (
         <>
           <p role="status">
@@ -103,7 +114,7 @@ export function SortingPage({ areas, state, onError }: Props) {
                   setYears(event.currentTarget.checked);
                 }}
               />
-              {t("Also move {folders} into folders for years", { folders: count(found.outside, t("existing event folder"), t("existing event folders")) })}
+              {t("Also move {folders} into folders for years", { folders: count(found.outside, t("whole folder of one trip or event"), t("whole folders of one trip or event")) })}
             </label>
           )}
           <NamedFolders

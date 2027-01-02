@@ -54,6 +54,7 @@ class NewUser(BaseModel):
 class UserChange(BaseModel):
     password: Password | None = None
     admin: bool | None = None
+    meters: bool | None = None
 
 
 class AreaChange(BaseModel):
@@ -120,6 +121,7 @@ def routes(
                 {
                     "name": row["name"],
                     "admin": bool(row["admin"]),
+                    "meters": bool(row["meters"]),
                     "lastSeen": row["last_seen"],
                 }
                 for row in accounts.all_accounts(connection)
@@ -135,6 +137,7 @@ def routes(
                 for area in areas
             ],
             "editable": store.editable,
+            "meters": config.meters is not None,
             "roots": [str(root) for root in config.photo_roots],
             "canStart": config.run_on_request,
             "unlocked": unlocked.seconds(current.id),
@@ -170,6 +173,10 @@ def routes(
                 raise HTTPException(409, "self")  # so at least one always remains
             accounts.set_admin(connection, name, body.admin)
             log_change(connection, current.user, "admin-on" if body.admin else "admin-off", name)
+        if body.meters is not None:
+            accounts.set_meters(connection, name, body.meters)
+            action = "meters-on" if body.meters else "meters-off"
+            log_change(connection, current.user, action, name)
         if body.password is not None:
             with account_errors():
                 accounts.set_password(connection, name, body.password)

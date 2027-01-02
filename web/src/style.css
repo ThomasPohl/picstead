@@ -1460,6 +1460,10 @@ progress {
   border-radius: 18px;
 }
 
+.trip p small {
+  display: block;
+}
+
 .trip p {
   margin: 10px 0 0;
 }

@@ -1,6 +1,6 @@
 import { type ComponentChildren } from "preact";
 import { useCallback, useEffect, useLayoutEffect, useState } from "preact/hooks";
-import { type Admin, type AreaSettings, type Folders, type RestoreTest, type RunState, ApiError, api } from "./api";
+import { type Account, type Admin, type AreaSettings, type Folders, type RestoreTest, type RunState, ApiError, api } from "./api";
 import { CHANGES, problemText, progressText, restoreText, runText } from "./admin";
 import { dateTime } from "./format";
 import { PageHeader } from "./page-header";
@@ -277,7 +277,7 @@ function Users({ admin, user, open, onChanged, onError }: ListProps) {
               </button>
             )}
             {open && edited === one.name && (
-              <UserForm name={one.name} admin={one.admin} onDone={done} onError={onError} />
+              <UserForm account={one} offersMeters={admin.meters} onDone={done} onError={onError} />
             )}
           </li>
         ))}
@@ -359,7 +359,12 @@ function NewUser({ onDone, onClose, onError }: FormProps & { onClose: () => void
   );
 }
 
-function UserForm({ name, admin, onDone, onError }: FormProps & { name: string; admin: boolean }) {
+function UserForm({
+  account: { name, admin, meters },
+  offersMeters,
+  onDone,
+  onError,
+}: FormProps & { account: Account; offersMeters: boolean }) {
   const { busy, message, start } = useAction(onDone, onError);
   return (
     <form
@@ -368,10 +373,12 @@ function UserForm({ name, admin, onDone, onError }: FormProps & { name: string; 
         const data = new FormData(event.currentTarget);
         const password = String(data.get("password"));
         const wanted = data.has("admin");
+        const shown = offersMeters ? data.has("meters") : meters;
         void start(() =>
           api.changeUser(name, {
             ...(password ? { password } : {}),
             ...(wanted !== admin ? { admin: wanted } : {}),
+            ...(shown !== meters ? { meters: shown } : {}),
           }),
         );
       }}
@@ -382,6 +389,12 @@ function UserForm({ name, admin, onDone, onError }: FormProps & { name: string; 
         <input type="checkbox" name="admin" defaultChecked={admin} />
         {t("May manage Picstead")}
       </label>
+      {offersMeters && (
+        <label class="check">
+          <input type="checkbox" name="meters" defaultChecked={meters} />
+          {t("Sees meter readings")}
+        </label>
+      )}
       {message}
       <p class="actions">
         <Confirmed

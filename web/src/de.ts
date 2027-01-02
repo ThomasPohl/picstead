@@ -148,6 +148,10 @@ export const de = {
   "Password set anew": "Passwort neu gesetzt",
   "Administration allowed": "Verwaltung erlaubt",
   "Administration withdrawn": "Verwaltung entzogen",
+  "Meters switched on": "Zählerstände eingeschaltet",
+  "Meters switched off": "Zählerstände ausgeschaltet",
+  "Sees meter readings": "Sieht Zählerstände",
+  "Show me meter readings": "Zählerstände anzeigen",
   "Storage location added": "Speicherort hinzugefügt",
   "Storage location changed": "Speicherort geändert",
   "Storage location removed": "Speicherort entfernt",
@@ -303,9 +307,9 @@ export const de = {
 
   // collections-page.tsx
   "Trip detected": "Reise erkannt",
+  "Outing detected": "Ausflug erkannt",
   trip: "Reise",
   trips: "Reisen",
-  " detected": " erkannt",
   " and more": " und weitere",
   View: "Ansehen",
   People: "Personen",
@@ -905,8 +909,10 @@ export const de = {
   "a number added to the name, because the name exists there already.":
     "eine Nummer an den Namen, weil es ihn dort schon gibt.",
   "Also move {folders} into folders for years": "Auch {folders} in Jahresordner verschieben",
-  "existing event folder": "vorhandenen Ereignisordner",
-  "existing event folders": "vorhandene Ereignisordner",
+  "whole folder of one trip or event": "ganzen Ordner einer Reise oder eines Ereignisses",
+  "whole folders of one trip or event": "ganze Ordner mit je einer Reise oder einem Ereignis",
+  "Save a trip or an outing as an album, then its photos get a folder of their own.":
+    "Speichere eine Reise oder einen Ausflug als Album, dann bekommen die Bilder einen eigenen Ordner.",
   "Load list of all files": "Liste aller Dateien laden",
   "So far in": "Bisher in",
   "top folder": "oberster Ordner",
@@ -1050,7 +1056,7 @@ export const de = {
 
   // trips.tsx
   "This trip will not be suggested any more.": "Diese Reise wird nicht mehr vorgeschlagen.",
-  "Trips detected": "Reisen erkannt",
+  "Trips and outings detected": "Reisen und Ausflüge erkannt",
   "Show {trips}": "{trips} zeigen",
   "more trip": "weitere Reise",
   "more trips": "weitere Reisen",

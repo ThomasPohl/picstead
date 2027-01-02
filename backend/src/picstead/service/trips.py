@@ -1,4 +1,4 @@
-"""Suggests albums for trips, also for those with several places like a cruise.
+"""Suggests albums for trips, also for those with several places like a cruise, and outings.
 
 A trip is a time away from the places where somebody takes photos all year round. These
 everyday places are found anew for each year, so moving house does no harm. Days at sea
@@ -32,6 +32,8 @@ _FAR_KM = 300
 # Days without a photo that do not end a trip
 _PAUSE, _FAR_PAUSE = 2, 4
 _LEAST_PHOTOS = 10
+# A single day needs more, because a few photos from elsewhere are no outing yet.
+_LEAST_FOR_A_DAY = 15
 # A place is part of everyday life if there are photos from this many weeks of a year ...
 _HOME_WEEKS = 4
 # ... and further places with more weeks, such as that of the grandparents
@@ -311,7 +313,7 @@ def _trip(shots: Sequence[Shot], homes: Homes) -> Trip | None:
         if (shot.own if shot.point is None else (_distance_home(shot, homes) or 0) > _AWAY_KM)
     ]
     first, last = shots[0].day, shots[-1].day
-    if len(shots) < _LEAST_PHOTOS or first == last:
+    if len(shots) < (_LEAST_FOR_A_DAY if first == last else _LEAST_PHOTOS):
         return None
     stops = _stops(shots)
     if not stops:

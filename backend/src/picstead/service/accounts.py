@@ -71,6 +71,10 @@ MIGRATIONS = (
         detail TEXT NOT NULL
     )
     """,
+    """
+    -- Whether this account sees meter readings at all
+    ALTER TABLE user ADD COLUMN meters INTEGER NOT NULL DEFAULT 1
+    """,
 )
 
 
@@ -83,6 +87,7 @@ class Session:
     id: str
     user: str
     admin: bool = False
+    meters: bool = True
 
 
 def open_accounts(folder: Path) -> sqlite3.Connection:
@@ -152,6 +157,12 @@ def set_admin(connection: sqlite3.Connection, name: str, admin: bool) -> None:
         raise AccountError(f"User {name} does not exist")
 
 
+def set_meters(connection: sqlite3.Connection, name: str, shown: bool) -> None:
+    name = normalize_user(name)
+    if not connection.execute("UPDATE user SET meters = ? WHERE name = ?", (shown, name)).rowcount:
+        raise AccountError(f"User {name} does not exist")
+
+
 def check_password(connection: sqlite3.Connection, name: str, password: str) -> bool:
     row = connection.execute(
         "SELECT password FROM user WHERE name = ?", (normalize_user(name),)
@@ -161,7 +172,7 @@ def check_password(connection: sqlite3.Connection, name: str, password: str) -> 
 
 def all_accounts(connection: sqlite3.Connection) -> list[sqlite3.Row]:
     return connection.execute(
-        """SELECT name, admin, max(last_seen) AS last_seen
+        """SELECT name, admin, meters, max(last_seen) AS last_seen
         FROM user LEFT JOIN session ON user = name GROUP BY name ORDER BY name"""
     ).fetchall()
 
@@ -201,7 +212,8 @@ def sign_in(connection: sqlite3.Connection, name: str, password: str, device: st
 
 def find_session(connection: sqlite3.Connection, token: str) -> Session | None:
     row = connection.execute(
-        """SELECT id, user, last_seen, admin FROM session JOIN user ON user.name = session.user
+        """SELECT id, user, last_seen, admin, meters
+        FROM session JOIN user ON user.name = session.user
         WHERE token_hash = ? AND last_seen >= ?""",
         (token_hash(token), _oldest()),
     ).fetchone()
@@ -212,7 +224,7 @@ def find_session(connection: sqlite3.Connection, token: str) -> Session | None:
         connection.execute(
             "UPDATE session SET last_seen = ? WHERE id = ?", (_now().isoformat(), row["id"])
         )
-    return Session(row["id"], row["user"], bool(row["admin"]))
+    return Session(row["id"], row["user"], bool(row["admin"]), bool(row["meters"]))
 
 
 def list_sessions(connection: sqlite3.Connection, user: str) -> list[sqlite3.Row]:

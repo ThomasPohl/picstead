@@ -5,7 +5,7 @@ import { useEdits } from "./edits-hook";
 import { count, errorText, localDate } from "./format";
 import { useNotify } from "./notify";
 import { EMPTY, searchAddress } from "./search";
-import { enumerate, period, tripName } from "./trip-names";
+import { albumName, enumerate, period } from "./trip-names";
 import { useTiles } from "./tiles-hook";
 import { t } from "./i18n";
 import { townName } from "./names";
@@ -16,11 +16,13 @@ const MOST_STOPS = 6;
 interface Props {
   state: string | undefined;
   areas: Map<string, string>;
+  /** Below the title. With it, the page stays open after saving. */
+  hint?: string;
   onError: (error: unknown) => void;
 }
 
 /** Trips that could become albums. Above the albums, and nothing without suggestions. */
-export function Trips({ state, areas, onError }: Props) {
+export function Trips({ state, areas, hint, onError }: Props) {
   const edits = useEdits();
   const notify = useNotify();
   const [found, setFound] = useState<{ run: string; trips: Trip[] } | null>(null);
@@ -51,7 +53,7 @@ export function Trips({ state, areas, onError }: Props) {
     const album = randomId();
     await edits.changeAlbum(album, "create", { name, photos: await api.tripPhotos(trip.id) });
     notify({ text: t("Album “{name}” created.", { name }), undo: () => void undo(() => edits.changeAlbum(album, "delete")) });
-    location.hash = searchAddress({ ...EMPTY, album });
+    if (!hint) location.hash = searchAddress({ ...EMPTY, album });
   }
 
   async function refuse(trip: Trip) {
@@ -74,7 +76,8 @@ export function Trips({ state, areas, onError }: Props) {
 
   return (
     <section class="trips">
-      <h2>{t("Trips detected")}</h2>
+      <h2>{t("Trips and outings detected")}</h2>
+      {hint && <p class="dim">{hint}</p>}
       {shown.map((trip) => (
         <Suggestion
           key={trip.id}
@@ -154,7 +157,7 @@ function Suggestion({ trip, area, tiles, onSave, onRefuse }: SuggestionProps) {
       </p>
       <label>
         {t("Name of the album")}
-        <input name="name" defaultValue={tripName(trip)} maxLength={100} autocomplete="off" required />
+        <input name="name" defaultValue={albumName(trip)} maxLength={100} autocomplete="off" required />
       </label>
       {problem && (
         <p role="alert" class="warning">

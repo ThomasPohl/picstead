@@ -382,6 +382,12 @@ class CaptionChange(BaseModel):
         return self
 
 
+class OwnAccount(BaseModel):
+    """What everybody may change about the own account"""
+
+    meters: bool
+
+
 class MeterEntry(BaseModel):
     kind: meters.Kind
     value: str = Field(pattern=r"^\d{1,9}(\.\d{1,3})?$")
@@ -594,6 +600,17 @@ def create_app(config: Config) -> FastAPI:
         with admin.account_errors():
             accounts.set_password(connection, current.user, body.new)
 
+    @app.put("/api/account", status_code=204)
+    def change_account(body: OwnAccount, current: SignedIn, connection: Database) -> None:
+        accounts.set_meters(connection, current.user, body.meters)
+
+    def with_meters(current: SignedIn) -> Session:
+        if not current.meters:
+            raise HTTPException(404, "Meters are switched off for this account")
+        return current
+
+    WithMeters = Annotated[Session, Depends(with_meters)]
+
     def library() -> Iterator[sqlite3.Connection | None]:
         with open_snapshot(config.library_dir) as snapshot:
             if snapshot is not None:
@@ -682,7 +699,9 @@ def create_app(config: Config) -> FastAPI:
             "months": months,
             "run": run,
             "faces": config.faces is not None,
-            "meters": config.meters is not None,
+            "meters": config.meters is not None and current.meters,
+            # Whether the account can switch them on and off
+            "metersOffered": config.meters is not None,
             "imports": bool(importable(current)),
             "backup": backup and backup.state(),
             "runLate": run is not None
@@ -776,7 +795,8 @@ def create_app(config: Config) -> FastAPI:
             ids,
             people.names(snapshot, known, ids),
             lambda name: people.photos_of(known, ids, name),
-            own_trips(current, snapshot),
+            # An outing is a day like others, and those have their own memories.
+            [trip for trip in own_trips(current, snapshot) if trip.first != trip.last],
             highlights.hidden(snapshot, current.user),
         )
 
@@ -851,7 +871,7 @@ def create_app(config: Config) -> FastAPI:
         captions.write(log, id=body.id, user=current.user, photos=photos, text=body.text)
 
     @app.get("/api/meters")
-    def meter_readings(current: SignedIn, snapshot: Library) -> dict[str, Any]:
+    def meter_readings(current: WithMeters, snapshot: Library) -> dict[str, Any]:
         if snapshot is None:
             raise HTTPException(404, "Nothing indexed yet")
         return {
@@ -865,7 +885,7 @@ def create_app(config: Config) -> FastAPI:
     @app.post("/api/meters", status_code=204)
     def change_reading(
         body: MeterChange,
-        current: SignedIn,
+        current: WithMeters,
         snapshot: Library,
         log: Annotated[sqlite3.Connection, Depends(change_log)],
     ) -> None:
@@ -1825,8 +1845,8 @@ def create_app(config: Config) -> FastAPI:
         return {
             **found,
             "faces": people.in_photo(faces.get(snapshot), photo),
-            "reading": meters.of_photo(snapshot, photo),
-            "meters": config.meters is not None,
+            "reading": meters.of_photo(snapshot, photo) if current.meters else None,
+            "meters": config.meters is not None and current.meters,
             "photographer": photographers.of_photo(snapshot, photo),
             "metadata": metadata.find(config.library_dir, sha256),
         }
