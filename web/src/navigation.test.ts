@@ -5,7 +5,7 @@ import { collections, sectionOf } from "./navigation";
 
 test("every page belongs to a part of the navigation", () => {
   expect(["#", "", "#stack/1", "#collage/x"].map(sectionOf)).toEqual(Array(4).fill("photos"));
-  const grouped = ["#collections", "#albums", "#people", "#map", "#map?1,2,3", "#search?album=7", "#search?person=Anna"];
+  const grouped = ["#collections", "#albums", "#people", "#people?name=Anna", "#map", "#map?1,2,3", "#search?album=7", "#search?person=Anna"];
   expect(grouped.map(sectionOf)).toEqual(grouped.map(() => "collections"));
   expect(["#search", "#search?q=Favoriten"].map(sectionOf)).toEqual(["search", "search"]);
   const waiting = ["#tasks", "#cleanup", "#cleanup?trash", "#review?blurry", "#sorting"];

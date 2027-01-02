@@ -603,6 +603,44 @@ input[type="radio"] {
   pointer-events: none;
 }
 
+.face-name {
+  position: absolute;
+}
+
+.face-name span {
+  position: absolute;
+  top: calc(100% + 6px / var(--zoom, 1));
+  left: 50%;
+  display: none;
+  overflow: hidden;
+  max-width: 240px;
+  padding: 4px 10px;
+  border-radius: 14px;
+  background: rgb(0 0 0 / 75%);
+  pointer-events: none;
+  text-overflow: ellipsis;
+  transform: translateX(-50%) scale(calc(1 / var(--zoom, 1)));
+  transform-origin: top;
+  white-space: nowrap;
+}
+
+.face-name.above span {
+  top: auto;
+  bottom: calc(100% + 6px / var(--zoom, 1));
+  transform-origin: bottom;
+}
+
+@media (hover: hover) {
+  .face-name:hover {
+    border-radius: 12%;
+    box-shadow: 0 0 0 calc(2px / var(--zoom, 1)) rgb(255 255 255 / 70%);
+  }
+
+  .face-name:hover span {
+    display: block;
+  }
+}
+
 .viewer .play {
   position: absolute;
   top: calc(50% - 36px);
@@ -1185,6 +1223,50 @@ span.face,
   grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
   gap: 8px;
   margin-top: 8px;
+}
+
+.face-check > p {
+  padding-inline: 16px;
+}
+
+.face-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 6px;
+  padding: 0 16px 140px;
+}
+
+.face-grid button {
+  position: relative;
+  height: auto;
+  padding: 0;
+  border-radius: 14px;
+  background: none;
+}
+
+.face-grid span.face {
+  border-radius: 14px;
+}
+
+.face-grid [aria-pressed="true"] span.face {
+  opacity: 0.45;
+}
+
+.face-grid [aria-pressed="true"]::after {
+  position: absolute;
+  display: grid;
+  border: 3px solid var(--accent);
+  border-radius: 14px;
+  color: var(--text);
+  content: "✕";
+  font-size: 32px;
+  inset: 0;
+  place-items: center;
+}
+
+.face-grid + .more {
+  margin-top: -130px;
+  padding-bottom: 140px;
 }
 
 .sheet .persons {

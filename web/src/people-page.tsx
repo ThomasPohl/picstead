@@ -10,6 +10,21 @@ import { PageHeader } from "./page-header";
 import { t } from "./i18n";
 
 export const PEOPLE = "#people";
+const FACES = `${PEOPLE}?name=`;
+
+/** The page with all faces of a person */
+export const facesAddress = (name: string) => FACES + encodeURIComponent(name);
+
+/** The person whose faces an address shows */
+export function facesIn(page: string): string | null {
+  if (!page.startsWith(FACES)) return null;
+  try {
+    return decodeURIComponent(page.slice(FACES.length)) || null;
+  } catch {
+    return null;
+  }
+}
+
 /** Where the page was when a person was opened, for the way back */
 let position = 0;
 
@@ -191,7 +206,7 @@ export function PersonDialog(props: DialogProps) {
           <FaceTile key={id} id={id} />
         ))}
       </div>
-      <NameForm label={t("Name")} action={t("Save")} longest={50} busy={busy} onSubmit={onName} />
+      <NameForm label={t("Name")} action={t("Save")} longest={50} busy={busy} focus onSubmit={onName} />
       <p class="dim">{hint}</p>
       {first.length > 0 && <Names title={t("Maybe")} names={first} busy={busy} onName={onName} />}
       {others.length > 0 && <Names title={t("Known")} names={others} busy={busy} onName={onName} />}
@@ -243,6 +258,9 @@ export function PersonTools({ name }: { name: string }) {
       <a class="button" href={PEOPLE}>
         {t("All people")}
       </a>
+      <a class="button" href={facesAddress(name)}>
+        {t("Check faces")}
+      </a>
       <button type="button" disabled={busy} onClick={() => setRenaming(true)}>
         {t("Rename")}
       </button>
@@ -254,6 +272,7 @@ export function PersonTools({ name }: { name: string }) {
             name={name}
             longest={50}
             busy={busy}
+            focus
             onSubmit={(next) => void rename(next)}
           />
           <p class="dim">{t("If the name exists already, both become one person.")}</p>

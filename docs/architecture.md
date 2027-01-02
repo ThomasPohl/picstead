@@ -273,6 +273,8 @@ The search for people is off until `[faces]` in the configuration switches it on
 - **Features** are only in `faces.db`. The service never opens the file, and it is not part of the published state. That one only contains rectangles and numbers of the groups. When the search is switched off, the next run deletes the file.
 - **Names** are entries by hand. The log is `face_change`, the current state `face_label`, see `service/people.py`. An entry refers to a spot in a photo and not to features or groups, so it survives another model.
 - A name applies to the whole group or only to one face. The entry for a single face comes first. “Nobody” is an empty name.
+- In the full-screen view, a name appears while the mouse is over the face, see `web/src/face-names.tsx`. On phones, the names are in the details.
+- `/api/people/faces` lists all faces of a person, see `web/src/faces-page.tsx`. Faces of one group stay next to each other, the largest group first. So a wrong group stands out, and single mistakes can be selected and corrected together.
 - Like a tag, a person is only their name. Two groups with the same name are one person.
 
 ### Another model

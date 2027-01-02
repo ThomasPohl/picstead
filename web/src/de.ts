@@ -715,7 +715,21 @@ export const de = {
   // page-header.tsx
   "Back to {value}": "Zurück zu {value}",
 
+  // faces-page.tsx
+  "Faces of {name}": "Gesichter von {name}",
+  "Tap all faces that are not {name}. Similar faces are next to each other.":
+    "Tippe alle Gesichter an, die nicht {name} sind. Ähnliche Gesichter stehen nebeneinander.",
+  "There are no faces of {name}.": "Es gibt keine Gesichter von {name}.",
+  face: "Gesicht",
+  faces: "Gesichter",
+  "Face {number}": "Gesicht {number}",
+  "{faces} without {name}.": "{faces} ohne {name}.",
+  "{faces} with {name}.": "{faces} mit {name}.",
+  "Someone else": "Jemand anderes",
+  "The name applies only to {faces}.": "Der Name gilt nur für {faces}.",
+
   // people-page.tsx
+  "Check faces": "Gesichter prüfen",
   "{photos} with {name}.": "{photos} mit {name}.",
   "This group will not appear any more.": "Diese Gruppe erscheint nicht mehr.",
   "Give a person a name, then you can find their photos. If somebody has this name already, the photos are added.":

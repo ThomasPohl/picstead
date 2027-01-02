@@ -263,6 +263,8 @@ export interface Change {
   last_copy?: boolean;
 }
 
+export type Box = [left: number, top: number, width: number, height: number];
+
 /** Everything known about a photo */
 export interface Info {
   area: string;
@@ -293,6 +295,8 @@ export interface Info {
   faces: {
     id: string;
     name: string | null;
+    /** In percent of the photo as it is without turning it by hand */
+    box: Box;
     /** A name should count for all similar faces. */
     whole: boolean;
     /** Number of other photos with similar faces */
@@ -751,6 +755,9 @@ export const api = {
     await request("POST", "changes/many", { body: change });
   },
   people: async (): Promise<PeopleResult> => (await request("GET", "people")).json(),
+  /** All faces of a person, similar ones next to each other */
+  facesOf: async (name: string): Promise<string[]> =>
+    (await request("GET", `people/faces?name=${encodeURIComponent(name)}`)).json(),
   changePeople: async (change: { id: string } & PeopleRequest): Promise<void> => {
     await request("POST", "people", { body: change });
   },

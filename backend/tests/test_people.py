@@ -139,6 +139,34 @@ def test_names_for_groups(album: Library) -> None:
         assert renamed
 
 
+def test_all_faces_of_a_person(album: Library) -> None:
+    def faces_of(name: str) -> list[str]:
+        found: list[str] = client.get("/api/people/faces", params={"name": name}).json()
+        return found
+
+    with open_app(album.config) as client:
+        sign_in(client, "ben")
+        first, second = groups(client)
+        change(client, faces=first["faces"], whole=True, name="Eins")
+        change(client, faces=second["faces"], whole=True, name="Zwei")
+        assert set(faces_of("eins")) == set(first["faces"])
+        # One face of the other group got the wrong name. It comes last.
+        wrong = second["faces"][0]
+        change(client, faces=[wrong], name="Eins")
+        assert len(faces_of("Eins")) == 6
+        assert faces_of("Eins")[-1] == wrong
+        taken = change(client, faces=[wrong, first["faces"][0]], name="Drei")
+        assert set(faces_of("Drei")) == {wrong, first["faces"][0]}
+        assert len(faces_of("Eins")) == 4
+        change(client, undo=taken)
+        assert len(faces_of("Eins")) == 6
+        photo = wrong.split("-")[0]
+        body = {"id": random.randbytes(16).hex(), "photo": photo, "field": "trash", "value": 1}
+        assert client.post("/api/changes", json=body).status_code == 204
+        assert wrong not in faces_of("Eins")
+        assert faces_of("Niemand") == []
+
+
 def test_corrections_count_for_one_photo(album: Library) -> None:
     with open_app(album.config) as client:
         sign_in(client, "ben")
@@ -151,6 +179,9 @@ def test_corrections_count_for_one_photo(album: Library) -> None:
         [(photo, info)] = [item for item in photos.items() if item[1]["name"] == "both.png"]
         assert {face["name"] for face in info["faces"]} == {"Eins", "Zwei"}
         assert not any(face["whole"] for face in info["faces"])
+        for left, top, width, height in (face["box"] for face in info["faces"]):
+            assert 0 <= left < left + width <= 100
+            assert 0 <= top < top + height <= 100
 
         wrong = change(client, person="Eins", photos=[photo])
         assert people(client) == {"Eins": 4, "Zwei": 5}

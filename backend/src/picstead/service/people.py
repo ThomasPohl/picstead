@@ -244,6 +244,24 @@ def _similar(people: People, group: int, areas: Collection[str]) -> list[str]:
     return list(dict.fromkeys(name for name in names if name))[:3]
 
 
+def faces_of(
+    snapshot: sqlite3.Connection, people: People, areas: Collection[str], name: str
+) -> list[str]:
+    """Every face of a person. Similar ones are next to each other, the largest group first."""
+    hidden = _in_trash(snapshot)
+    faces = [face for face in _faces_of(people, areas, name) if face.photo not in hidden]
+    sizes = Counter(face.group for face in faces)
+    days = {
+        row["id"]: row["taken_at"]
+        for row in snapshot.execute(
+            "SELECT id, taken_at FROM dated WHERE id IN (SELECT value FROM json_each(?))",
+            (json.dumps(list({face.photo for face in faces})),),
+        )
+    }
+    faces.sort(key=lambda face: (-sizes[face.group], face.group, days[face.photo], face.id))
+    return [face.id for face in faces]
+
+
 def names(snapshot: sqlite3.Connection, people: People, areas: Collection[str]) -> list[str]:
     """All people, those with the most photos first"""
     return [person["name"] for person in overview(snapshot, people, areas)["people"]]
@@ -273,6 +291,8 @@ def in_photo(people: People, photo: str) -> list[dict[str, Any]]:
         {
             "id": face.id,
             "name": people.name_of(face),
+            # Left, top, width and height in percent of the photo
+            "box": [value * 100 / UNIT for value in face.box],
             # Whether a new name should count for the whole group, and how many photos follow
             "whole": face.id not in people.single and not people.groups.get(face.group),
             "others": len({other.photo for other in people.by_group[face.group]}) - 1,
