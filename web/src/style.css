@@ -725,7 +725,8 @@ input[type="radio"] {
   position: sticky;
   z-index: 1;
   top: 0;
-  padding: 8px 0;
+  padding: 8px 20px;
+  margin: 0 -20px;
   background: #1d1f27;
 }
 
@@ -1129,7 +1130,8 @@ dialog > div > header {
   position: sticky;
   z-index: 1;
   top: 0;
-  padding: 16px 0 4px;
+  padding: 16px 20px 4px;
+  margin: 0 -20px;
   background: var(--background);
 }
 
