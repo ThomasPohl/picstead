@@ -77,6 +77,10 @@ MAX_PHOTOS = 500
 # After this time without a finished run, something is wrong.
 _RUN_LATE = 2 * 86_400 + 43_200  # seconds
 
+# What accounts that only view photos may still change. All other routes are closed, new ones too.
+_OWN = {"/api/session", "/api/password", "/api/account", "/api/access", "/api/highlights/hidden"}
+_OWN_BELOW = ("/api/devices/", "/api/access/", "/api/admin/")
+
 _NUMBER = r"-?\d{1,3}(\.\d{1,6})?"
 _BOX = rf"^{_NUMBER}(,{_NUMBER}){{3}}$"
 
@@ -489,6 +493,12 @@ class AlbumChange(BaseModel):
         return self
 
 
+def _is_own(request: Request) -> bool:
+    """Whether a request only changes something for the account itself, or has a right of its own"""
+    path = request.url.path
+    return path in _OWN or path.startswith(_OWN_BELOW)
+
+
 def create_app(config: Config) -> FastAPI:
     backup = BackupWatch(config.backup) if config.backup else None
     log_copy = LogCopy(config.service_dir, config.log_copy_dir) if config.log_copy_dir else None
@@ -557,6 +567,8 @@ def create_app(config: Config) -> FastAPI:
         found = accounts.find_session(connection, token) if token else None
         if found is None:
             raise HTTPException(401, "Not signed in")
+        if not found.edits and request.method not in ("GET", "HEAD") and not _is_own(request):
+            raise HTTPException(403, "This account may only view photos")
         return found
 
     SignedIn = Annotated[Session, Depends(session)]
@@ -724,6 +736,7 @@ def create_app(config: Config) -> FastAPI:
             "meters": config.meters is not None and current.meters,
             # Whether the account can switch them on and off
             "metersOffered": config.meters is not None,
+            "edits": current.edits,
             "deletes": current.deletes,
             "imports": bool(importable(current)),
             "backup": backup and backup.state(),

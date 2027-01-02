@@ -1,4 +1,4 @@
-import { Fragment } from "preact";
+import { type ComponentChildren, Fragment } from "preact";
 import { useContext, useEffect, useState } from "preact/hooks";
 import { type Info, type Photo, type TakenSource, api } from "./api";
 import { CaptionDialog } from "./caption-dialog";
@@ -15,6 +15,7 @@ import { amount, seriesName } from "./meters";
 import { MeterDialog, useMeterChange } from "./meters-page";
 import { PhotographerDialog, usePhotographerChange } from "./photographer-dialog";
 import { PlaceDialog, usePlaceChange } from "./place-dialog";
+import { MayChange } from "./rights";
 import { TagDialog, changeTags } from "./tag-dialog";
 import { count, errorText, fileSize, number, playTime, takenAt } from "./format";
 import { t } from "./i18n";
@@ -70,12 +71,29 @@ export function InfoSheet({ photo, onClose, onChanged }: Props) {
   );
 }
 
+interface ChangeButtonProps {
+  disabled?: boolean;
+  onClick: () => void;
+  children: ComponentChildren;
+}
+
+/** Missing for accounts that only view photos */
+function ChangeButton({ disabled, onClick, children }: ChangeButtonProps) {
+  if (!useContext(MayChange)) return null;
+  return (
+    <button type="button" class="link" disabled={disabled} onClick={onClick}>
+      {children}
+    </button>
+  );
+}
+
 /** Shows who is in the photo and corrects names. The photo stays open. */
 function People({ photo, first }: { photo: Photo; first: Info["faces"] }) {
   const [faces, setFaces] = useState(first);
   const [asking, setAsking] = useState<Info["faces"][number] | null>(null);
   const [known, setKnown] = useState<string[]>([]);
   const { busy, change } = usePeopleChange();
+  const mayChange = useContext(MayChange);
 
   function ask(face: Info["faces"][number]) {
     setAsking(face);
@@ -92,6 +110,23 @@ function People({ photo, first }: { photo: Photo; first: Info["faces"] }) {
     if (await change({ faces: [id], whole: all, name }, text, reload)) setAsking(null);
   }
 
+  if (!mayChange) {
+    const named = faces.filter(({ name }) => name);
+    if (!named.length) return null;
+    return (
+      <>
+        <dt>{t("People")}</dt>
+        <dd class="persons">
+          {named.map(({ id, name }) => (
+            <span key={id}>
+              <FaceTile id={id} />
+              {name}
+            </span>
+          ))}
+        </dd>
+      </>
+    );
+  }
   return (
     <>
       <dt>{t("People")}</dt>
@@ -142,13 +177,13 @@ function Place({ photo, first }: { photo: Photo; first: Info }) {
         {info.placeByHand && <small>{t("By hand")}</small>}
         {info.placeNearby && <small>{t("Own place nearby")}</small>}
         {position && !info.placeOwn && (
-          <button type="button" class="link" onClick={() => setAsking("name")}>
+          <ChangeButton onClick={() => setAsking("name")}>
             {t("Name this place")}
-          </button>
+          </ChangeButton>
         )}
-        <button type="button" class="link" onClick={() => setAsking("town")}>
+        <ChangeButton onClick={() => setAsking("town")}>
           {t("Set place")}
-        </button>
+        </ChangeButton>
       </dd>
       {asking && (
         <PlaceDialog
@@ -178,9 +213,9 @@ function Area({ photo, info, onChanged }: Omit<DetailsProps, "onClose">) {
         {area && <small>{audience(area)}</small>}
         {info.home && <small>{t("The file still lies in “{area}”.", { area: info.home })}</small>}
         {areas.length > 1 && (
-          <button type="button" class="link" onClick={() => setAsking(true)}>
+          <ChangeButton onClick={() => setAsking(true)}>
             {t("Change")}
-          </button>
+          </ChangeButton>
         )}
       </dd>
       {asking && (
@@ -218,15 +253,17 @@ function Caption({ photo, first }: { photo: Photo; first: Info["caption"] }) {
     }
   }
 
+  const mayChange = useContext(MayChange);
+  if (!mayChange && !caption) return null;
   return (
     <>
       <dt>{t("Description")}</dt>
       <dd>
         {caption && <span class="caption">{caption.text}</span>}
         {caption && <small>{caption.hand ? t("By hand") : t("In the file")}</small>}
-        <button type="button" class="link" onClick={() => setAsking(true)}>
+        <ChangeButton onClick={() => setAsking(true)}>
           {caption ? t("Change") : t("Add")}
-        </button>
+        </ChangeButton>
       </dd>
       {asking && <CaptionDialog caption={caption} onSave={save} onClose={() => setAsking(false)} />}
     </>
@@ -240,6 +277,8 @@ function Meter({ photo, first }: { photo: Photo; first: Info["reading"] }) {
   const change = useMeterChange();
   const reload = () => void api.info(photo).then((info) => setReading(info.reading), () => {});
   const { kind, value, register } = reading ?? {};
+  const mayChange = useContext(MayChange);
+  if (!mayChange && !reading) return null;
   return (
     <>
       <dt>{t("Meter reading")}</dt>
@@ -247,9 +286,9 @@ function Meter({ photo, first }: { photo: Photo; first: Info["reading"] }) {
         {kind && value && `${seriesName({ kind, register: register ?? null })}: ${amount(value, kind)}`}
         {reading && !value && t("Not readable")}
         {reading?.value && <small>{reading.hand ? t("By hand") : t("Read automatically")}</small>}
-        <button type="button" class="link" onClick={() => setAsking(true)}>
+        <ChangeButton onClick={() => setAsking(true)}>
           {value ? t("Change") : t("Enter")}
-        </button>
+        </ChangeButton>
       </dd>
       {asking && (
         <MeterDialog
@@ -280,9 +319,9 @@ function Photographer({ photo, first }: { photo: Photo; first: Info["photographe
       <dd>
         {by ? by.name : t("Unknown")}
         {by && <small>{CREDITS[by.source]}</small>}
-        <button type="button" class="link" onClick={() => setAsking(true)}>
+        <ChangeButton onClick={() => setAsking(true)}>
           {by ? t("Change") : t("Set name")}
-        </button>
+        </ChangeButton>
       </dd>
       {asking && (
         <PhotographerDialog
@@ -316,6 +355,16 @@ function Tags({ photo, first }: { photo: Photo; first: string[] }) {
     setBusy(false);
   }
 
+  const mayChange = useContext(MayChange);
+  if (!mayChange) {
+    if (!tags.length) return null;
+    return (
+      <>
+        <dt>{t("Tags")}</dt>
+        <dd>{tags.join(", ")}</dd>
+      </>
+    );
+  }
   return (
     <>
       <dt>{t("Tags")}</dt>
@@ -438,16 +487,16 @@ function Details({ photo, info, onChanged }: DetailsProps) {
             {source === info.takenSource && taken.length > 1 && t(", applies")}
           </small>
           {source !== info.takenSource && farApart(value, photo[1], isExact(source) && isExact(info.takenSource)) && (
-            <button type="button" class="link" disabled={busy} onClick={() => void use(source)}>
+            <ChangeButton disabled={busy} onClick={() => void use(source)}>
               {t("Use this")}
-            </button>
+            </ChangeButton>
           )}
         </dd>
       ))}
       <dd>
-        <button type="button" class="link" onClick={() => setDating(true)}>
+        <ChangeButton onClick={() => setDating(true)}>
           {t("Set date")}
-        </button>
+        </ChangeButton>
         {dating && (
           <DateDialog
             photos={[photo]}

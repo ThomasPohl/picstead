@@ -157,6 +157,7 @@ If wanted, an own place with coordinates also applies to all photos around it, s
 The routes are in `service/admin.py`, the page in `web/src/admin-page.tsx`.
 
 - **Right and password.** Only accounts with `admin` get in. Each change also needs the password, which is valid for 15 minutes. Nobody can take the right away from their own account, so there is always somebody left.
+- **Accounts that only view** have `user.edits` switched off. The sign-in check of the service (`session` in `service/app.py`) then refuses every request that changes something, except for routes that only concern the account itself (`_OWN`). New routes are therefore closed to them by default. Administration is a right of its own and not affected. In the app, `MayChange` in `rights.ts` hides what would be refused.
 - **Storage locations** are in `settings/areas.json`, see `picstead/areas.py`. Only the service writes the file. The run reads it and checks again whether each folder is in the configuration or below `photo_roots`. If it is damaged, both stop instead of going back to the old members.
 - **Only members change an area.** Removed areas stay in the file. This way, a folder gets its old id back, and nobody takes the removed private folder of another person.
 - **State and log** are written by the run to `progress.json` and `run-log.jsonl`, see `run_status.py`. Its lock shows whether it is still alive. Each message carries the areas whose paths it names. Whoever does not belong to them only sees that there was a message.

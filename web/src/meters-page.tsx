@@ -1,5 +1,5 @@
 import { createPortal } from "preact/compat";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "preact/hooks";
 import {
   ApiError,
   type MeterEntry,
@@ -18,6 +18,7 @@ import { useEdits } from "./edits-hook";
 import { errorText, localDate, takenAt } from "./format";
 import { KINDS, REGISTERS, UNITS, type Use, amount, editable, parseAmount, rate, seriesName, table, uses } from "./meters";
 import { useNotify } from "./notify";
+import { MayChange } from "./rights";
 import { Dialog } from "./selection";
 import { stackAddress } from "./stack-page";
 import { useTiles } from "./tiles-hook";
@@ -91,7 +92,9 @@ export function MetersPage({ state, onChanged, onError }: Props) {
     if (loaded) position = 0;
   }, [loaded]);
 
-  const { series = [], unread = [] } = found ?? {};
+  const mayChange = useContext(MayChange);
+  const { series = [] } = found ?? {};
+  const unread = (mayChange && found?.unread) || [];
   const tiles = useTiles(
     found?.run,
     [...unread, ...series.flatMap(({ readings }) => readings.slice().reverse())].map(
@@ -263,6 +266,7 @@ interface ReadingsProps<T extends PhotoReading> {
 }
 
 function Readings<T extends PhotoReading>({ readings, tiles, describe, action, onEdit }: ReadingsProps<T>) {
+  const mayChange = useContext(MayChange);
   const edits = useEdits();
   return (
     <ul>
@@ -292,9 +296,11 @@ function Readings<T extends PhotoReading>({ readings, tiles, describe, action, o
               {more && <small class="dim">{more}</small>}
               {warning && <small class="warning">{warning}</small>}
             </span>
-            <button type="button" onClick={() => onEdit(reading)}>
-              {action}
-            </button>
+            {mayChange && (
+              <button type="button" onClick={() => onEdit(reading)}>
+                {action}
+              </button>
+            )}
           </li>
         );
       })}

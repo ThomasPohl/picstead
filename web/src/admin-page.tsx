@@ -266,7 +266,7 @@ function Users({ admin, user, open, onChanged, onError }: ListProps) {
               <b>{one.name}</b>
               <small class="dim">
                 {one.admin && t("May manage. ")}
-                {!one.deletes && t("May not delete. ")}
+                {!one.edits ? t("May only view. ") : !one.deletes && t("May not delete. ")}
                 {one.lastSeen ? t("Last active: {date}", { date: dateTime(one.lastSeen) }) : t("Not signed in")}
               </small>
             </span>
@@ -321,6 +321,38 @@ interface FormProps {
   onError: OnError;
 }
 
+/** What a person may do with the photos they see. Who changes nothing deletes nothing either. */
+function Rights({ edits, deletes }: Pick<Account, "edits" | "deletes">) {
+  const [changing, setChanging] = useState(edits);
+  const [deleting, setDeleting] = useState(deletes);
+  return (
+    <>
+      <label class="check">
+        <input
+          type="checkbox"
+          name="edits"
+          checked={changing}
+          onChange={(event) => setChanging(event.currentTarget.checked)}
+        />
+        {t("May change photos")}
+      </label>
+      <p class="dim">
+        {t("Without this right, the person can only view, search, share and download photos.")}
+      </p>
+      <label class="check">
+        <input
+          type="checkbox"
+          name="deletes"
+          disabled={!changing}
+          checked={changing && deleting}
+          onChange={(event) => setDeleting(event.currentTarget.checked)}
+        />
+        {t("May delete photos")}
+      </label>
+    </>
+  );
+}
+
 function NewUser({ onDone, onClose, onError }: FormProps & { onClose: () => void }) {
   const { busy, message, start } = useAction(onDone, onError);
   return (
@@ -333,7 +365,9 @@ function NewUser({ onDone, onClose, onError }: FormProps & { onClose: () => void
             name: String(data.get("name")),
             password: String(data.get("password")),
             admin: data.has("admin"),
-            deletes: data.has("deletes"),
+            edits: data.has("edits"),
+            // Not asked for without the first one
+            deletes: data.has("deletes") || !data.has("edits"),
           }),
         );
       }}
@@ -347,10 +381,7 @@ function NewUser({ onDone, onClose, onError }: FormProps & { onClose: () => void
         <input type="checkbox" name="admin" />
         {t("May manage Picstead")}
       </label>
-      <label class="check">
-        <input type="checkbox" name="deletes" defaultChecked />
-        {t("May delete photos")}
-      </label>
+      <Rights edits deletes />
       <p class="dim">
         {t("Afterwards, you choose at the storage locations which photos this person sees. They can change their password themselves under “Account”.")}
       </p>
@@ -368,7 +399,7 @@ function NewUser({ onDone, onClose, onError }: FormProps & { onClose: () => void
 }
 
 function UserForm({
-  account: { name, admin, meters, deletes },
+  account: { name, admin, meters, edits, deletes },
   offersMeters,
   onDone,
   onError,
@@ -381,14 +412,17 @@ function UserForm({
         const data = new FormData(event.currentTarget);
         const password = String(data.get("password"));
         const wanted = data.has("admin");
-        const allowed = data.has("deletes");
+        const changing = data.has("edits");
+        // Stays as it is while the person cannot change anything anyway
+        const deleting = changing ? data.has("deletes") : deletes;
         const shown = offersMeters ? data.has("meters") : meters;
         void start(() =>
           api.changeUser(name, {
             ...(password ? { password } : {}),
             ...(wanted !== admin ? { admin: wanted } : {}),
             ...(shown !== meters ? { meters: shown } : {}),
-            ...(allowed !== deletes ? { deletes: allowed } : {}),
+            ...(changing !== edits ? { edits: changing } : {}),
+            ...(deleting !== deletes ? { deletes: deleting } : {}),
           }),
         );
       }}
@@ -399,10 +433,7 @@ function UserForm({
         <input type="checkbox" name="admin" defaultChecked={admin} />
         {t("May manage Picstead")}
       </label>
-      <label class="check">
-        <input type="checkbox" name="deletes" defaultChecked={deletes} />
-        {t("May delete photos")}
-      </label>
+      <Rights edits={edits} deletes={deletes} />
       {offersMeters && (
         <label class="check">
           <input type="checkbox" name="meters" defaultChecked={meters} />

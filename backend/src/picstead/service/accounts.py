@@ -79,6 +79,10 @@ MIGRATIONS = (
     -- Whether this account may put photos into the trash and empty it
     ALTER TABLE user ADD COLUMN deletes INTEGER NOT NULL DEFAULT 1
     """,
+    """
+    -- Whether this account may change anything about photos. Otherwise, it can only view them.
+    ALTER TABLE user ADD COLUMN edits INTEGER NOT NULL DEFAULT 1
+    """,
 )
 
 
@@ -92,6 +96,8 @@ class Session:
     user: str
     admin: bool = False
     meters: bool = True
+    edits: bool = True
+    # Never without `edits`
     deletes: bool = True
 
 
@@ -175,6 +181,13 @@ def set_deletes(connection: sqlite3.Connection, name: str, allowed: bool) -> Non
         raise AccountError(f"User {name} does not exist")
 
 
+def set_edits(connection: sqlite3.Connection, name: str, allowed: bool) -> None:
+    name = normalize_user(name)
+    changed = connection.execute("UPDATE user SET edits = ? WHERE name = ?", (allowed, name))
+    if not changed.rowcount:
+        raise AccountError(f"User {name} does not exist")
+
+
 def check_password(connection: sqlite3.Connection, name: str, password: str) -> bool:
     row = connection.execute(
         "SELECT password FROM user WHERE name = ?", (normalize_user(name),)
@@ -184,7 +197,7 @@ def check_password(connection: sqlite3.Connection, name: str, password: str) -> 
 
 def all_accounts(connection: sqlite3.Connection) -> list[sqlite3.Row]:
     return connection.execute(
-        """SELECT name, admin, meters, deletes, max(last_seen) AS last_seen
+        """SELECT name, admin, meters, edits, deletes, max(last_seen) AS last_seen
         FROM user LEFT JOIN session ON user = name GROUP BY name ORDER BY name"""
     ).fetchall()
 
@@ -224,7 +237,7 @@ def sign_in(connection: sqlite3.Connection, name: str, password: str, device: st
 
 def find_session(connection: sqlite3.Connection, token: str) -> Session | None:
     row = connection.execute(
-        """SELECT id, user, last_seen, admin, meters, deletes
+        """SELECT id, user, last_seen, admin, meters, edits, deletes
         FROM session JOIN user ON user.name = session.user
         WHERE token_hash = ? AND last_seen >= ?""",
         (token_hash(token), _oldest()),
@@ -241,7 +254,8 @@ def find_session(connection: sqlite3.Connection, token: str) -> Session | None:
         row["user"],
         admin=bool(row["admin"]),
         meters=bool(row["meters"]),
-        deletes=bool(row["deletes"]),
+        edits=bool(row["edits"]),
+        deletes=bool(row["edits"] and row["deletes"]),
     )
 
 

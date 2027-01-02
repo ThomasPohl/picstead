@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from "preact/hooks";
+import { useCallback, useContext, useEffect, useState } from "preact/hooks";
 import { ApiError, type Trip, api } from "./api";
 import { randomId } from "./edits";
 import { useEdits } from "./edits-hook";
 import { count, errorText, localDate } from "./format";
 import { useNotify } from "./notify";
+import { MayChange } from "./rights";
 import { EMPTY, searchAddress } from "./search";
 import { albumName, enumerate, period } from "./trip-names";
 import { useTiles } from "./tiles-hook";
@@ -47,7 +48,7 @@ export function Trips({ state, areas, hint, onError }: Props) {
     found?.run,
     shown.flatMap(({ covers }) => covers),
   );
-  if (!trips.length) return null;
+  if (!useContext(MayChange) || !trips.length) return null;
 
   async function save(trip: Trip, name: string) {
     const album = randomId();

@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useContext, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { ApiError, type StackResult, api } from "./api";
 import { useEdits } from "./edits-hook";
 import { count } from "./format";
 import { useLibrary } from "./library-hook";
+import { MayChange } from "./rights";
 import { arrange } from "./search";
 import { Timeline } from "./timeline";
 import { PageHeader } from "./page-header";
@@ -81,7 +82,8 @@ export function StackPage({ photo, state, onChanged, onError }: Props) {
     void save(changes(1), text, changes(0));
   };
 
-  const tools: StackTools | undefined = cover
+  const mayChange = useContext(MayChange);
+  const tools: StackTools | undefined = cover && mayChange
     ? {
         cover,
         first: ids[ids.length - 1] ?? "",
@@ -103,7 +105,12 @@ export function StackPage({ photo, state, onChanged, onError }: Props) {
       {result && (
         <p class="dim">
           {cover
-            ? t("{count} from the same moment. The timeline only shows the cover photo. Open a photo to make changes.", { count: count(ids.length, t("photo"), t("photos")) })
+            ? [
+                t("{count} from the same moment. The timeline only shows the cover photo.", { count: count(ids.length, t("photo"), t("photos")) }),
+                mayChange && t("Open a photo to make changes."),
+              ]
+                .filter(Boolean)
+                .join(" ")
             : t("This photo does not belong to a stack.")}
         </p>
       )}
@@ -117,7 +124,7 @@ export function StackPage({ photo, state, onChanged, onError }: Props) {
           )}
         </p>
       )}
-      {cover && (
+      {cover && mayChange && (
         <p>
           <button
             type="button"

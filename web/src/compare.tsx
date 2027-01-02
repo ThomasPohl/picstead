@@ -19,7 +19,8 @@ interface Props {
   /** Two photos */
   items: Item[];
   keep?: string;
-  onKeep: (photo: string) => void;
+  /** Without it, the photos can only be looked at. */
+  onKeep?: ((photo: string) => void) | undefined;
   /** Shows another photo instead of the second one. */
   onNext?: (() => void) | undefined;
   onClose: () => void;
@@ -161,9 +162,11 @@ export function Compare({ items, keep = t("Keep only this one"), onKeep, onNext,
                 {t("Next")}
               </button>
             )}
-            <button type="button" onClick={() => onKeep(photo[0])}>
-              {keep}
-            </button>
+            {onKeep && (
+              <button type="button" onClick={() => onKeep(photo[0])}>
+                {keep}
+              </button>
+            )}
           </footer>
         </section>
       ))}

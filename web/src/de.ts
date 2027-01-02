@@ -151,6 +151,12 @@ export const de = {
   "Deleting allowed": "Löschen erlaubt",
   "Deleting forbidden": "Löschen verboten",
   "May delete photos": "Darf Bilder löschen",
+  "May change photos": "Darf Bilder ändern",
+  "Without this right, the person can only view, search, share and download photos.":
+    "Ohne dieses Recht kann die Person Bilder nur ansehen, suchen, teilen und herunterladen.",
+  "May only view. ": "Darf nur ansehen. ",
+  "Changing allowed": "Ändern erlaubt",
+  "Changing forbidden": "Ändern verboten",
   "May not delete. ": "Darf nicht löschen. ",
   "Your account may not do this.": "Das darf dein Konto nicht.",
   "Meters switched on": "Zählerstände eingeschaltet",
@@ -571,6 +577,7 @@ export const de = {
   "My places": "Eigene Orte",
   "Open a photo taken there and choose “Name this place” in its details. All photos around it then have this place.":
     "Öffne ein Bild, das dort aufgenommen wurde, und wähle in den Details „Diesen Ort benennen“. Alle Bilder im Umkreis haben dann diesen Ort.",
+  "No own places yet.": "Noch keine eigenen Orte.",
   "“{name}” saved.": "„{name}“ gespeichert.",
   "“{name}” removed.": "„{name}“ entfernt.",
   "Change {name}": "{name} ändern",
@@ -988,8 +995,9 @@ export const de = {
   "Single photo": "Einzelnes Bild",
   Stack: "Stapel",
   "This photo does not exist any more.": "Dieses Bild gibt es nicht mehr.",
-  "{count} from the same moment. The timeline only shows the cover photo. Open a photo to make changes.":
-    "{count} aus demselben Moment. Die Zeitachse zeigt nur das Titelbild. Zum Ändern ein Bild öffnen.",
+  "{count} from the same moment. The timeline only shows the cover photo.":
+    "{count} aus demselben Moment. Die Zeitachse zeigt nur das Titelbild.",
+  "Open a photo to make changes.": "Zum Ändern ein Bild öffnen.",
   "This photo does not belong to a stack.": "Dieses Bild gehört zu keinem Stapel.",
   "The stack is dissolved.": "Der Stapel ist aufgelöst.",
   "Dissolve stack": "Stapel auflösen",

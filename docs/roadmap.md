@@ -2,15 +2,7 @@
 
 These features are planned, but not built yet. The order is a proposal and can change. Each one comes as its own pull request and is removed from this list with it. The [rules that the code relies on](architecture.md#rules-that-the-code-relies-on) apply to all of them.
 
-## 1. Further rights for each user
-
-Today, administrators decide who may manage Picstead and who may delete photos. A right such as “only view” is to follow, for example for children or guests.
-
-- The service checks each right, the app only hides what is not allowed.
-- Existing accounts keep what they may do today.
-- To be decided: whether sorting, importing, and changing dates, places and people get rights of their own, or whether “only view” covers them all.
-
-## 2. Names, places and albums next to the photos
+## 1. Names, places and albums next to the photos
 
 Entries by hand are in `changes.db` and can be [copied to another place](raspberry-pi.md#copying-entries-by-hand). In addition, a small readable file in each photo folder is to hold what was entered for its photos: people, places, albums, favorites, dates and descriptions. This way, the entries survive even if the database is lost.
 
@@ -19,7 +11,7 @@ Entries by hand are in `changes.db` and can be [copied to another place](raspber
 - The photos themselves stay unchanged.
 - To be decided: how the entries are read back, and which side wins if both differ.
 
-## 3. Moving files between areas
+## 2. Moving files between areas
 
 If a photo is moved to another area in the app, it is only shown there. The file stays in its folder. The run is to move the file as well.
 
@@ -27,11 +19,11 @@ If a photo is moved to another area in the app, it is only shown there. The file
 - Photos that belong together, such as both parts of a Live Photo, only move together.
 - Areas can be on different drives. The file is then copied, checked and only removed afterwards.
 
-## 4. Slideshow
+## 3. Slideshow
 
 Albums, trips and search results are to play by themselves in full screen, also on a tablet or television with a browser. Videos play to their end, and the screen stays on.
 
-## 5. Notifications on the phone
+## 4. Notifications on the phone
 
 Administrators are to hear about it if the run fails or a backup is too old. Whoever wants to also gets a hint at “On this day”.
 
@@ -39,7 +31,7 @@ Administrators are to hear about it if the run fails or a backup is too old. Who
 - Notifications pass through the service of the maker of the browser. They therefore contain no names, places or photos.
 - On the iPhone, this only works if Picstead was added to the Home Screen.
 
-## 6. Sharing an album through a link
+## 5. Sharing an album through a link
 
 Somebody without an account is to see one album, and nothing else.
 
@@ -48,13 +40,13 @@ Somebody without an account is to see one album, and nothing else.
 - It is switched off until the configuration allows it. It only helps outside the home network if Picstead can be reached from there, which everybody has to decide for their own installation.
 - To be decided: who may share, and whether photos can be downloaded.
 
-## 7. Review of the year as a PDF
+## 6. Review of the year as a PDF
 
 Picstead is to suggest the best photos of a year from favorites and trips. The suggestion can be changed and saved as a PDF, for example for a photo book.
 
 - To be decided: size of the pages, and whether the app or the nightly run creates the file. The license of a library for this must fit, see [licenses.md](licenses.md).
 
-## 8. Meter readings for home automation
+## 7. Meter readings for home automation
 
 Meter readings are to be passed on to a home automation system. To be decided: whether Picstead sends them, for example through MQTT, or the other system fetches them.
 

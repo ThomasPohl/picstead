@@ -4,7 +4,7 @@ import { ProgramAccess } from "./access";
 import { ADMIN, AdminPage, OwnPassword } from "./admin-page";
 import { ALBUMS, AlbumsPage } from "./albums-page";
 import { AreasContext } from "./area-dialog";
-import { MayDelete } from "./rights";
+import { MayChange, MayDelete } from "./rights";
 import { ApiError, api, type Device, type Overview } from "./api";
 import { themeOf } from "./collage";
 import { CollagePage, HiddenThemes } from "./collage-page";
@@ -211,6 +211,7 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
   return (
     <EditsContext.Provider value={edits}>
       <AreasContext.Provider value={overview.areas}>
+      <MayChange.Provider value={overview.edits}>
       <MayDelete.Provider value={overview.deletes}>
       <Navigation page={page || "#"} overview={overview} waiting={cleanup.found ? tasksIn(cleanup.found, overview.deletes).length : 0} />
       <Notices>
@@ -221,19 +222,19 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
         <AdminPage user={overview.user} onChanged={onRefresh} onError={onError} />
       ) : page === COLLECTIONS ? (
         <CollectionsPage overview={overview} onError={onError} />
-      ) : page === TASKS ? (
+      ) : overview.edits && page === TASKS ? (
         <TasksPage overview={overview} cleanup={cleanup} />
       ) : overview.deletes && (page === CLEANUP || page === TRASH) ? (
         <CleanupPage areas={overview.areas} state={run} atTrash={page === TRASH} onChanged={onRefresh} onError={onError} />
-      ) : page === DATE_CONFLICTS ? (
+      ) : overview.edits && page === DATE_CONFLICTS ? (
         <DateConflictsPage areas={overview.areas} state={run} onChanged={onRefresh} onError={onError} />
-      ) : page === SORTING ? (
+      ) : overview.edits && page === SORTING ? (
         <SortingPage areas={overview.areas} state={run} onError={onError} />
-      ) : page === IMPORT ? (
+      ) : overview.edits && page === IMPORT ? (
         <ImportPage areas={overview.areas} state={run} onError={onError} />
       ) : page === ALBUMS ? (
         <AlbumsPage overview={overview} onError={onError} />
-      ) : page === CAMERAS ? (
+      ) : overview.edits && page === CAMERAS ? (
         <CamerasPage state={run} onError={onError} />
       ) : page === PLACES ? (
         <PlacesPage areas={overview.areas} state={run} onError={onError} />
@@ -241,7 +242,7 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
         <MetersPage state={run} onChanged={onRefresh} onError={onError} />
       ) : page === PEOPLE ? (
         <PeoplePage state={run} onError={onError} />
-      ) : person ? (
+      ) : overview.edits && person ? (
         <FacesPage key={person} name={person} state={run} onError={onError} />
       ) : theme ? (
         <CollagePage key={theme} theme={theme} onError={onError} />
@@ -282,6 +283,7 @@ function Home({ overview, onRefresh, onError }: HomeProps) {
       </CollectingProvider>
       </Notices>
       </MayDelete.Provider>
+      </MayChange.Provider>
       </AreasContext.Provider>
     </EditsContext.Provider>
   );
