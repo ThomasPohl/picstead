@@ -12,8 +12,12 @@ import { countryName, townName } from "./names";
 
 /** Numbers of places made by hand start here, see backend/service/locations.py */
 const FIRST_OWN = 2 ** 40;
+/** A house with its garden, and the position of a phone is not exact either. */
+const USUAL_RADIUS = 200;
 const PAUSE = 200; // milliseconds after the last letter
-const RADII: [number, string][] = [
+export const RADII: [number, string][] = [
+  [100, "100 m"],
+  [200, "200 m"],
   [500, "500 m"],
   [1000, "1 km"],
   [2000, "2 km"],
@@ -48,6 +52,8 @@ export function usePlaceChange() {
 interface Props {
   /** Where the photo was taken, as text */
   position?: string | undefined;
+  /** Whether to ask for a name for this very position at once */
+  naming?: boolean;
   onTown: (town: Town | NewPlace | null) => Promise<void>;
   onClose: () => void;
 }
@@ -79,10 +85,10 @@ function useTowns(wanted: string): { towns: Town[] | null; problem: string } {
 }
 
 /** Asks for a town by its name */
-export function PlaceDialog({ position, onTown, onClose }: Props) {
+export function PlaceDialog({ position, naming = false, onTown, onClose }: Props) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(naming);
   const wanted = text.trim();
   const { towns, problem } = useTowns(wanted);
 
@@ -99,7 +105,7 @@ export function PlaceDialog({ position, onTown, onClose }: Props) {
         position={position}
         busy={busy}
         onPlace={save}
-        onClose={() => setCreating(false)}
+        onClose={naming ? onClose : () => setCreating(false)}
       />
     );
   }
@@ -168,7 +174,7 @@ interface NewPlaceProps {
 function NewPlaceDialog({ start, position: taken, busy, onPlace, onClose }: NewPlaceProps) {
   const [name, setName] = useState(start);
   const [where, setWhere] = useState(taken ?? "");
-  const [radius, setRadius] = useState(0);
+  const [radius, setRadius] = useState(taken ? USUAL_RADIUS : 0);
   const position = positionOf(where);
   const { towns, problem } = useTowns(position ? "" : where.trim());
   const own = name.trim();
@@ -185,6 +191,7 @@ function NewPlaceDialog({ start, position: taken, busy, onPlace, onClose }: NewP
           <input
             autocomplete="off"
             maxLength={100}
+            placeholder={t("e.g. Home, Grandma's or School")}
             value={name}
             onInput={(event) => setName(event.currentTarget.value)}
           />

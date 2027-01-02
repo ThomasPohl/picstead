@@ -127,10 +127,12 @@ function People({ photo, first }: { photo: Photo; first: Info["faces"] }) {
 /** Shows and changes the town. The photo stays open. */
 function Place({ photo, first }: { photo: Photo; first: Info }) {
   const [info, setInfo] = useState(first);
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState<"" | "town" | "name">("");
   const change = usePlaceChange();
   const reload = () => void api.info(photo).then(setInfo, () => {});
-  const name = [townName(info.place ?? ""), countryName(info.country ?? "")].filter(Boolean).join(", ");
+  const position = info.claims.find(({ field }) => field === "position")?.value.replace(",", ", ");
+  const around = info.placeNear !== info.place ? info.placeNear : null;
+  const name = [townName(info.place ?? ""), townName(around ?? ""), countryName(info.country ?? "")].filter(Boolean).join(", ");
   return (
     <>
       <dt>{t("Place")}</dt>
@@ -139,17 +141,23 @@ function Place({ photo, first }: { photo: Photo; first: Info }) {
         {info.estimated && <small>{t("Estimated from other photos")}</small>}
         {info.placeByHand && <small>{t("By hand")}</small>}
         {info.placeNearby && <small>{t("Own place nearby")}</small>}
-        <button type="button" class="link" onClick={() => setAsking(true)}>
+        {position && !info.placeOwn && (
+          <button type="button" class="link" onClick={() => setAsking("name")}>
+            {t("Name this place")}
+          </button>
+        )}
+        <button type="button" class="link" onClick={() => setAsking("town")}>
           {t("Set place")}
         </button>
       </dd>
       {asking && (
         <PlaceDialog
-          position={info.claims.find(({ field }) => field === "position")?.value.replace(",", ", ")}
+          position={position}
+          naming={asking === "name"}
           onTown={async (town) => {
-            if (await change([photo], town, reload)) setAsking(false);
+            if (await change([photo], town, reload)) setAsking("");
           }}
-          onClose={() => setAsking(false)}
+          onClose={() => setAsking("")}
         />
       )}
     </>

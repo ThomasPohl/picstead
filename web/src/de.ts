@@ -559,6 +559,24 @@ export const de = {
   "Estimated from other photos": "Geschätzt nach anderen Bildern",
   "Own place nearby": "Eigener Ort in der Nähe",
   "Set place": "Ort festlegen",
+  "Name this place": "Diesen Ort benennen",
+  "e.g. Home, Grandma's or School": "z. B. Zuhause, bei Oma oder Schule",
+
+  // places-page.tsx
+  "My places": "Eigene Orte",
+  "Open a photo taken there and choose “Name this place” in its details. All photos around it then have this place.":
+    "Öffne ein Bild, das dort aufgenommen wurde, und wähle in den Details „Diesen Ort benennen“. Alle Bilder im Umkreis haben dann diesen Ort.",
+  "“{name}” saved.": "„{name}“ gespeichert.",
+  "“{name}” removed.": "„{name}“ entfernt.",
+  "Change {name}": "{name} ändern",
+  "within {distance}": "im Umkreis von {distance}",
+  "Remove “{name}”?": "„{name}“ entfernen?",
+  "The photos stay and show the town again.": "Die Bilder bleiben und zeigen wieder die Stadt an.",
+  "only photos chosen by hand": "nur von Hand ausgewählte Bilder",
+  "In the area {area}": "Im Bereich {area}",
+  "Moved to the trash.": "In den Papierkorb verschoben.",
+  "Afterwards, an import from Google Photos or iCloud does not bring them back.":
+    "Ein Import aus Google Fotos oder iCloud holt sie danach nicht zurück.",
   Area: "Bereich",
   "The file still lies in “{area}”.": "Die Datei liegt weiter in „{area}“.",
   "Description saved.": "Beschreibung gespeichert.",

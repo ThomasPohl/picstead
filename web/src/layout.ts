@@ -121,6 +121,16 @@ export function neighbor(
   return other ? { month: other.month, index: step > 0 ? 0 : other.count - 1 } : null;
 }
 
+/** Where the next photo is once this one is gone, or the one before it at the very end */
+export function afterRemoval(layout: Layout, position: Position): Position | null {
+  const next = neighbor(layout, position, 1);
+  return next?.month === position.month ? position : (next ?? neighbor(layout, position, -1));
+}
+
+export function exists({ sections }: Layout, { month, index }: Position): boolean {
+  return index < (sections.find((section) => section.month === month)?.count ?? 0);
+}
+
 /** Scroll position that shows a photo, or null if it is already visible. */
 export function scrollTo(
   layout: Layout,

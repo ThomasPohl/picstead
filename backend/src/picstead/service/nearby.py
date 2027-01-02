@@ -22,6 +22,7 @@ def update(snapshot: sqlite3.Connection, folder: Path) -> None:
     state = snapshot.execute(
         """SELECT (SELECT coalesce(max(id), 0) FROM main.run)
             || '-' || (SELECT coalesce(max(number), 0) FROM log.place_change)
+            || '-' || (SELECT coalesce(max(number), 0) FROM log.own_place_change)
             || '-' || (SELECT coalesce(max(number), 0) FROM log.area_change)"""
     ).fetchone()[0]
     known = snapshot.execute("SELECT state FROM log.near_state").fetchone()
@@ -38,14 +39,13 @@ def update(snapshot: sqlite3.Connection, folder: Path) -> None:
 
 def _find(snapshot: sqlite3.Connection) -> list[tuple[str, str, int]]:
     """Photos with their area and the closest own place around them"""
-    # A place only counts in the areas where somebody chose it for a photo. In other areas,
+    # A place only counts in the areas where somebody wants it to. In other areas,
     # people who do not know it would otherwise read its name.
     areas: defaultdict[int, set[str]] = defaultdict(set)
     towns: dict[int, sqlite3.Row] = {}
     for row in snapshot.execute(
-        """SELECT DISTINCT town.id, latitude, longitude, radius, dated.area
-        FROM log.town CROSS JOIN log.photo_place ON photo_place.town = town.id
-        CROSS JOIN dated ON dated.id = photo_place.photo WHERE radius IS NOT NULL"""
+        """SELECT town.id, latitude, longitude, radius, own_place.area
+        FROM log.town JOIN log.own_place ON own_place.town = town.id WHERE radius IS NOT NULL"""
     ):
         towns[row["id"]] = row
         areas[row["id"]].add(row["area"])

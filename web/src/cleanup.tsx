@@ -106,7 +106,8 @@ export function CleanupPage({ areas, state, atTrash, onChanged, onError }: Props
     <main class="cleanup" aria-busy={busy || !data}>
       <PageHeader title={t("Clean up")} back={["#tasks", t("Tasks")]} />
       <p class="dim">
-        {t("The trash only hides photos. The files stay on the storage until somebody deletes them there for good.")}
+        {t("The trash only hides photos. The files stay on the storage until somebody deletes them there for good.")}{" "}
+        {t("Afterwards, an import from Google Photos or iCloud does not bring them back.")}
       </p>
       {notice && (
         <p role="status" class="message">

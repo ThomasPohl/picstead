@@ -4,6 +4,8 @@ import {
   anchorAt,
   anchorTop,
   createLayout,
+  afterRemoval,
+  exists,
   neighbor,
   scrollTo,
   visibleRanges,
@@ -71,6 +73,14 @@ test("packs are found across their borders", () => {
 
 test("each year is marked once", () => {
   expect(yearMarks(layout, layout.height, 500).map(({ year }) => year)).toEqual(["2027", "2026"]);
+});
+
+test("goes on with the next photo after a removal", () => {
+  expect(afterRemoval(layout, { month: "2027-08", index: 3 })).toEqual({ month: "2027-08", index: 3 });
+  expect(afterRemoval(layout, { month: "2027-08", index: 249 })).toEqual({ month: "2027-03", index: 0 });
+  expect(afterRemoval(layout, { month: "2026-12", index: 6 })).toEqual({ month: "2026-12", index: 5 });
+  expect(exists(layout, { month: "2027-03", index: 3 })).toBe(true);
+  expect(exists(layout, { month: "2027-03", index: 4 })).toBe(false);
 });
 
 test("neighbors continue in the next month and end at the edges", () => {

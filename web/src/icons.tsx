@@ -182,6 +182,17 @@ export function Person() {
   );
 }
 
+export function Home() {
+  return (
+    <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true">
+      <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m4 11 8-7 8 7v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1Z" />
+        <path d="M10 20v-6h4v6" />
+      </g>
+    </svg>
+  );
+}
+
 export function Pin() {
   return (
     <svg viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true">

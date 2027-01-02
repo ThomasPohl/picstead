@@ -1,3 +1,4 @@
+import random
 import sqlite3
 from contextlib import closing
 from typing import Any
@@ -85,3 +86,60 @@ def test_own_places_count_for_photos_around(library: Library, client: TestClient
     # The position of a neighboring town is not exact enough.
     change(client, 422, photos=[here], new={"name": "Hof", "near": 1, "radius": 1000})
     change(client, 422, photos=[here], new={"name": "Hof", **spot, "radius": 1})
+
+
+def test_own_places_can_be_changed(library: Library, client: TestClient) -> None:
+    run(library.config)
+    sign_in(client, "anna")
+    shared = [
+        photo[0] for photo in client.get("/api/search?area=shared&media=image").json()["photos"]
+    ]
+    private = client.get("/api/search?area=private-anna&media=image").json()["photos"][0][0]
+    here, close = shared[:2]
+    place_at(library, {here: (50.9, 7.0), close: (50.901, 7.0), private: (50.9, 7.0)})
+
+    def info(photo: str) -> dict[str, Any]:
+        found: dict[str, Any] = client.get(f"/api/photos/{photo}/info").json()
+        return found
+
+    def own() -> list[dict[str, Any]]:
+        found: list[dict[str, Any]] = client.get("/api/places/own").json()
+        return found
+
+    def save(town: int, status: int = 204, **body: Any) -> None:
+        body = {"id": random.randbytes(16).hex(), **body}
+        assert client.post(f"/api/places/own/{town}", json=body).status_code == status
+
+    spot = {"latitude": 50.9, "longitude": 7.0}
+    change(client, photos=[here], new={"name": "Home", **spot, "radius": 200})
+    [place] = own()
+    assert (place["name"], place["near"], place["radius"]) == ("Home", "Köln", 200)
+    assert (place["areas"], place["photos"]) == (["shared"], 2)
+    assert (info(close)["place"], info(close)["placeNear"]) == ("Home", "Köln")
+    # The town around it still finds the photos.
+    found = client.get("/api/search?q=köln").json()["photos"]
+    assert {here, close} <= {photo[0] for photo in found}
+
+    town = place["id"]
+    save(town, name="Grandma", radius=100, areas=["shared", "private-anna"])
+    assert info(here)["place"] == info(private)["place"] == "Grandma"
+    assert info(close)["place"] == "Köln"
+    assert client.get("/api/search?q=home").json()["total"] == 0
+
+    # It does not depend on the photo that it was made for.
+    change(client, photos=[here], town=1)
+    assert info(private)["place"] == "Grandma"
+
+    sign_in(client, "ben")
+    save(town, 404, name="Ben", radius=100, areas=["private-anna"])
+    save(town, 422, name=" ", areas=["shared"])
+    save(town, 422, name="Ben")
+    save(town, name="Ben", radius=500, areas=["shared"])
+    assert info(close)["place"] == "Ben"
+    save(town)
+    assert own() == []
+    assert info(close)["place"] == "Köln"
+    save(town, 404)
+    # It still counts where Ben sees nothing.
+    sign_in(client, "anna")
+    assert [(place["name"], place["areas"]) for place in own()] == [("Ben", ["private-anna"])]
